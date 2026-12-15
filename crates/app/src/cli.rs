@@ -1,13 +1,15 @@
-//! 命令行参数解析（框架 R1 功能契约）。
+//! 命令行参数解析（框架迭代第 2 轮：应用服务、会话与版本）。
 //!
 //! 用法：
-//! `review-workbench.exe [<left> <right>]`
-//! `review-workbench.exe <directory>`
-//! `review-workbench.exe [--demo-lines <N>]`
+//! `review-workbench.exe [--data-dir <path>] [<left> <right>]`
+//! `review-workbench.exe [--data-dir <path>] <directory>`
+//! `review-workbench.exe [--data-dir <path>] [--demo-lines <N>]`
+//! `review-workbench.exe [--data-dir <path>] [--samples]`
+//! `review-workbench.exe [--data-dir <path>] --demo-review <dir>`
 //! `review-workbench.exe --help`
 
 use std::fmt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// 应用显示名称。
 pub const APP_NAME: &str = "AI Code Review Workbench";
@@ -21,18 +23,24 @@ pub const USAGE: &str = "\
 AI Code Review Workbench
 
 USAGE:
-    review-workbench.exe [<left> <right>]
-    review-workbench.exe <directory>
-    review-workbench.exe [--demo-lines <N>]
-    review-workbench.exe [--samples]
+    review-workbench.exe [--data-dir <path>] [<left> <right>]
+    review-workbench.exe [--data-dir <path>] <directory>
+    review-workbench.exe [--data-dir <path>] [--demo-lines <N>]
+    review-workbench.exe [--data-dir <path>] [--samples]
+    review-workbench.exe [--data-dir <path>] --demo-review <dir>
     review-workbench.exe --help
 
 ARGUMENTS:
-    <left> <right>    Compare two source files.
-    <directory>       Open a Git repository (discovers the enclosing repository).
-    --samples         Compare the built-in sample pair (original.rs / modified.rs).
-    --demo-lines <N>  Generate N lines (1..=1000000) per side to demo virtualization.
-    --help, -h        Print this help and exit.
+    <left> <right>        Compare two source files.
+    <directory>           Open a Git repository (discovers the enclosing repository).
+    --data-dir <path>     Application data directory (SQLite, snapshots, versions, logs).
+                          Default: %LOCALAPPDATA%\\ReviewWorkbench (for --demo-review
+                          without --data-dir: <dir>\\data).
+    --samples             Compare the built-in sample pair (original.rs / modified.rs).
+    --demo-lines <N>      Generate N lines (1..=1000000) per side to demo virtualization.
+    --demo-review <dir>   Seed a demo Git repository in <dir>\\repo with a review
+                          session, versions, and annotations, then open that session.
+    --help, -h            Print this help and exit.
 
 No arguments: opens the welcome screen (open repository / compare files / open samples).
 One file:     compares the file against an empty document.
@@ -45,7 +53,7 @@ pub enum LaunchMode {
     Welcome,
     /// 内置示例对（Original / Version A）。
     Samples,
-    /// 打开一个 Git 仓库目录（运行时 `GitRepo::discover`）。
+    /// 打开一个 Git 仓库目录（运行时后台向上发现仓库）。
     Repo(PathBuf),
     /// 比较两个文件；`right` 为 `None` 时右侧按空文档处理。
     Compare {
@@ -59,6 +67,8 @@ pub enum LaunchMode {
         /// 每个面板的行数（1..=1000000）。
         lines: usize,
     },
+    /// 在 `<dir>\repo` 生成演示仓库与会话 / 版本 / 批注后打开该会话（spec 4.4 验收演示）。
+    DemoReview(PathBuf),
 }
 
 /// 解析后的运行选项。
@@ -66,6 +76,8 @@ pub enum LaunchMode {
 pub struct CliOptions {
     /// 启动模式。
     pub mode: LaunchMode,
+    /// `--data-dir` 显式指定的应用数据目录；未指定时由 [`resolve_data_dir`] 决定默认值。
+    pub data_dir: Option<PathBuf>,
 }
 
 /// 命令行解析结果。
@@ -86,8 +98,14 @@ pub enum CliError {
     MissingValue(&'static str),
     /// `--demo-lines` 的值不是 `1..=1000000` 的整数。
     InvalidDemoLines(String),
+    /// `--data-dir` 的值为空。
+    InvalidDataDir(String),
+    /// `--demo-review` 的值为空。
+    InvalidDemoReview(String),
     /// `--demo-lines` 与文件参数不能同时使用。
     DemoWithFiles,
+    /// `--demo-review` 不能与路径参数 / `--samples` / `--demo-lines` 同时使用。
+    DemoReviewConflict,
     /// 提供了超过两个位置参数。
     TooManyFiles,
 }
@@ -101,8 +119,18 @@ impl CliError {
             CliError::InvalidDemoLines(value) => format!(
                 "invalid --demo-lines value \"{value}\" (expected an integer in {DEMO_LINES_MIN}..={DEMO_LINES_MAX})"
             ),
+            CliError::InvalidDataDir(value) => {
+                format!("invalid --data-dir value \"{value}\" (expected a path)")
+            }
+            CliError::InvalidDemoReview(value) => {
+                format!("invalid --demo-review value \"{value}\" (expected a directory path)")
+            }
             CliError::DemoWithFiles => {
                 "--demo-lines cannot be combined with path arguments".to_string()
+            }
+            CliError::DemoReviewConflict => {
+                "--demo-review cannot be combined with path arguments, --samples or --demo-lines"
+                    .to_string()
             }
             CliError::TooManyFiles => {
                 "too many path arguments (expected a directory or two files)".to_string()
@@ -121,6 +149,7 @@ impl fmt::Display for CliError {
 ///
 /// 位置参数规则：0 个 => [`LaunchMode::Welcome`]；1 个且为已存在目录 => [`LaunchMode::Repo`]；
 /// 1 个文件（或不存在路径）=> [`LaunchMode::Compare`] 且右侧为空；2 个 => [`LaunchMode::Compare`]。
+/// `--data-dir` 可与任意模式组合；`--demo-review` 独立成模式。
 pub fn parse_args<I>(args: I) -> Result<CliAction, CliError>
 where
     I: IntoIterator<Item = String>,
@@ -130,6 +159,8 @@ where
         return Ok(CliAction::Help);
     }
     let mut demo_lines: Option<usize> = None;
+    let mut demo_review: Option<PathBuf> = None;
+    let mut data_dir: Option<PathBuf> = None;
     let mut samples = false;
     let mut paths: Vec<PathBuf> = Vec::new();
     let mut end_of_options = false;
@@ -159,6 +190,32 @@ where
             index += 1;
             continue;
         }
+        if !end_of_options && arg == "--data-dir" {
+            let Some(value) = args.get(index + 1) else {
+                return Err(CliError::MissingValue("--data-dir"));
+            };
+            data_dir = Some(parse_data_dir(value)?);
+            index += 2;
+            continue;
+        }
+        if !end_of_options && let Some(value) = arg.strip_prefix("--data-dir=") {
+            data_dir = Some(parse_data_dir(value)?);
+            index += 1;
+            continue;
+        }
+        if !end_of_options && arg == "--demo-review" {
+            let Some(value) = args.get(index + 1) else {
+                return Err(CliError::MissingValue("--demo-review"));
+            };
+            demo_review = Some(parse_demo_review(value)?);
+            index += 2;
+            continue;
+        }
+        if !end_of_options && let Some(value) = arg.strip_prefix("--demo-review=") {
+            demo_review = Some(parse_demo_review(value)?);
+            index += 1;
+            continue;
+        }
         if !end_of_options && arg.starts_with('-') && arg != "-" {
             return Err(CliError::UnknownOption(arg.clone()));
         }
@@ -166,27 +223,62 @@ where
         index += 1;
     }
 
-    if let Some(lines) = demo_lines {
-        if !paths.is_empty() {
+    resolve_launch(
+        LaunchInputs {
+            demo_review,
+            demo_lines,
+            samples,
+            paths,
+        },
+        data_dir,
+    )
+}
+
+/// 选项解析后的原始输入（用于构造最终启动模式）。
+struct LaunchInputs {
+    demo_review: Option<PathBuf>,
+    demo_lines: Option<usize>,
+    samples: bool,
+    paths: Vec<PathBuf>,
+}
+
+/// 由解析出的选项与位置参数确定启动模式。
+fn resolve_launch(
+    mut inputs: LaunchInputs,
+    data_dir: Option<PathBuf>,
+) -> Result<CliAction, CliError> {
+    if let Some(dir) = inputs.demo_review {
+        if inputs.samples || inputs.demo_lines.is_some() || !inputs.paths.is_empty() {
+            return Err(CliError::DemoReviewConflict);
+        }
+        return Ok(CliAction::Run(CliOptions {
+            mode: LaunchMode::DemoReview(dir),
+            data_dir,
+        }));
+    }
+    if let Some(lines) = inputs.demo_lines {
+        if !inputs.paths.is_empty() {
             return Err(CliError::DemoWithFiles);
         }
         return Ok(CliAction::Run(CliOptions {
             mode: LaunchMode::Demo { lines },
+            data_dir,
         }));
     }
-    if samples {
-        if !paths.is_empty() {
+    if inputs.samples {
+        if !inputs.paths.is_empty() {
             return Err(CliError::TooManyFiles);
         }
         return Ok(CliAction::Run(CliOptions {
             mode: LaunchMode::Samples,
+            data_dir,
         }));
     }
 
-    let mode = match paths.len() {
+    let mode = match inputs.paths.len() {
         0 => LaunchMode::Welcome,
         1 => {
-            let path = paths.remove(0);
+            let path = inputs.paths.remove(0);
             if path.is_dir() {
                 LaunchMode::Repo(path)
             } else {
@@ -197,8 +289,8 @@ where
             }
         }
         2 => {
-            let right = paths.remove(1);
-            let left = paths.remove(0);
+            let right = inputs.paths.remove(1);
+            let left = inputs.paths.remove(0);
             LaunchMode::Compare {
                 left,
                 right: Some(right),
@@ -206,7 +298,7 @@ where
         }
         _ => return Err(CliError::TooManyFiles),
     };
-    Ok(CliAction::Run(CliOptions { mode }))
+    Ok(CliAction::Run(CliOptions { mode, data_dir }))
 }
 
 /// 解析并校验 `--demo-lines` 的取值。
@@ -216,6 +308,47 @@ fn parse_demo_lines(value: &str) -> Result<usize, CliError> {
     match parsed {
         Some(lines) if (DEMO_LINES_MIN..=DEMO_LINES_MAX).contains(&lines) => Ok(lines),
         _ => Err(CliError::InvalidDemoLines(value.to_string())),
+    }
+}
+
+/// 解析 `--data-dir` 的值（不允许空字符串）。
+fn parse_data_dir(value: &str) -> Result<PathBuf, CliError> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        Err(CliError::InvalidDataDir(value.to_string()))
+    } else {
+        Ok(PathBuf::from(trimmed))
+    }
+}
+
+/// 解析 `--demo-review` 的值（不允许空字符串）。
+fn parse_demo_review(value: &str) -> Result<PathBuf, CliError> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        Err(CliError::InvalidDemoReview(value.to_string()))
+    } else {
+        Ok(PathBuf::from(trimmed))
+    }
+}
+
+/// 计算实际使用的应用数据目录。
+///
+/// 优先级：显式 `--data-dir` → `--demo-review <dir>` 的 `<dir>\data` →
+/// `%LOCALAPPDATA%\ReviewWorkbench`（缺少该环境变量时回退到系统临时目录下的 `ReviewWorkbench`）。
+pub fn resolve_data_dir(
+    options: &CliOptions,
+    local_app_data: Option<&Path>,
+    temp_dir: &Path,
+) -> PathBuf {
+    if let Some(dir) = &options.data_dir {
+        return dir.clone();
+    }
+    if let LaunchMode::DemoReview(dir) = &options.mode {
+        return dir.join("data");
+    }
+    match local_app_data {
+        Some(base) => base.join("ReviewWorkbench"),
+        None => temp_dir.join("ReviewWorkbench"),
     }
 }
 
@@ -229,7 +362,17 @@ mod tests {
     }
 
     fn run(mode: LaunchMode) -> CliAction {
-        CliAction::Run(CliOptions { mode })
+        CliAction::Run(CliOptions {
+            mode,
+            data_dir: None,
+        })
+    }
+
+    fn run_with_data(mode: LaunchMode, data_dir: &str) -> CliAction {
+        CliAction::Run(CliOptions {
+            mode,
+            data_dir: Some(PathBuf::from(data_dir)),
+        })
     }
 
     #[test]
@@ -246,6 +389,8 @@ mod tests {
             CliAction::Help
         );
         assert!(USAGE.contains("--demo-lines"));
+        assert!(USAGE.contains("--data-dir"));
+        assert!(USAGE.contains("--demo-review"));
         assert!(USAGE.contains("review-workbench.exe"));
     }
 
@@ -323,6 +468,84 @@ mod tests {
     }
 
     #[test]
+    fn data_dir_option_forms_apply_to_any_mode() {
+        assert_eq!(
+            parse_args(args(&["--data-dir", "C:/tmp/rw-data"])).unwrap(),
+            run_with_data(LaunchMode::Welcome, "C:/tmp/rw-data")
+        );
+        assert_eq!(
+            parse_args(args(&["--data-dir=D:/data dir", "--samples"])).unwrap(),
+            run_with_data(LaunchMode::Samples, "D:/data dir")
+        );
+        assert_eq!(
+            parse_args(args(&["left.rs", "right.rs", "--data-dir", "x"])).unwrap(),
+            run_with_data(
+                LaunchMode::Compare {
+                    left: PathBuf::from("left.rs"),
+                    right: Some(PathBuf::from("right.rs"))
+                },
+                "x"
+            )
+        );
+    }
+
+    #[test]
+    fn demo_review_option_forms() {
+        for (input, expected) in [
+            (vec!["--demo-review", "C:/tmp/demo"], "C:/tmp/demo"),
+            (vec!["--demo-review=C:/tmp/demo2"], "C:/tmp/demo2"),
+        ] {
+            let parsed = parse_args(args(&input)).unwrap();
+            assert_eq!(parsed, run(LaunchMode::DemoReview(PathBuf::from(expected))));
+            assert_eq!(
+                parsed,
+                CliAction::Run(CliOptions {
+                    mode: LaunchMode::DemoReview(PathBuf::from(expected)),
+                    data_dir: None,
+                })
+            );
+        }
+        assert_eq!(
+            parse_args(args(&["--demo-review", "D:/demo", "--data-dir", "D:/data"])).unwrap(),
+            run_with_data(LaunchMode::DemoReview(PathBuf::from("D:/demo")), "D:/data")
+        );
+    }
+
+    #[test]
+    fn data_dir_resolution_priority() {
+        let local = Path::new("C:/Users/tester/AppData/Local");
+        let temp = Path::new("C:/temp");
+        let explicit = CliOptions {
+            mode: LaunchMode::DemoReview(PathBuf::from("C:/demo")),
+            data_dir: Some(PathBuf::from("E:/explicit")),
+        };
+        assert_eq!(
+            resolve_data_dir(&explicit, Some(local), temp),
+            PathBuf::from("E:/explicit")
+        );
+        let demo_default = CliOptions {
+            mode: LaunchMode::DemoReview(PathBuf::from("C:/demo")),
+            data_dir: None,
+        };
+        assert_eq!(
+            resolve_data_dir(&demo_default, Some(local), temp),
+            PathBuf::from("C:/demo/data")
+        );
+        let welcome = CliOptions {
+            mode: LaunchMode::Welcome,
+            data_dir: None,
+        };
+        assert_eq!(
+            resolve_data_dir(&welcome, Some(local), temp),
+            local.join("ReviewWorkbench")
+        );
+        assert_eq!(
+            resolve_data_dir(&welcome, None, temp),
+            temp.join("ReviewWorkbench")
+        );
+    }
+
+    #[test]
     fn invalid_arguments_are_rejected() {
         assert_eq!(
             parse_args(args(&["--demo-lines"])).unwrap_err(),
@@ -350,8 +573,40 @@ mod tests {
             parse_args(args(&["--unknown"])).unwrap_err(),
             CliError::UnknownOption("--unknown".to_string())
         );
+        assert_eq!(
+            parse_args(args(&["--data-dir"])).unwrap_err(),
+            CliError::MissingValue("--data-dir")
+        );
+        assert!(matches!(
+            parse_args(args(&["--data-dir", "  "])),
+            Err(CliError::InvalidDataDir(_))
+        ));
+        assert_eq!(
+            parse_args(args(&["--demo-review"])).unwrap_err(),
+            CliError::MissingValue("--demo-review")
+        );
+        assert!(matches!(
+            parse_args(args(&["--demo-review="])),
+            Err(CliError::InvalidDemoReview(_))
+        ));
+        for conflict in [
+            vec!["--demo-review", "d", "a.rs"],
+            vec!["--demo-review", "d", "--samples"],
+            vec!["--demo-review", "d", "--demo-lines", "5"],
+        ] {
+            assert_eq!(
+                parse_args(args(&conflict)).unwrap_err(),
+                CliError::DemoReviewConflict,
+                "expected conflict for {conflict:?}"
+            );
+        }
         assert!(CliError::TooManyFiles.message().contains("directory"));
         assert!(CliError::DemoWithFiles.message().contains("--demo-lines"));
+        assert!(
+            CliError::DemoReviewConflict
+                .message()
+                .contains("--demo-review")
+        );
     }
 
     #[test]

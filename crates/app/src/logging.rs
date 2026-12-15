@@ -1,7 +1,8 @@
 //! 日志初始化：`tracing` + `tracing-subscriber`，同时写入 stderr 与日志文件。
 //!
 //! - 日志级别由 `RUST_LOG` 控制，默认 `info`；
-//! - 同时输出到 stderr 与 `%LOCALAPPDATA%\ReviewWorkbench\logs\workbench.log`（追加）；
+//! - 同时输出到 stderr 与 `<data-dir>\logs\workbench.log`（追加；数据目录默认
+//!   `%LOCALAPPDATA%\ReviewWorkbench`，可用 `--data-dir` 覆盖）；
 //! - 通过 `tracing-subscriber` 的 `tracing-log` 特性桥接 `log`，捕获 GPUI 的
 //!   `Using GPU: ...`、`Created device with Direct3D 11.x feature level` 等日志行；
 //! - 一个自定义 `Layer` 从日志中提取 GPU 适配器名称供状态栏显示（GPUI 未提供公开查询 API）。
@@ -44,9 +45,11 @@ impl LoggingHandle {
 }
 
 /// 初始化全局日志订阅者。应在解析命令行之后、创建窗口之前调用一次。
-pub fn init() -> LoggingHandle {
+///
+/// 日志文件写入 `<data_dir>\logs\workbench.log`。
+pub fn init(data_dir: &Path) -> LoggingHandle {
     let gpu_name: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
-    let (sink, log_path) = open_log_sink();
+    let (sink, log_path) = open_log_sink(data_dir);
     let filter =
         EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(DEFAULT_FILTER));
     let fmt_layer = tracing_subscriber::fmt::layer()
@@ -80,29 +83,23 @@ pub fn init() -> LoggingHandle {
     handle
 }
 
-/// 日志文件路径：`%LOCALAPPDATA%\ReviewWorkbench\logs\workbench.log`。
-fn log_file_path() -> Option<PathBuf> {
-    let local = std::env::var_os("LOCALAPPDATA")?;
-    Some(
-        PathBuf::from(local)
-            .join("ReviewWorkbench")
-            .join("logs")
-            .join("workbench.log"),
-    )
-}
-
 /// 打开日志文件（失败时返回空槽，不阻止应用启动）。
-fn open_log_sink() -> (SharedLogFile, Option<PathBuf>) {
-    let Some(path) = log_file_path() else {
+fn open_log_sink(data_dir: &Path) -> (SharedLogFile, Option<PathBuf>) {
+    let path = data_dir.join("logs").join("workbench.log");
+    if let Some(parent) = path.parent()
+        && let Err(error) = std::fs::create_dir_all(parent)
+    {
+        let _ = writeln!(
+            io::stderr(),
+            "cannot create log directory {}: {error}",
+            parent.display()
+        );
         return (
             SharedLogFile {
                 file: Arc::new(Mutex::new(None)),
             },
             None,
         );
-    };
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
     }
     let opened = OpenOptions::new().create(true).append(true).open(&path);
     match opened {

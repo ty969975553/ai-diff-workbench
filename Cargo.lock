@@ -7004,8 +7004,9 @@ dependencies = [
  "anyhow",
  "gpui-kit",
  "rw-diff-engine",
- "rw-git-backend",
+ "rw-service",
  "rw-ui-diff",
+ "tempfile",
  "tracing",
  "tracing-subscriber",
 ]

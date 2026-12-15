@@ -63,7 +63,7 @@ Windows 11 x64 原生桌面应用，Rust + GPUI（经 GPUI Kit）渲染，Direct
 | `rw-service` | `rw-core`、`rw-diff-engine`、`rw-git-backend`、`rw-annotation`、`rw-ai-review`、`rw-agent-bridge`、`rw-persistence`、`rw-apply` |
 | `rw-ui-diff` | `rw-core`、`rw-diff-engine`、`rw-annotation` |
 | `rw-ui-review` | `rw-core`、`rw-annotation`、`rw-ai-review` |
-| `rw-app` | 全部（集成轮完成后收紧为：经 `rw-service` 访问 Git / SQLite / 工作区） |
+| `rw-app` | `rw-core`、`rw-diff-engine`、`rw-service`、`rw-ui-diff`、`rw-ui-review`（Git / SQLite / 用户工作区只经 `rw-service`） |
 
 强制禁止（spec §2.2、§12）：
 
@@ -71,6 +71,7 @@ Windows 11 x64 原生桌面应用，Rust + GPUI（经 GPUI Kit）渲染，Direct
 2. `rw-ui-diff`、`rw-ui-review` 不得依赖 `rw-git-backend`、`rw-persistence`、`rw-apply`、`rw-service`、`gix`、`rusqlite`（UI 不直接操作 Git / SQLite / 用户工作区）。
 3. 整个依赖图不得出现 `wry`、`webview2*`、`gpui-webview`、`gpui-shell`、`tao`、`cef*`、`electron*`、`gpui-fast*`。
 4. 写用户工作区只能经由 `rw-apply`；`rw-git-backend` 对用户仓库只读；`rw-persistence` 只写应用自己的数据目录。
+5. `rw-app` 不得依赖 `rw-git-backend`、`rw-persistence`、`rw-apply`、`gix`、`rusqlite`：所有 Git、SQLite 与用户工作区访问都经 `rw-service`（DECISIONS D-022，`tools/check.ps1` 的 `rule4`）。
 
 ## 4. 线程与异步模型
 

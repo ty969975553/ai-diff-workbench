@@ -5,7 +5,7 @@
 //! [`DiffTarget`] 在后台读取数据并计算 Diff。
 
 use rw_diff_engine::FileStatus;
-use rw_git_backend::{ChangeKind, CommitInfo, StatusEntry, TreeChange};
+use rw_service::{CommitInfo, GitChangeKind as ChangeKind, StatusEntry, TreeChange};
 
 /// 左侧面板的标签页。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -97,6 +97,10 @@ pub(crate) struct StatusBarData<'a> {
     pub message: &'a str,
     /// 最后一条消息是否为错误 / 警告。
     pub message_is_error: bool,
+    /// 当前 Diff 是否启用了忽略 EOL（存在 `eol_note` 时显示）。
+    pub eol_note: Option<&'a str>,
+    /// 启动恢复徽标（确有 Apply 事务被恢复或恢复失败时显示）。
+    pub recovery: Option<&'a str>,
 }
 
 /// 构造状态栏元素。
@@ -106,7 +110,7 @@ pub(crate) fn render_status_bar(data: StatusBarData<'_>, theme: &Theme) -> Statu
     } else {
         theme.foreground
     };
-    StatusBar::new()
+    let mut bar = StatusBar::new()
         .left(
             div()
                 .px(px(6.0))
@@ -119,15 +123,30 @@ pub(crate) fn render_status_bar(data: StatusBarData<'_>, theme: &Theme) -> Statu
         )
         .left(div().text_color(theme.green).child(data.stats.to_string()))
         .left(format!("L: {}", data.left_meta))
-        .left(format!("R: {}", data.right_meta))
+        .left(format!("R: {}", data.right_meta));
+    if let Some(note) = data.eol_note {
+        bar = bar.left(
+            div()
+                .text_color(theme.yellow)
+                .child(format!("{note}（两侧换行形式不同）")),
+        );
+    }
+    bar = bar
         .left(scale_text(data.scale))
         .left(gpu_text(data.gpu_name))
-        .left(task_text(data.task))
-        .right(
+        .left(task_text(data.task));
+    if let Some(recovery) = data.recovery {
+        bar = bar.left(
             div()
-                .text_color(message_color)
-                .child(data.message.to_string()),
-        )
+                .text_color(theme.yellow)
+                .child(format!("启动恢复: {recovery}")),
+        );
+    }
+    bar.right(
+        div()
+            .text_color(message_color)
+            .child(data.message.to_string()),
+    )
 }
 
 #[cfg(test)]

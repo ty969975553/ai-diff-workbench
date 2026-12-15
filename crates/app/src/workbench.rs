@@ -22,11 +22,13 @@ use gpui::{
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{Theme, ThemeMode};
 use rw_diff_engine::{DiffOptions, FileStatus, TextDocument};
-use rw_git_backend::{CommitInfo, GitRepo, HeadInfo, TreeChange};
-use rw_ui_diff::{
-    DiffDisplayMode, DiffListId, DiffSide, DiffView, DiffViewEvent, HunkDecision, LineRange,
+use rw_service::{
+    ChangedPath, CommitInfo, GitHeadInfo, RepoHandle, ReviewService, ReviewSession, TreeChange,
+    Version, VersionId, VersionParent,
 };
+use rw_ui_diff::{DiffSide, DiffView, DiffViewEvent, HunkDecision, LineRange};
 
+use crate::app_env::StartupConfig;
 use crate::cli::{APP_NAME, LaunchMode};
 use crate::diff_job::{
     self, CompareInputs, JobError, PreparedDiff, SourceSpec, SyntaxSlot, new_syntax_slot,
@@ -39,6 +41,7 @@ use crate::repo_model::{
     target_for_status_file,
 };
 use crate::samples::{DemoVariant, SampleKind};
+use crate::session_model::{ComparisonChoice, SideSlot, VersionModel};
 use crate::status;
 
 gpui_kit::actions!(
@@ -93,6 +96,8 @@ pub(crate) enum Workspace {
     Compare(CompareState),
     /// Git 仓库浏览。
     Repo(Box<RepoState>),
+    /// Review Session（Original / 版本对比）。
+    Session(Box<SessionState>),
 }
 
 /// 比较模式状态。
@@ -109,8 +114,10 @@ pub(crate) struct CompareState {
 pub(crate) enum DiffOrigin {
     /// 比较模式（F5 重新读取来源）。
     Compare,
-    /// 仓库模式（F5 按目标重新读取）。
+    /// 仓库模式的 Diff 目标（F5 按目标重新读取）。
     Repo(DiffTarget),
+    /// 会话模式（F5 重新读取会话对比与当前文件）。
+    Session,
 }
 
 /// 当前显示的 Diff 的元数据（重算、状态栏与跳转行使用）。
@@ -133,6 +140,22 @@ pub(crate) struct CurrentDiff {
     pub binary: bool,
     /// 来源。
     pub origin: DiffOrigin,
+    /// 服务层给出的换行符形式提示（存在时已启用 ignore_eol）。
+    pub eol_note: Option<String>,
+}
+
+/// 把准备好的 Diff 注入 DiffView 时的附加上下文。
+pub(crate) struct ApplyPrepared {
+    /// 左侧标题。
+    pub left_title: String,
+    /// 右侧标题。
+    pub right_title: String,
+    /// 来源。
+    pub origin: DiffOrigin,
+    /// 需要同步写入模型的 Diff 选项（例如会话对比的 ignore_eol）。
+    pub options: Option<DiffOptions>,
+    /// 换行符形式提示。
+    pub eol_note: Option<String>,
 }
 
 /// 文件历史面板状态。
@@ -147,12 +170,12 @@ pub(crate) struct FileHistoryView {
 
 /// 仓库模式状态。
 pub(crate) struct RepoState {
-    /// 只读 Git 服务句柄。
-    pub repo: GitRepo,
+    /// 只读仓库服务句柄。
+    pub repo: RepoHandle,
     /// 项目显示名。
     pub project_name: String,
     /// HEAD 信息。
-    pub head: HeadInfo,
+    pub head: GitHeadInfo,
     /// 按分组整理的工作区状态。
     pub groups: Vec<StatusGroup>,
     /// 提交日志。
@@ -184,7 +207,7 @@ pub(crate) struct RepoState {
 impl RepoState {
     /// 由打开的仓库与初始快照构造状态。
     fn from_snapshot(
-        repo: GitRepo,
+        repo: RepoHandle,
         project_name: String,
         snapshot: RepoSnapshot,
     ) -> (Self, Option<StatusFile>) {
@@ -231,19 +254,125 @@ pub(crate) enum PickSlot {
     B,
 }
 
-/// 跳转行的滚动目标。
-enum GoToLineTarget {
-    /// 双栏同步列表行。
-    Shared(usize),
-    /// Unified 列表行。
-    Unified(usize),
-    /// 独立滚动模式两侧行。
-    Independent {
-        /// 左侧列表行。
-        left: usize,
-        /// 右侧列表行。
-        right: usize,
+/// 会话模式下的版本操作内联表单。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum VersionForm {
+    /// 新建版本（基于 Original 或选中的版本）。
+    NewVersion {
+        /// 父级。
+        parent: VersionParent,
+        /// 父级显示说明（`Original` 或 `版本 A`）。
+        parent_label: String,
     },
+    /// 编辑版本说明。
+    EditDescription {
+        /// 目标版本。
+        version_id: VersionId,
+        /// 版本标签。
+        label: String,
+    },
+    /// 删除未应用版本的二次确认。
+    DeleteConfirm {
+        /// 目标版本。
+        version_id: VersionId,
+        /// 版本标签。
+        label: String,
+    },
+}
+
+/// 会话模式状态：当前会话、版本模型、对比端与变更文件列表。
+pub(crate) struct SessionState {
+    /// 仓库工作区根目录。
+    pub repo_root: PathBuf,
+    /// 项目显示名。
+    pub project_name: String,
+    /// 仓库 HEAD 信息。
+    pub head: GitHeadInfo,
+    /// 当前会话。
+    pub session: ReviewSession,
+    /// 版本列表（服务顺序）。
+    pub versions: Vec<Version>,
+    /// 版本栏模型（芯片与选中项）。
+    pub version_model: VersionModel,
+    /// 左右对比端。
+    pub comparison: ComparisonChoice,
+    /// 当前对比下的变更文件列表。
+    pub changed: Vec<ChangedPath>,
+    /// 变更文件列表是否正在加载。
+    pub changed_loading: bool,
+    /// 左侧面板选中的文件路径。
+    pub selected_file: Option<String>,
+    /// 正在展开的左右对比端选择器。
+    pub side_selector: Option<SideSlot>,
+    /// 当前打开的版本操作表单。
+    pub form: Option<VersionForm>,
+}
+
+/// 会话选择器状态（仓库模式与会话模式共用）。
+#[derive(Default)]
+pub(crate) struct SessionPickerState {
+    /// 选择器面板是否展开。
+    pub open: bool,
+    /// 当前仓库的会话列表。
+    pub sessions: Vec<ReviewSession>,
+    /// 是否正在读取会话列表。
+    pub loading: bool,
+    /// 列表请求代次。
+    pub generation: u64,
+    /// 「新建会话」标题表单是否展开。
+    pub new_form_open: bool,
+}
+
+/// 运行时环境：启动模式、应用数据目录、人工身份与服务句柄。
+pub(crate) struct AppRuntime {
+    /// 启动模式。
+    pub launch: LaunchMode,
+    /// 应用数据目录。
+    pub data_dir: PathBuf,
+    /// 人工身份名称。
+    pub human_name: String,
+    /// 已打开的应用服务句柄。
+    pub service: Option<ReviewService>,
+    /// 打开应用服务失败时的错误说明。
+    pub service_error: Option<String>,
+    /// 启动恢复（Apply journal）摘要文本。
+    pub startup_recovery_summary: String,
+    /// 状态栏持久显示的恢复徽标（确有恢复动作 / 错误时）。
+    pub recovery_badge: Option<String>,
+    /// 启动阶段任务代次。
+    pub service_generation: u64,
+}
+
+impl AppRuntime {
+    /// 由启动配置构造运行时环境（服务尚未打开）。
+    fn new(config: &StartupConfig, service_generation: u64) -> Self {
+        Self {
+            launch: config.launch.clone(),
+            data_dir: config.data_dir.clone(),
+            human_name: config.human_name.clone(),
+            service: None,
+            service_error: None,
+            startup_recovery_summary: String::new(),
+            recovery_badge: None,
+            service_generation,
+        }
+    }
+}
+
+/// 会话相关后台任务的代次与进度状态。
+#[derive(Default)]
+pub(crate) struct SessionJobs {
+    /// 会话数据束（打开 / 刷新版本）代次。
+    pub bundle_generation: u64,
+    /// 会话对比变更列表代次。
+    pub compare_generation: u64,
+    /// 会话 / 版本操作代次。
+    pub action_generation: u64,
+    /// 新建会话代次与取消标志。
+    pub create_generation: u64,
+    pub create_cancel: Option<Arc<AtomicBool>>,
+    /// 新建会话 / 演示生成进度文本。
+    pub progress: Option<String>,
 }
 
 /// 工作台根视图。
@@ -269,7 +398,17 @@ pub(crate) struct Workbench {
     pub(crate) history_generation: u64,
     pub(crate) syntax_slot: SyntaxSlot,
     /// 本轮内存中的逐文件 Hunk 决策（路径 → 已决定的 `(hunk_id, decision)` 列表）。
-    decision_memory: BTreeMap<String, Vec<(String, HunkDecision)>>,
+    pub(crate) decision_memory: BTreeMap<String, Vec<(String, HunkDecision)>>,
+    /// 启动环境、应用服务与恢复摘要。
+    pub(crate) app: AppRuntime,
+    /// 会话任务代次与进度。
+    pub(crate) session_jobs: SessionJobs,
+    /// 仓库 / 会话模式共用的会话选择器状态。
+    pub(crate) picker: SessionPickerState,
+    /// 新建会话标题输入框。
+    pub(crate) session_title_input: Entity<InputState>,
+    /// 版本说明 / 新建版本说明输入框。
+    pub(crate) version_input: Entity<InputState>,
     pub(crate) _subscriptions: Vec<Subscription>,
 }
 
@@ -278,7 +417,7 @@ impl Workbench {
     pub fn new(
         window: &mut Window,
         cx: &mut Context<Self>,
-        launch: LaunchMode,
+        config: StartupConfig,
         gpu_name: Arc<Mutex<Option<String>>>,
     ) -> Self {
         window.set_window_title(APP_NAME);
@@ -289,6 +428,10 @@ impl Workbench {
         let diff_view = cx.new(|cx| DiffView::new(window, cx));
         let input_state =
             cx.new(|cx| InputState::new(window, cx).placeholder(InputMode::Find.placeholder()));
+        let session_title_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("输入会话标题（支持中文）"));
+        let version_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("输入版本说明（可留空）"));
 
         let mut subscriptions = Vec::new();
         subscriptions.push(cx.subscribe_in(
@@ -305,6 +448,24 @@ impl Workbench {
                 this.on_input_event(event, window, cx);
             },
         ));
+        subscriptions.push(cx.subscribe_in(
+            &session_title_input,
+            &*window,
+            |this, _input, event: &InputEvent, _window, cx| {
+                if let InputEvent::PressEnter { .. } = event {
+                    this.submit_new_session(cx);
+                }
+            },
+        ));
+        subscriptions.push(cx.subscribe_in(
+            &version_input,
+            &*window,
+            |this, _input, event: &InputEvent, _window, cx| {
+                if let InputEvent::PressEnter { .. } = event {
+                    this.submit_version_form(cx);
+                }
+            },
+        ));
 
         let scale = window.scale_factor();
         tracing::info!(
@@ -315,14 +476,16 @@ impl Workbench {
         );
         tracing::info!(
             target: "workbench",
-            "workbench initialized: mode={}",
-            launch_description(&launch)
+            "workbench initialized: mode={} data_dir={} human={}",
+            launch_description(&config.launch),
+            config.data_dir.display(),
+            config.human_name
         );
 
         let mut workbench = Self {
             focus_handle,
             panel_focus,
-            diff_view: diff_view.clone(),
+            diff_view,
             input_bar: InputBar::new(input_state),
             gpu_name,
             last_scale_factor: scale,
@@ -341,9 +504,15 @@ impl Workbench {
             history_generation: 0,
             syntax_slot: new_syntax_slot(),
             decision_memory: BTreeMap::new(),
+            app: AppRuntime::new(&config, 1),
+            session_jobs: SessionJobs::default(),
+            picker: SessionPickerState::default(),
+            session_title_input,
+            version_input,
             _subscriptions: subscriptions,
         };
-        workbench.start_launch(launch, cx);
+        workbench.start_launch(config.launch, cx);
+        workbench.start_service_task(cx);
         // 默认聚焦根视图（上下文 `Workbench`）：欢迎页无 DiffView 可聚焦；
         // 需要 DiffView 快捷键时按 Ctrl+2 或点击代码行聚焦 DiffView。
         workbench.focus_handle.focus(window, cx);
@@ -363,7 +532,12 @@ impl Workbench {
                 let inputs = compare_inputs_for_launch(launch);
                 self.start_compare(inputs, cx);
             }
-            LaunchMode::Repo(path) => self.open_repository(path, cx),
+            LaunchMode::Repo(_) | LaunchMode::DemoReview(_) => {
+                self.workspace = Workspace::Welcome;
+                self.status_message = "正在打开应用数据…".to_string();
+                self.task_state = "打开应用数据…".to_string();
+                cx.notify();
+            }
         }
     }
 
@@ -382,25 +556,25 @@ impl Workbench {
     }
 
     /// 设置后台任务状态文本。
-    fn set_task(&mut self, label: &str, cx: &mut Context<Self>) {
+    pub(crate) fn set_task(&mut self, label: &str, cx: &mut Context<Self>) {
         self.task_state = label.to_string();
         cx.notify();
     }
 
     /// 取消正在进行的 Diff 任务并使旧 generation 失效。
-    fn cancel_diff_job(&mut self) {
+    pub(crate) fn cancel_diff_job(&mut self) {
         if let Some(flag) = self.diff_cancel.take() {
             flag.store(true, Ordering::Relaxed);
         }
         self.diff_generation = self.diff_generation.wrapping_add(1);
     }
 
-    fn next_diff_generation(&mut self) -> u64 {
+    pub(crate) fn next_diff_generation(&mut self) -> u64 {
         self.cancel_diff_job();
         self.diff_generation
     }
 
-    fn next_repo_generation(&mut self) -> u64 {
+    pub(crate) fn next_repo_generation(&mut self) -> u64 {
         if let Some(flag) = self.repo_cancel.take() {
             flag.store(true, Ordering::Relaxed);
         }
@@ -408,17 +582,17 @@ impl Workbench {
         self.repo_generation
     }
 
-    fn next_commit_generation(&mut self) -> u64 {
+    pub(crate) fn next_commit_generation(&mut self) -> u64 {
         self.commit_generation = self.commit_generation.wrapping_add(1);
         self.commit_generation
     }
 
-    fn next_compare_generation(&mut self) -> u64 {
+    pub(crate) fn next_compare_generation(&mut self) -> u64 {
         self.compare_generation = self.compare_generation.wrapping_add(1);
         self.compare_generation
     }
 
-    fn next_history_generation(&mut self) -> u64 {
+    pub(crate) fn next_history_generation(&mut self) -> u64 {
         self.history_generation = self.history_generation.wrapping_add(1);
         self.history_generation
     }
@@ -426,7 +600,7 @@ impl Workbench {
     // ---- 比较模式 ---------------------------------------------------------
 
     /// 取消并作废任何进行中的仓库扫描任务。
-    fn cancel_repo_jobs(&mut self) {
+    pub(crate) fn cancel_repo_jobs(&mut self) {
         if let Some(flag) = self.repo_cancel.take() {
             flag.store(true, Ordering::Relaxed);
         }
@@ -436,7 +610,11 @@ impl Workbench {
     /// 启动一次比较加载（读取内容、解码、Diff、语法高亮均在后台执行）。
     fn start_compare(&mut self, inputs: CompareInputs, cx: &mut Context<Self>) {
         self.cancel_repo_jobs();
-        let options = self.diff_view.read(cx).model().options().clone();
+        self.cancel_session_jobs();
+        let mut options = self.diff_view.read(cx).model().options().clone();
+        options.ignore_eol = false;
+        self.diff_view
+            .update(cx, |view, cx| view.set_options(options.clone(), cx));
         let generation = self.next_diff_generation();
         let cancel = Arc::new(AtomicBool::new(false));
         self.diff_cancel = Some(cancel.clone());
@@ -496,7 +674,17 @@ impl Workbench {
         self.diff_cancel = None;
         match result {
             Ok(prepared) => {
-                self.apply_prepared(prepared, left_title, right_title, DiffOrigin::Compare, cx);
+                self.apply_prepared(
+                    prepared,
+                    ApplyPrepared {
+                        left_title: left_title.to_string(),
+                        right_title: right_title.to_string(),
+                        origin: DiffOrigin::Compare,
+                        options: None,
+                        eol_note: None,
+                    },
+                    cx,
+                );
             }
             Err(JobError::Cancelled) => {
                 self.set_task("空闲", cx);
@@ -508,7 +696,7 @@ impl Workbench {
     }
 
     /// Diff 计算失败：更新 DiffView 错误视图、状态栏与日志。
-    fn on_diff_failed(&mut self, message: &str, cx: &mut Context<Self>) {
+    pub(crate) fn on_diff_failed(&mut self, message: &str, cx: &mut Context<Self>) {
         self.current = None;
         self.diff_view
             .update(cx, |view, cx| view.set_error(message.to_string(), cx));
@@ -518,14 +706,21 @@ impl Workbench {
     }
 
     /// 把后台准备好的 Diff 注入 DiffView 并记录当前元数据。
-    fn apply_prepared(
+    pub(crate) fn apply_prepared(
         &mut self,
         prepared: PreparedDiff,
-        left_title: &str,
-        right_title: &str,
-        origin: DiffOrigin,
+        context: ApplyPrepared,
         cx: &mut Context<Self>,
     ) {
+        let ApplyPrepared {
+            left_title,
+            right_title,
+            origin,
+            options,
+            eol_note,
+        } = context;
+        let left_title = left_title.as_str();
+        let right_title = right_title.as_str();
         let PreparedDiff {
             diff,
             left,
@@ -553,6 +748,9 @@ impl Workbench {
             Vec::new()
         };
         self.diff_view.update(cx, |view, cx| {
+            if let Some(options) = options {
+                view.set_options(options, cx);
+            }
             view.set_diff(
                 diff,
                 left.clone(),
@@ -582,13 +780,20 @@ impl Workbench {
             status,
             binary,
             origin,
+            eol_note: eol_note.clone(),
         });
         self.set_task("空闲", cx);
         let summary = status::stats_text(&stats);
-        self.set_status(format!("已加载 {path}：{summary}"), false, cx);
+        let message = match &eol_note {
+            Some(_) => {
+                format!("已加载 {path}：{summary}（两侧换行形式不同，已启用忽略 EOL）")
+            }
+            None => format!("已加载 {path}：{summary}"),
+        };
+        self.set_status(message, false, cx);
         tracing::info!(
             target: "workbench",
-            "diff loaded: path={} left={} right={} status={:?} binary={} stats=\"{}\" left_meta=\"{}\" right_meta=\"{}\"",
+            "diff loaded: path={} left={} right={} status={:?} binary={} stats=\"{}\" left_meta=\"{}\" right_meta=\"{}\" eol_note={}",
             path,
             left_title,
             right_title,
@@ -596,7 +801,8 @@ impl Workbench {
             binary,
             summary,
             left_meta,
-            right_meta
+            right_meta,
+            eol_note.is_some()
         );
     }
 
@@ -808,8 +1014,20 @@ impl Workbench {
 
     // ---- 仓库模式：打开 / 刷新 --------------------------------------------
 
-    /// 后台打开仓库目录（`GitRepo::discover`），成功后自动打开第一个变更文件。
-    fn open_repository(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+    /// 后台打开仓库目录（向上发现仓库），成功后自动打开第一个变更文件。
+    pub(crate) fn open_repository(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        let Some(service) = self.app.service.clone() else {
+            let message = self
+                .app
+                .service_error
+                .clone()
+                .unwrap_or_else(|| "应用服务尚未就绪".to_string());
+            self.set_status(format!("无法打开仓库：{message}"), true, cx);
+            return;
+        };
+        self.cancel_session_jobs();
+        self.picker.open = false;
+        self.picker.sessions.clear();
         let generation = self.next_repo_generation();
         let cancel = Arc::new(AtomicBool::new(false));
         self.repo_cancel = Some(cancel.clone());
@@ -824,7 +1042,7 @@ impl Workbench {
         let requested = path.clone();
         cx.spawn(async move |this, cx| {
             let result = cx
-                .background_spawn(async move { repo_job::open_repo(&requested, &cancel) })
+                .background_spawn(async move { repo_job::open_repo(&service, &requested, &cancel) })
                 .await;
             let _ = this.update(cx, |this, cx| this.on_repo_opened(generation, result, cx));
         })
@@ -952,6 +1170,7 @@ impl Workbench {
                 })
                 .detach();
             }
+            Workspace::Session(_) => self.refresh_session(cx),
         }
     }
 
@@ -1038,7 +1257,7 @@ impl Workbench {
             .as_ref()
             .and_then(|current| match &current.origin {
                 DiffOrigin::Repo(target) => Some(target.clone()),
-                DiffOrigin::Compare => None,
+                DiffOrigin::Compare | DiffOrigin::Session => None,
             });
         if let Some(target) = current_repo_target {
             self.open_repo_target(target, cx);
@@ -1053,14 +1272,18 @@ impl Workbench {
             Workspace::Repo(state) => state.repo.clone(),
             _ => return,
         };
-        let options = self.diff_view.read(cx).model().options().clone();
+        let mut options = self.diff_view.read(cx).model().options().clone();
+        options.ignore_eol = false;
         let generation = self.next_diff_generation();
         let cancel = Arc::new(AtomicBool::new(false));
         self.diff_cancel = Some(cancel.clone());
         self.current = None;
         let path = target.path().to_string();
         let log_label = target.log_label();
-        self.diff_view.update(cx, |view, cx| view.set_loading(cx));
+        self.diff_view.update(cx, |view, cx| {
+            view.set_options(options.clone(), cx);
+            view.set_loading(cx);
+        });
         self.set_task("计算 Diff 与语法高亮…", cx);
         self.set_status(format!("正在加载 {path}…"), false, cx);
         tracing::info!(
@@ -1108,9 +1331,13 @@ impl Workbench {
             Ok(ready) => {
                 self.apply_prepared(
                     ready.prepared,
-                    &ready.left_title,
-                    &ready.right_title,
-                    DiffOrigin::Repo(target),
+                    ApplyPrepared {
+                        left_title: ready.left_title,
+                        right_title: ready.right_title,
+                        origin: DiffOrigin::Repo(target),
+                        options: None,
+                        eol_note: None,
+                    },
                     cx,
                 );
             }
@@ -1717,14 +1944,22 @@ impl Workbench {
             self.set_status("请输入有效的行号（正整数）", true, cx);
             return;
         };
-        let Some(current) = &self.current else {
+        let Some((max_line, side)) = self.current.as_ref().map(|current| {
+            let right_lines = current.right.line_count();
+            let max_line = if right_lines > 0 {
+                right_lines
+            } else {
+                current.left.line_count()
+            };
+            let side = if right_lines > 0 {
+                DiffSide::Right
+            } else {
+                DiffSide::Left
+            };
+            (max_line, side)
+        }) else {
             self.set_status("当前没有打开的 Diff", true, cx);
             return;
-        };
-        let max_line = if current.right.line_count() > 0 {
-            current.right.line_count()
-        } else {
-            current.left.line_count()
         };
         let view = self.diff_view.clone();
         let visible = {
@@ -1745,38 +1980,18 @@ impl Workbench {
             self.set_status(format!("行号超出范围：当前文件共 {max_line} 行"), true, cx);
             return;
         }
-        let (plan, diff) = {
-            let model = view.read(cx).model();
-            let plan = resolve_go_to_line(model, current, line);
-            let diff = model.diff().cloned();
-            (plan, diff)
-        };
-        let (Some(plan), Some(diff)) = (plan, diff) else {
-            self.set_status("无法定位到该行", true, cx);
+        let Ok(line_number) = u32::try_from(line) else {
+            self.set_status("行号超出范围", true, cx);
             return;
         };
-        let left = current.left.clone();
-        let right = current.right.clone();
-        let left_title = current.left_title.clone();
-        let right_title = current.right_title.clone();
-        let path = current.path.clone();
-        view.update(cx, |view, cx| {
-            let model = view.model_mut();
-            match plan {
-                GoToLineTarget::Shared(row) => model.set_scroll_top(DiffListId::Shared, row),
-                GoToLineTarget::Unified(row) => model.set_scroll_top(DiffListId::Unified, row),
-                GoToLineTarget::Independent { left, right } => {
-                    model.set_scroll_top(DiffListId::Left, left);
-                    model.set_scroll_top(DiffListId::Right, right);
-                }
-            }
-            // 通过相同文档与路径重新 set_diff：模型按当前顶部行建立锚点并排队滚动目标，
-            // 同时保留同路径的 Hunk 决策与同一 Arc 文档的语法高亮。
-            view.set_diff(diff, left, right, left_title, right_title, path, cx);
-        });
+        let moved = view.update(cx, |view, cx| view.scroll_to_line(side, line_number, cx));
+        if !moved {
+            self.set_status("无法定位到该行", true, cx);
+            return;
+        }
         self.input_bar.close();
         view.update(cx, |view, cx| view.focus(window, cx));
-        tracing::info!(target: "workbench", "go-to-line: line={}", line);
+        tracing::info!(target: "workbench", "go-to-line: line={} side={}", line, side.label());
         self.set_status(status::go_to_line_text(line), false, cx);
     }
 
@@ -2041,12 +2256,19 @@ impl Workbench {
     }
 
     fn change_font(&mut self, op: FontOp, cx: &mut Context<Self>) {
+        let view = self.diff_view.clone();
+        let size = view.update(cx, |view, cx| match op {
+            FontOp::Increase => view.increase_font_size(cx),
+            FontOp::Decrease => view.decrease_font_size(cx),
+            FontOp::Reset => view.reset_font_size(cx),
+        });
         tracing::info!(
             target: "workbench",
-            "font size shortcut: reason={} (DiffView font size is fixed in framework round)",
-            op.reason()
+            "font size changed: reason={} size_px={:.0}",
+            op.reason(),
+            size
         );
-        self.set_status("当前 Diff 视图固定字号，字号缩放将在集成轮接入", false, cx);
+        self.set_status(format!("Diff 字号：{size:.0} px"), false, cx);
     }
 
     pub(crate) fn on_increase_font(
@@ -2140,7 +2362,7 @@ fn compare_inputs_for_launch(launch: LaunchMode) -> CompareInputs {
                 variant: DemoVariant::Modified,
             },
         },
-        LaunchMode::Welcome | LaunchMode::Repo(_) => sample_inputs(),
+        LaunchMode::Welcome | LaunchMode::Repo(_) | LaunchMode::DemoReview(_) => sample_inputs(),
     }
 }
 
@@ -2167,6 +2389,7 @@ fn launch_description(launch: &LaunchMode) -> String {
                 .unwrap_or_else(|| "(empty)".to_string())
         ),
         LaunchMode::Demo { lines } => format!("demo lines={lines}"),
+        LaunchMode::DemoReview(dir) => format!("demo-review dir={}", dir.display()),
     }
 }
 
@@ -2180,7 +2403,7 @@ fn decision_label(decision: rw_ui_diff::HunkDecision) -> &'static str {
 }
 
 /// HEAD 的简短显示标签（分支短名 / 游离 HEAD 缩写 / 尚无提交）。
-fn head_label(head: &HeadInfo) -> String {
+fn head_label(head: &GitHeadInfo) -> String {
     if head.unborn {
         return "尚无提交".to_string();
     }
@@ -2220,57 +2443,6 @@ fn job_error_message(error: JobError) -> String {
     }
 }
 
-/// 计算跳转行在各显示模式下对应的滚动目标（尽可能精确定位到该行）。
-fn resolve_go_to_line(
-    model: &rw_ui_diff::DiffViewModel,
-    current: &CurrentDiff,
-    line: usize,
-) -> Option<GoToLineTarget> {
-    let diff = model.diff()?;
-    let use_right = current.right.line_count() > 0 && line <= current.right.line_count();
-    let side_line = u32::try_from(line.checked_sub(1)?).ok()?;
-    match model.display_mode() {
-        DiffDisplayMode::SideBySide => {
-            let row = find_row(&diff.rows, use_right, side_line)?;
-            Some(GoToLineTarget::Shared(row))
-        }
-        DiffDisplayMode::Independent => {
-            let row_index = find_row(&diff.rows, use_right, side_line)?;
-            let row = diff.rows.get(row_index)?;
-            Some(GoToLineTarget::Independent {
-                left: row.left.unwrap_or(0),
-                right: row.right.unwrap_or(0),
-            })
-        }
-        DiffDisplayMode::Unified => {
-            let target = u32::try_from(line).ok()?;
-            for index in 0..model.row_count(DiffListId::Unified) {
-                let Some(unified) = model.unified_row(index) else {
-                    continue;
-                };
-                let value = if use_right {
-                    unified.new_line
-                } else {
-                    unified.old_line
-                };
-                if value == Some(target) {
-                    return Some(GoToLineTarget::Unified(index));
-                }
-            }
-            None
-        }
-    }
-}
-
-/// 在全文件行对齐中查找指定侧的 0 开始行号所在的双栏行。
-fn find_row(rows: &[rw_diff_engine::DiffRow], use_right: bool, side_line: u32) -> Option<usize> {
-    let target = usize::try_from(side_line).ok()?;
-    rows.iter().position(|row| {
-        let value = if use_right { row.right } else { row.left };
-        value == Some(target)
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2288,7 +2460,7 @@ mod tests {
     #[test]
     fn head_label_variants() {
         assert_eq!(
-            head_label(&HeadInfo {
+            head_label(&GitHeadInfo {
                 branch: None,
                 commit: None,
                 detached: false,
@@ -2297,7 +2469,7 @@ mod tests {
             "尚无提交"
         );
         assert_eq!(
-            head_label(&HeadInfo {
+            head_label(&GitHeadInfo {
                 branch: Some("refs/heads/main".into()),
                 commit: Some("0123456789abcdef".into()),
                 detached: false,
@@ -2306,7 +2478,7 @@ mod tests {
             "main"
         );
         assert_eq!(
-            head_label(&HeadInfo {
+            head_label(&GitHeadInfo {
                 branch: None,
                 commit: Some("0123456789abcdef".into()),
                 detached: true,

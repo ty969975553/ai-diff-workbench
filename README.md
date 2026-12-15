@@ -4,24 +4,25 @@ Windows 11 原生 AI 代码审查工作台。
 
 **产品定位（spec §1）**：AI Code Review Workbench 是一个用 Rust 编写的原生 Windows 11 桌面应用，定位为**面向 AI 编程工作流的交互式代码 Diff、版本对比、人工批注、AI 技术评估和协同 Review 工作台**。人工负责提出问题、表达意图、审查结果和最终决策；AI 负责理解代码、分析批注合理性、提出技术意见、修改代码和验证结果。人工批注不是强制执行的命令，而是需要经过 AI 技术评估的 Review 意见：AI 可以接受、部分接受、质疑或驳回，但必须给出充分的技术依据；最终代码是否通过仍由人工决定，所有最终落地操作都必须经过人工批准。产品不是简单的批注执行器，而是一个 AI 与人工共同参与的代码审查系统。
 
-当前阶段：**Phase 0（Windows 技术验证）**。Phase 1–7（Diff Viewer、Git 集成、Review Session、批注系统、AI 技术评估、AI 修改闭环、Apply）尚未开始，详见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+当前阶段：**框架迭代第 2 轮（应用服务层、会话与版本）**。开发节奏见 DECISIONS D-020（先完成框架功能、保留必要测试，详细测试统一放到最后），阶段计划见 [docs/ROADMAP.md](docs/ROADMAP.md)，决策见 [docs/DECISIONS.md](docs/DECISIONS.md)。
 
 ---
 
-## 当前状态：Phase 0
+## 当前状态：框架迭代第 2 轮
 
-Phase 0 的目标是在 Windows 11 上验证技术路线（Rust + GPUI / GPUI Kit + Direct3D 11）并交付一个可运行的原生双栏代码查看窗口，**不使用 WebView、CEF 或 Electron**。本阶段交付 `review-workbench.exe`：
+已在真实的 Windows 11 + GPUI 0.3.0 / GPUI Kit 1.0.0 应用中集成以下基础能力（**不使用 WebView、CEF 或 Electron**）：
 
-- 原生 GPUI 窗口（GPUI 0.3.0，经 GPUI Kit 1.0.0 使用），深色主题，高 DPI（PerMonitorV2）；
-- 左右两个**独立**的虚拟化代码面板（各自独立滚动、光标、焦点），支持 10 万行演示文档；
-- 文本解码流水线（BOM 优先、严格 UTF-8、chardetng 猜测、二进制识别、编码 / BOM / EOL 标注）；
-- 键盘与鼠标交互：焦点切换、光标移动、翻页、跳转行、查找（含中文与 emoji）、字号调整、打开文件、独立滚动与长行横向滚动；
-- 日志（stderr + 日志文件，捕获 GPUI 的 GPU 日志）与状态栏（焦点面板、行列、编码、EOL、字号、缩放比例、GPU 适配器、最后一条消息）；
-- 质量门禁脚本与真实 Win32 输入驱动的验收证据采集脚本。
+- 原生 GPUI 窗口、深色主题、高 DPI（PerMonitorV2）；中文注释与界面文本可读；
+- 双栏 Diff Viewer（`rw-ui-diff`）：同步 / 独立 / Unified、Word / Char 行内高亮、语法高亮、查找、跳转行、字号调整（`Ctrl+=` / `Ctrl+-` / `Ctrl+0`）、Hunk 导航与接受 / 拒绝 / 撤销、行级批注入口事件；
+- 比较模式（两个文件 / 内置示例 / 虚拟化演示）与仓库浏览模式（更改分组、提交历史、提交比较、文件历史）；
+- 应用服务层（`rw-service`，D-022）：`ReviewService` 管理 SQLite、私有快照库、版本物化目录与 Apply journal 恢复；`rw-app` 的 Git / SQLite / 用户工作区访问**全部经由 `rw-service`**（`tools/check.ps1` 的 `arch` 规则强制）；
+- 会话 / 版本栏：会话选择器（列出 / 新建 / 关闭会话）、版本芯片（Original、版本 A、A2…）、新建 / 复制 / 删除（未应用 + 确认）/ 编辑说明 / 打开物化目录 / 回收目录修改为新一轮；
+- 版本对比：左右对比端可选 Original / HEAD / 暂存区 / 任意版本 / 当前工作区，预设 Original↔各版本、上一轮↔当前轮、A↔B、Original↔当前工作区；左侧列出对比变更文件，选中文件后在后台通过 `load_pair` 计算 Diff，并在服务层给出换行符形式提示时自动启用 Ignore EOL；
+- 启动数据目录可配置（`--data-dir`，默认 `%LOCALAPPDATA%\ReviewWorkbench`），启动时恢复未完成的 Apply 事务并在状态栏 / 日志中报告；`--demo-review <dir>` 生成演示仓库、会话、版本与批注并打开。
 
-**尚未包含**（后续阶段）：双栏 Diff 与行内差异、同步滚动、语法高亮、Git 集成、多版本与快照、批注、AI 评估、Agent 文件协议、Apply。Phase 0 的两个面板**不联动滚动**，同步滚动属于 Phase 1。
+**尚未接入界面**（后续集成步骤 / 统一测试阶段）：右侧 Review Panel 与批注创建 / AI 评估 / 人工决策 / 审批的界面接线、Agent 包导出 / 导入界面、Apply / Undo 界面与命令面板；这些服务能力已在 `rw-service` 与 `rw-ui-review` 中实现。真实输入逐场景验收、性能基准与高 DPI 人工验收推迟到统一测试阶段（D-020）。
 
-实现进度、测试记录与验收证据见 [docs/PROGRESS.md](docs/PROGRESS.md) 和 [docs/reports/phase0-windows11-validation.md](docs/reports/phase0-windows11-validation.md)（由 Phase 0 验收流程写入）。
+实现进度、测试记录与验收证据见 [docs/PROGRESS.md](docs/PROGRESS.md)、[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 与 [docs/DECISIONS.md](docs/DECISIONS.md)。
 
 ---
 
@@ -36,7 +37,7 @@ ai-diff-rs/
 ├── README.md                   本文件：产品定位、编译说明、使用说明
 ├── THIRD-PARTY-NOTICES.md      第三方依赖许可证声明（由真实依赖图生成）
 ├── crates/
-│   ├── app/                    rw-app：可执行文件 review-workbench（窗口、快捷键、应用服务层）
+│   ├── app/                    rw-app：可执行文件 review-workbench（窗口、快捷键、界面与服务编排）
 │   ├── ui-diff/                rw-ui-diff：代码面板（Phase 0）、双栏 Diff Viewer（Phase 1）
 │   ├── ui-review/              rw-ui-review：Review Panel（Phase 4–5）
 │   ├── core/                   rw-core：领域模型与四条状态轴（Phase 3–5）
@@ -45,7 +46,9 @@ ai-diff-rs/
 │   ├── annotation/             rw-annotation：锚点、重定位、Stale（Phase 4）
 │   ├── ai-review/              rw-ai-review：评估模型、证据、冲突检测（Phase 5）
 │   ├── agent-bridge/           rw-agent-bridge：Review Package 导出 / Agent Result 导入（Phase 6）
-│   └── persistence/            rw-persistence：SQLite 与私有快照库（Phase 3–4）
+│   ├── persistence/            rw-persistence：SQLite 与私有快照库（Phase 3–4）
+│   ├── apply/                  rw-apply：唯一写用户工作区的组件（预检 / 事务 / Undo，D-021）
+│   └── service/                rw-service：与 GPUI 无关的应用服务层（D-022）
 ├── docs/
 │   ├── spec/                   需求规格（只读）
 │   ├── research/               上游与技术调研报告（只读）
@@ -137,19 +140,26 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\phase0-acceptance.ps1
 
 ---
 
-## 使用说明（框架迭代 Round 1：仓库浏览 + 文件比较）
+## 使用说明（框架迭代第 2 轮：应用服务、会话与版本）
 
-> 当前为框架迭代 Round 1：已接入 `rw-diff-engine`（行级 / 行内 Diff、稳定 Hunk ID、语法高亮）、`rw-ui-diff`（Diff Viewer）与 `rw-git-backend`（只读 Git 服务层）。Session / Version 与右侧 Review Panel 将在集成轮接入，本轮界面不展示它们；Diff 视图固定 13 px 字号，字号缩放快捷键在集成轮接入。
+> 本轮在 Round 1（仓库浏览 + 文件比较）基础上接入 `rw-service`：`rw-app` 只通过 `ReviewService` / `RepoHandle` 访问 Git、SQLite 与用户工作区；新增会话 / 版本栏、版本对比与 `--demo-review` 演示。右侧 Review Panel、批注 / AI 评估 / Apply 的界面接线在后续集成步骤完成。
+>
+> **应用数据目录与人工身份**：
+> - 数据目录默认 `%LOCALAPPDATA%\ReviewWorkbench`（SQLite、私有快照库 `store\snapshots.git`、版本物化目录 `versions\`、Apply journal 与日志 `logs\workbench.log`），可用 `--data-dir <path>` 覆盖；`--demo-review <dir>` 未显式给 `--data-dir` 时使用 `<dir>\data`，不会触碰真实应用数据。
+> - 人工身份（`HumanIdentity`，用于批注作者 / 决策 / 审批审计）在启动时确定：若命令行给出仓库目录则读取该仓库的 `git config user.name`；否则读取当前目录 / 全局 `git config user.name`；仍不可用时回退 Windows 环境变量 `USERNAME`（都缺失时用 `user`）。服务在启动时固定该身份，运行中切换仓库不会改变它。
+> - 启动时扫描数据目录下 `apply/` 的未完成 Apply journal 并恢复（回滚或补记完成），结果显示在欢迎页状态栏、需要时以黄色「启动恢复」徽标常驻状态栏，并写入日志。
 
 ### 命令行
 
 ```text
-review-workbench.exe                          # 欢迎页
-review-workbench.exe <directory>              # 仓库模式（向上发现 Git 仓库）
-review-workbench.exe <left> <right>           # 比较两个文件
-review-workbench.exe <left>                   # 与空文档比较
-review-workbench.exe --samples                # 比较内置示例对
-review-workbench.exe [--demo-lines <N>]       # 两侧各生成 N 行演示文档并比较
+review-workbench.exe                                             # 欢迎页
+review-workbench.exe <directory>                                 # 仓库模式（向上发现 Git 仓库）
+review-workbench.exe <left> <right>                              # 比较两个文件
+review-workbench.exe <left>                                      # 与空文档比较
+review-workbench.exe --samples                                   # 比较内置示例对
+review-workbench.exe [--demo-lines <N>]                          # 两侧各生成 N 行演示文档并比较
+review-workbench.exe [--data-dir <path>] <任意模式>               # 指定应用数据目录
+review-workbench.exe [--data-dir <path>] --demo-review <dir>     # 生成演示仓库/会话/版本并打开会话
 review-workbench.exe --help
 ```
 
@@ -161,19 +171,21 @@ review-workbench.exe --help
 | 单个文件 | 比较模式：左侧加载该文件，右侧为空文档 |
 | `--samples` | 比较模式：内置示例对 `original.rs` / `modified.rs`（经与真实文件相同的解码流水线） |
 | `--demo-lines <N>` | 比较模式：两侧各生成 N 行（`1..=1000000`）演示文档（含中文、emoji 与超长行）并比较 |
+| `--data-dir <path>` | 应用数据目录（SQLite、私有快照库、版本物化目录、日志）；可与任意模式组合 |
+| `--demo-review <dir>` | 在后台（经 `rw-service`）生成 `<dir>\repo` 演示仓库（3 个源文件、中文注释、CRLF、2 次提交）、演示会话、版本 A/A2 与 B/B2（写入物化目录后回收）以及 2 条批注，完成后自动打开该会话；默认数据目录为 `<dir>\data` |
 | `--help, -h` | 打印用法后退出 |
 
 ### 窗口与布局
 
 - 窗口 1400x900、居中显示，标题 `AI Code Review Workbench`，使用 GPUI Kit 深色主题；关闭窗口即退出应用。
-- **顶栏**：项目名（仓库模式为仓库目录名，比较模式为应用名）与模式徽标（欢迎 / 比较 / 仓库）；仓库模式显示当前分支 / HEAD 标签与比较选择器（`HEAD ↔ 工作区` / `HEAD ↔ 暂存区` / `暂存区 ↔ 工作区`，挑选两个提交后出现 `提交 A ↔ 提交 B`）；比较模式显示 `左侧标题 ⇄ 右侧标题`；右侧为 `打开仓库`、`比较文件`、`刷新 F5`、`收起/展开面板`、`文件历史`（仓库模式）按钮。
+- **顶栏**：项目名（仓库 / 会话模式为仓库目录名，比较模式为应用名）与模式徽标（欢迎 / 比较 / 仓库 / 会话）；仓库模式显示当前分支 / HEAD 标签、比较选择器（`HEAD ↔ 工作区` / `HEAD ↔ 暂存区` / `暂存区 ↔ 工作区`，挑选两个提交后出现 `提交 A ↔ 提交 B`）与 `会话 ▾` 按钮；比较模式显示 `左侧标题 ⇄ 右侧标题`；右侧为 `打开仓库`、`比较文件`、`刷新 F5`、`收起/展开面板`、`文件历史`（仓库模式）按钮。会话模式顶栏见下文「会话模式」。
 - **左侧面板**（可拖动调整宽度，`Ctrl+B` 折叠 / 展开）：
   - 仓库模式有两个标签页：**更改**（按 `已暂存` / `未暂存` / `未跟踪` / `冲突` 分组，每项带状态徽标 `A` / `M` / `D` / `R` / `U`，重命名显示 `← 旧路径`）与 **历史**（提交日志；点击提交列出其变更文件；每行 `A` / `B` 按钮把提交放入比较槽；`文件历史` 列出当前文件的提交历史；`提交 A ↔ 提交 B` 时列出两个提交之间的文件变更）。
   - 比较模式显示左右文件名与操作提示。
 - **中间 Diff Viewer**（`rw-ui-diff::DiffView`）：默认双栏同步模式；标题行显示两侧标题、`+added -deleted ~modified` 统计、Hunk 导航（`Hunk i/N`）、显示模式（双栏 / 独立 / 统一）、选项（显示空白、忽略空白、行内 Word/Char/Off）、接受 / 拒绝 / 撤销 / 重做 Hunk；行悬停操作条提供添加批注 / 查看批注（仅有标记时）/ 接受 Hunk / 拒绝 Hunk / 复制代码 / 复制位置。
 - **输入栏**：默认隐藏，仅在 `Ctrl+F`（查找）或 `Ctrl+G`（跳转到行）时显示。
 - **状态栏**：当前文件、`+added -deleted ~modified · N Hunk`、左侧与右侧编码及 EOL（含 BOM 标记，二进制显示 `二进制`）、缩放比例、GPU 适配器名称（GPUI 暴露时）、后台任务状态、最后一条消息（错误为红色）。
-- 本轮不包含右侧 Review Panel、Session / Version 栏与命令面板。
+- 右侧 Review Panel、批注 / AI 评估 / Apply 界面与命令面板不在本轮接线范围内。
 
 ### 比较模式
 
@@ -207,9 +219,9 @@ review-workbench.exe --help
 | `Ctrl+1` / `Ctrl+2` | 聚焦左侧面板 / Diff 视图 |
 | `Ctrl+F` | 打开查找输入栏（查询转发到 DiffView；`Enter` 跳到下一个匹配） |
 | `F3` / `Shift+F3` | 跳到下一个 / 上一个查找命中 |
-| `Ctrl+G` | 打开“跳转到行”输入栏，`Enter` 按当前显示模式尽量把 Diff 滚动到该行 |
+| `Ctrl+G` | 打开“跳转到行”输入栏，`Enter` 调用 `DiffView::scroll_to_line` 按当前显示模式把 Diff 滚动到该行 |
 | `Esc` | 关闭输入栏并把焦点还给 Diff 视图 |
-| `Ctrl+=` / `Ctrl++` / `Ctrl+-` / `Ctrl+0` | 字号增大 / 减小 / 重置（当前 DiffView 固定 13 px，快捷键会提示将在集成轮接入） |
+| `Ctrl+=` / `Ctrl++` / `Ctrl+-` / `Ctrl+0` | Diff 字号增大 / 减小 / 恢复默认（13 px；范围 9..=32 px，模型跨 clear 保留字号） |
 
 Diff 视图（上下文 `DiffView`，需先点击 Diff 区域或按 `Ctrl+2` 聚焦）：
 
@@ -229,14 +241,14 @@ Diff 视图（上下文 `DiffView`，需先点击 Diff 区域或按 `Ctrl+2` 聚
 
 ### 状态栏
 
-从左到右：当前文件、增删改统计与 Hunk 数量、`L: 编码 EOL`、`R: 编码 EOL`、缩放比例 `Scale 0.00`（每帧读取，因此跨显示器移动后立即更新）、`GPU: ...`（GPUI 暴露时）、`任务: ...`（空闲 / 计算 Diff 与语法高亮… / 扫描仓库… 等后台任务状态）；右侧为最后一条消息（查找结果、批注提示、Hunk 决策提示、错误等）。
+从左到右：当前文件、增删改统计与 Hunk 数量、`L: 编码 EOL`、`R: 编码 EOL`、`EOL: 已忽略（两侧换行形式不同）`（仅触发时）、缩放比例 `Scale 0.00`（每帧读取，因此跨显示器移动后立即更新）、`GPU: ...`（GPUI 暴露时）、`任务: ...`（空闲 / 建会话 / 计算 Diff 与语法高亮… / 扫描仓库… 等后台任务状态）、`启动恢复: ...`（确有恢复动作时）；右侧为最后一条消息（查找结果、批注提示、会话 / 版本操作结果、错误等）。
 
 ### 日志
 
-- 同时输出到 **stderr** 与 **`%LOCALAPPDATA%\ReviewWorkbench\logs\workbench.log`**。
+- 同时输出到 **stderr** 与 **`<data-dir>\logs\workbench.log`**（默认 `<data-dir>` = `%LOCALAPPDATA%\ReviewWorkbench`，可用 `--data-dir` 覆盖）。
 - 日志级别由环境变量 `RUST_LOG` 控制，默认 `info`（例如 `$env:RUST_LOG = "debug"`）。
 - 日志桥接 GPUI 使用的 `log`，因此会捕获 `Using GPU: ...`、`Created device with Direct3D 11.x feature level` 等 GPUI 日志行。
-- 关键事件（启动模式、仓库打开 / 刷新、Diff 开始 / 完成 / 失败 / 过期结果丢弃、文件选择、提交选择、比较范围切换、批注入口占位、Hunk 决策、查找与跳转行）均带 `target=workbench` 写入日志。
+- 关键事件（启动模式、数据目录与人工身份、启动恢复报告、服务就绪、会话 / 版本操作、对比切换、Diff 开始 / 完成 / 失败 / 过期结果丢弃、文件选择、提交选择、批注入口占位、Hunk 决策、字号、查找与跳转行）均带 `target=workbench` 写入日志。
 - Release 构建是 Windows GUI 子系统，没有控制台窗口；查看日志请阅读日志文件，或使用 debug 构建。
 
 ---

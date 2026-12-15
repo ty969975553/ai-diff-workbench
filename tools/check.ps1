@@ -153,12 +153,13 @@ function Invoke-StepArch {
         'rw-service'      = @('rw-core', 'rw-diff-engine', 'rw-git-backend', 'rw-annotation', 'rw-ai-review', 'rw-agent-bridge', 'rw-persistence', 'rw-apply')
         'rw-ui-diff'      = @('rw-core', 'rw-diff-engine', 'rw-annotation')
         'rw-ui-review'    = @('rw-core', 'rw-annotation', 'rw-ai-review')
-        'rw-app'          = @('*')
+        'rw-app'          = @('rw-core', 'rw-diff-engine', 'rw-service', 'rw-ui-diff', 'rw-ui-review')
     }
     $gpuiAllowed = @('rw-app', 'rw-ui-diff', 'rw-ui-review')
     $gpuiCrates = @('gpui-kit', 'gpui')
     $uiCrates = @('rw-ui-diff', 'rw-ui-review')
     $uiForbidden = @('rw-git-backend', 'rw-persistence', 'rw-apply', 'rw-service', 'gix', 'rusqlite')
+    $appForbidden = @('rw-git-backend', 'rw-persistence', 'rw-apply', 'gix', 'rusqlite')
 
     $violations = New-Object System.Collections.Generic.List[string]
     $packages = @($metadata.packages)
@@ -178,6 +179,10 @@ function Invoke-StepArch {
             # Rule 2: UI crates must not touch Git or SQLite directly.
             if (($uiCrates -contains $pkgName) -and ($uiForbidden -contains $depName)) {
                 $violations.Add(("rule2: {0} must not depend on {1} ({2})" -f $pkgName, $depName, $kind))
+            }
+            # Rule 4: rw-app reaches Git / SQLite / the user worktree only through rw-service (D-022).
+            if (($pkgName -eq 'rw-app') -and ($appForbidden -contains $depName)) {
+                $violations.Add(("rule4: rw-app must not depend on {0} ({1}); use rw-service (D-022)" -f $depName, $kind))
             }
             # Rule 3: internal rw-* edges must stay within the allowed table.
             if ($depName.StartsWith('rw-')) {

@@ -18,27 +18,27 @@ use crate::repo_model::{
 };
 use crate::status::{self, StatusBarData};
 use crate::workbench::{PickSlot, RepoState, Workbench, Workspace};
-use rw_git_backend::TreeChange;
+use rw_service::{CommitInfo, TreeChange};
 
 /// 从 GPUI Kit 深色主题派生的界面颜色（`Copy`，便于渲染闭包捕获）。
 #[derive(Clone, Copy)]
-struct UiPalette {
-    background: Hsla,
-    foreground: Hsla,
-    title_bar: Hsla,
-    border: Hsla,
-    secondary: Hsla,
-    muted_foreground: Hsla,
-    blue: Hsla,
-    green: Hsla,
-    red: Hsla,
-    yellow: Hsla,
-    sidebar: Hsla,
-    list_hover: Hsla,
+pub(crate) struct UiPalette {
+    pub(crate) background: Hsla,
+    pub(crate) foreground: Hsla,
+    pub(crate) title_bar: Hsla,
+    pub(crate) border: Hsla,
+    pub(crate) secondary: Hsla,
+    pub(crate) muted_foreground: Hsla,
+    pub(crate) blue: Hsla,
+    pub(crate) green: Hsla,
+    pub(crate) red: Hsla,
+    pub(crate) yellow: Hsla,
+    pub(crate) sidebar: Hsla,
+    pub(crate) list_hover: Hsla,
 }
 
 impl UiPalette {
-    fn from_theme(theme: &Theme) -> Self {
+    pub(crate) fn from_theme(theme: &Theme) -> Self {
         Self {
             background: theme.background,
             foreground: theme.foreground,
@@ -58,7 +58,7 @@ impl UiPalette {
 
 /// 紧凑工具栏按钮（支持激活态与禁用态）。
 #[allow(clippy::too_many_arguments)]
-fn toolbar_button<F>(
+pub(crate) fn toolbar_button<F>(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
     active: bool,
@@ -113,9 +113,66 @@ where
     element.into_any_element()
 }
 
+/// 需要 `Window` 的紧凑工具栏按钮（用于聚焦输入框 / 打开表单）。
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn toolbar_button_window<F>(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    active: bool,
+    enabled: bool,
+    palette: UiPalette,
+    cx: &mut Context<Workbench>,
+    handler: F,
+) -> AnyElement
+where
+    F: Fn(&mut Workbench, &mut Window, &mut Context<Workbench>) + 'static,
+{
+    let bg = if active {
+        palette.blue.opacity(0.35)
+    } else {
+        palette.secondary
+    };
+    let fg = if enabled {
+        palette.foreground
+    } else {
+        palette.muted_foreground.opacity(0.5)
+    };
+    let hover_bg = palette.list_hover;
+    let border = palette.border;
+    let label: SharedString = label.into();
+    let mut element = div()
+        .id(id)
+        .flex_none()
+        .h(px(22.0))
+        .px(px(7.0))
+        .rounded(px(4.0))
+        .flex()
+        .items_center()
+        .text_size(px(11.0))
+        .line_height(px(22.0))
+        .text_color(fg)
+        .bg(bg)
+        .border_1()
+        .border_color(border)
+        .child(label);
+    if enabled {
+        let weak = cx.weak_entity();
+        element = element
+            .cursor_pointer()
+            .hover(move |style| style.bg(hover_bg))
+            .on_click(
+                move |_event: &ClickEvent, window: &mut Window, cx: &mut App| {
+                    cx.stop_propagation();
+                    let _ = weak.update(cx, |this, cx| handler(this, window, cx));
+                },
+            );
+    }
+    element.into_any_element()
+}
+
 /// 左侧面板的可点击列表行。
 #[allow(clippy::too_many_arguments)]
-fn list_row<F>(
+pub(crate) fn list_row<F>(
     id: impl Into<ElementId>,
     badge: &'static str,
     badge_color: Hsla,
@@ -194,7 +251,7 @@ where
 }
 
 /// 分组 / 小节标题。
-fn section_header(text: impl Into<String>, palette: UiPalette) -> AnyElement {
+pub(crate) fn section_header(text: impl Into<String>, palette: UiPalette) -> AnyElement {
     div()
         .px(px(10.0))
         .pt(px(8.0))
@@ -207,7 +264,7 @@ fn section_header(text: impl Into<String>, palette: UiPalette) -> AnyElement {
 }
 
 /// 列表中的提示文字（加载中 / 空状态）。
-fn note_text(text: impl Into<String>, palette: UiPalette) -> AnyElement {
+pub(crate) fn note_text(text: impl Into<String>, palette: UiPalette) -> AnyElement {
     div()
         .px(px(12.0))
         .py(px(6.0))
@@ -218,7 +275,7 @@ fn note_text(text: impl Into<String>, palette: UiPalette) -> AnyElement {
 }
 
 /// 顶栏徽标（模式标签）。
-fn top_badge(label: &str, palette: UiPalette) -> AnyElement {
+pub(crate) fn top_badge(label: &str, palette: UiPalette) -> AnyElement {
     div()
         .flex_none()
         .px(px(7.0))
@@ -233,7 +290,7 @@ fn top_badge(label: &str, palette: UiPalette) -> AnyElement {
 }
 
 /// 分隔竖线。
-fn v_sep(palette: UiPalette) -> AnyElement {
+pub(crate) fn v_sep(palette: UiPalette) -> AnyElement {
     div()
         .flex_none()
         .w(px(1.0))
@@ -243,7 +300,7 @@ fn v_sep(palette: UiPalette) -> AnyElement {
 }
 
 /// 徽标颜色。
-fn badge_color(badge: &str, palette: UiPalette) -> Hsla {
+pub(crate) fn badge_color(badge: &str, palette: UiPalette) -> Hsla {
     match badge {
         "A" => palette.green,
         "M" => palette.yellow,
@@ -332,10 +389,11 @@ impl Workbench {
                 bar.into_any_element()
             }
             Workspace::Repo(state) => self.render_repo_top_bar(state, palette, cx),
+            Workspace::Session(state) => self.render_session_top_bar(state, palette, cx),
         }
     }
 
-    fn top_bar_shell(&self, palette: UiPalette) -> gpui::Div {
+    pub(crate) fn top_bar_shell(&self, palette: UiPalette) -> gpui::Div {
         h_flex()
             .h(px(40.0))
             .w_full()
@@ -348,7 +406,7 @@ impl Workbench {
             .border_color(palette.border)
     }
 
-    fn title_text(&self, text: &str, palette: UiPalette) -> AnyElement {
+    pub(crate) fn title_text(&self, text: &str, palette: UiPalette) -> AnyElement {
         div()
             .flex_none()
             .max_w(px(240.0))
@@ -360,7 +418,11 @@ impl Workbench {
             .into_any_element()
     }
 
-    fn panel_toggle_button(&self, palette: UiPalette, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn panel_toggle_button(
+        &self,
+        palette: UiPalette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let label = if self.left_collapsed {
             "展开面板"
         } else {
@@ -413,6 +475,15 @@ impl Workbench {
             ));
         }
         bar.child(div().flex_1())
+            .child(toolbar_button(
+                "top-session-picker",
+                "会话 ▾",
+                self.picker.open,
+                true,
+                palette,
+                cx,
+                |this, cx| this.toggle_session_picker(cx),
+            ))
             .child(toolbar_button(
                 "top-file-history",
                 "文件历史",
@@ -484,6 +555,9 @@ impl Workbench {
                     LeftTab::History => self.render_history_tab(state, palette, cx),
                 };
                 panel.child(tabs).child(body)
+            }
+            Workspace::Session(state) => {
+                panel.child(self.render_session_left_panel(state, palette, cx))
             }
         };
         panel.into_any_element()
@@ -808,7 +882,7 @@ impl Workbench {
 
     fn render_commit_file_row(
         &self,
-        commit: rw_git_backend::CommitInfo,
+        commit: CommitInfo,
         change: &TreeChange,
         index: usize,
         selected: bool,
@@ -836,7 +910,7 @@ impl Workbench {
     fn render_commit_row(
         &self,
         state: &RepoState,
-        commit: &rw_git_backend::CommitInfo,
+        commit: &CommitInfo,
         index: usize,
         palette: UiPalette,
         cx: &mut Context<Self>,
@@ -1030,6 +1104,11 @@ impl Workbench {
                 "—".to_string(),
             ),
         };
+        let eol_note = self
+            .current
+            .as_ref()
+            .and_then(|current| current.eol_note.as_ref())
+            .map(|_| "EOL: 已忽略");
         let data = StatusBarData {
             file: &file,
             stats: &stats,
@@ -1040,6 +1119,8 @@ impl Workbench {
             task: &self.task_state,
             message: &self.status_message,
             message_is_error: self.status_is_error,
+            eol_note,
+            recovery: self.app.recovery_badge.as_deref(),
         };
         status::render_status_bar(data, cx.theme())
     }
@@ -1047,7 +1128,7 @@ impl Workbench {
     fn render_center(&self, palette: UiPalette, cx: &mut Context<Self>) -> AnyElement {
         match &self.workspace {
             Workspace::Welcome => self.render_welcome(palette, cx),
-            Workspace::Compare(_) | Workspace::Repo(_) => div()
+            Workspace::Compare(_) | Workspace::Repo(_) | Workspace::Session(_) => div()
                 .size_full()
                 .min_w(px(0.0))
                 .min_h(px(0.0))
@@ -1144,6 +1225,7 @@ impl Render for Workbench {
         }
         let palette = UiPalette::from_theme(cx.theme());
         let top_bar = self.render_top_bar(cx);
+        let picker_panel = self.render_session_picker_panel(palette, cx);
         let center = self.render_center(palette, cx);
         let body = if self.left_collapsed || matches!(self.workspace, Workspace::Welcome) {
             div()
@@ -1196,8 +1278,11 @@ impl Render for Workbench {
             .on_action(cx.listener(Self::on_increase_font))
             .on_action(cx.listener(Self::on_decrease_font))
             .on_action(cx.listener(Self::on_reset_font))
-            .child(top_bar)
-            .child(body);
+            .child(top_bar);
+        if let Some(picker_panel) = picker_panel {
+            root = root.child(picker_panel);
+        }
+        root = root.child(body);
         if let Some(input_bar) = input_bar {
             root = root.child(input_bar);
         }

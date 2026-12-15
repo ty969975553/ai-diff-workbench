@@ -8,7 +8,9 @@
 
 extern crate gpui_kit as gpui;
 
+mod app_env;
 mod cli;
+mod demo_seed;
 mod diff_job;
 mod input_bar;
 mod logging;
@@ -16,7 +18,12 @@ mod render;
 mod repo_job;
 mod repo_model;
 mod samples;
+mod session_actions;
+mod session_job;
+mod session_model;
+mod session_ui;
 mod status;
+mod version_actions;
 mod workbench;
 
 use std::io::{self, Write};
@@ -55,14 +62,17 @@ fn write_stderr(text: &str) {
 
 /// 启动日志与 GUI。
 fn run_app(options: cli::CliOptions) {
-    let log_handle = logging::init();
+    let config = app_env::startup_config(&options);
+    let log_handle = logging::init(&config.data_dir);
     let started = Instant::now();
     let pid = std::process::id();
     tracing::info!(
         target: "workbench",
-        "review-workbench starting: pid={} version={}",
+        "review-workbench starting: pid={} version={} data_dir={} human={}",
         pid,
-        env!("CARGO_PKG_VERSION")
+        env!("CARGO_PKG_VERSION"),
+        config.data_dir.display(),
+        config.human_name
     );
     match log_handle.log_path() {
         Some(path) => tracing::info!(target: "workbench", "log file: {}", path.display()),
@@ -70,7 +80,6 @@ fn run_app(options: cli::CliOptions) {
     }
 
     let gpu_slot = log_handle.gpu_slot();
-    let launch = options.mode;
     gpui_kit::application()
         .with_assets(gpui_kit::assets::Assets)
         .with_quit_mode(QuitMode::LastWindowClosed)
@@ -91,9 +100,11 @@ fn run_app(options: cli::CliOptions) {
                 ..Default::default()
             };
             let gpu_for_window = gpu_slot.clone();
+            let startup = config.clone();
             gpui_kit::open_window(window_options, cx, move |window, cx| {
-                let view =
-                    cx.new(|cx| workbench::Workbench::new(window, cx, launch, gpu_for_window));
+                let view = cx.new(|cx| {
+                    workbench::Workbench::new(window, cx, startup.clone(), gpu_for_window)
+                });
                 window.on_next_frame(move |window, _cx| {
                     tracing::info!(
                         target: "workbench",

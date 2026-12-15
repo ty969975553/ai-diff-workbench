@@ -1,16 +1,18 @@
 //! 仓库模式的后台任务：打开仓库、扫描状态与日志、读取提交变更 / 文件历史、
 //! 按 [`DiffTarget`] 读取两侧内容并计算 Diff 与语法高亮。
 //!
-//! 这里只调用 `rw-git-backend` 的只读接口；所有函数都是同步阻塞的，必须在后台任务中执行。
+//! 所有 Git 访问都经由 `rw-service::RepoHandle`（只读，D-022）；所有函数都是同步阻塞的，
+//! 必须在后台任务中执行。
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use rw_diff_engine::{DiffOptions, FileStatus};
-use rw_git_backend::{CommitInfo, GitError, GitRepo, HeadInfo, StatusEntry, TreeChange};
+use rw_service::{CommitInfo, GitHeadInfo, RepoHandle, ReviewService, StatusEntry, TreeChange};
 
 use crate::diff_job::{JobError, PreparedDiff, SyntaxSlot, prepare_from_bytes};
 use crate::repo_model::DiffTarget;
+use crate::session_job::map_service_error;
 
 /// 历史标签页一次加载的提交数量。
 pub(crate) const LOG_LIMIT: usize = 200;
@@ -20,7 +22,7 @@ pub(crate) const FILE_HISTORY_LIMIT: usize = 100;
 /// 仓库打开 / 刷新后的快照数据。
 pub(crate) struct RepoSnapshot {
     /// HEAD 信息。
-    pub head: HeadInfo,
+    pub head: GitHeadInfo,
     /// 工作区状态条目（按路径排序）。
     pub status: Vec<StatusEntry>,
     /// 提交日志（最新在前）。
@@ -29,8 +31,8 @@ pub(crate) struct RepoSnapshot {
 
 /// 成功打开的仓库及其初始快照。
 pub(crate) struct OpenedRepo {
-    /// 只读 Git 服务句柄。
-    pub repo: GitRepo,
+    /// 只读仓库句柄。
+    pub repo: RepoHandle,
     /// 项目显示名称（优先工作区目录名）。
     pub project_name: String,
     /// 初始快照。
@@ -47,14 +49,6 @@ pub(crate) struct RepoPrepared {
     pub right_title: String,
 }
 
-/// 把 `GitError` 映射为后台任务结果：取消保留为 [`JobError::Cancelled`]。
-fn map_git(error: GitError) -> JobError {
-    match error {
-        GitError::Cancelled => JobError::Cancelled,
-        other => JobError::Message(other.to_string()),
-    }
-}
-
 /// 检查取消标志。
 fn check_cancel(cancel: &AtomicBool) -> Result<(), JobError> {
     if cancel.load(Ordering::Relaxed) {
@@ -64,10 +58,42 @@ fn check_cancel(cancel: &AtomicBool) -> Result<(), JobError> {
     }
 }
 
+/// 判断目录本身是否为 Git 仓库（含 `.git` 目录/文件，或 bare 仓库布局）。
+fn is_repo_dir(path: &Path) -> bool {
+    path.join(".git").exists() || (path.join("HEAD").is_file() && path.join("objects").is_dir())
+}
+
+/// 从给定路径向上查找 Git 仓库根目录（找不到时返回原路径，交给 `RepoHandle::open` 报错）。
+pub(crate) fn discover_repo_root(path: &Path) -> PathBuf {
+    if let Ok(canonical) = std::fs::canonicalize(path) {
+        if canonical.is_dir() {
+            for ancestor in canonical.ancestors() {
+                if is_repo_dir(ancestor) {
+                    return ancestor.to_path_buf();
+                }
+            }
+        }
+        return canonical;
+    }
+    if path.is_dir() {
+        for ancestor in path.ancestors() {
+            if is_repo_dir(ancestor) {
+                return ancestor.to_path_buf();
+            }
+        }
+    }
+    path.to_path_buf()
+}
+
 /// 发现（向上查找）并打开仓库，同时读取 HEAD、状态与日志。
-pub(crate) fn open_repo(path: &Path, cancel: &AtomicBool) -> Result<OpenedRepo, JobError> {
+pub(crate) fn open_repo(
+    service: &ReviewService,
+    path: &Path,
+    cancel: &AtomicBool,
+) -> Result<OpenedRepo, JobError> {
     check_cancel(cancel)?;
-    let repo = GitRepo::discover(path).map_err(map_git)?;
+    let root = discover_repo_root(path);
+    let repo = service.open_repo(&root).map_err(map_service_error)?;
     let project_name = project_name_for(&repo, path);
     let snapshot = scan_repo(&repo, cancel)?;
     Ok(OpenedRepo {
@@ -78,7 +104,7 @@ pub(crate) fn open_repo(path: &Path, cancel: &AtomicBool) -> Result<OpenedRepo, 
 }
 
 /// 项目显示名称：优先工作区根目录名，其次 git 目录名 / 传入目录名。
-fn project_name_for(repo: &GitRepo, requested: &Path) -> String {
+pub(crate) fn project_name_for(repo: &RepoHandle, requested: &Path) -> String {
     let from_workdir = repo
         .workdir()
         .and_then(Path::file_name)
@@ -98,48 +124,52 @@ fn project_name_for(repo: &GitRepo, requested: &Path) -> String {
 }
 
 /// 重新读取 HEAD、状态与日志。
-pub(crate) fn scan_repo(repo: &GitRepo, cancel: &AtomicBool) -> Result<RepoSnapshot, JobError> {
+pub(crate) fn scan_repo(repo: &RepoHandle, cancel: &AtomicBool) -> Result<RepoSnapshot, JobError> {
     check_cancel(cancel)?;
-    let head = repo.head().map_err(map_git)?;
-    let status = repo.status(cancel).map_err(map_git)?;
+    let head = repo.head().map_err(map_service_error)?;
+    let status = repo.status(cancel).map_err(map_service_error)?;
     check_cancel(cancel)?;
-    let log = repo.log(None, LOG_LIMIT).map_err(map_git)?;
+    let log = repo.log(None, LOG_LIMIT).map_err(map_service_error)?;
     Ok(RepoSnapshot { head, status, log })
 }
 
 /// 读取某个提交相对其父提交的文件变更列表。
 pub(crate) fn load_commit_changes(
-    repo: &GitRepo,
+    repo: &RepoHandle,
     commit: &str,
 ) -> Result<Vec<TreeChange>, JobError> {
-    repo.commit_changes(commit).map_err(map_git)
+    repo.commit_changes(commit).map_err(map_service_error)
 }
 
 /// 读取两个提交之间的文件变更列表（`a` 为旧、`b` 为新）。
 pub(crate) fn load_compare_changes(
-    repo: &GitRepo,
+    repo: &RepoHandle,
     a: &str,
     b: &str,
 ) -> Result<Vec<TreeChange>, JobError> {
-    repo.compare_commits(a, b).map_err(map_git)
+    repo.compare_commits(a, b).map_err(map_service_error)
 }
 
 /// 读取某个文件的提交历史（第一父链，最新在前）。
-pub(crate) fn load_file_history(repo: &GitRepo, path: &str) -> Result<Vec<CommitInfo>, JobError> {
-    repo.file_history(path, FILE_HISTORY_LIMIT).map_err(map_git)
+pub(crate) fn load_file_history(
+    repo: &RepoHandle,
+    path: &str,
+) -> Result<Vec<CommitInfo>, JobError> {
+    repo.file_history(path, FILE_HISTORY_LIMIT)
+        .map_err(map_service_error)
 }
 
-/// 把 `read_*` 的 `Option<Vec<u8>>` 结果转换为字节（缺失视为空文档）。
-fn optional_bytes(result: Result<Option<Vec<u8>>, GitError>) -> Result<Vec<u8>, JobError> {
+/// 把只读内容读取的 `Option<Vec<u8>>` 结果转换为字节（缺失视为空文档）。
+fn optional_bytes(result: rw_service::Result<Option<Vec<u8>>>) -> Result<Vec<u8>, JobError> {
     match result {
         Ok(Some(bytes)) => Ok(bytes),
         Ok(None) => Ok(Vec::new()),
-        Err(error) => Err(map_git(error)),
+        Err(error) => Err(map_service_error(error)),
     }
 }
 
 /// 读取工作区文件（git clean filter 后的内容）；缺失视为空。
-fn worktree_bytes(repo: &GitRepo, path: &str) -> Result<Vec<u8>, JobError> {
+fn worktree_bytes(repo: &RepoHandle, path: &str) -> Result<Vec<u8>, JobError> {
     optional_bytes(repo.worktree_file_in_git_form(path))
 }
 
@@ -154,7 +184,7 @@ struct PairBytes {
 }
 
 /// 根据目标读取两侧字节。
-fn read_target_bytes(repo: &GitRepo, target: &DiffTarget) -> Result<PairBytes, JobError> {
+fn read_target_bytes(repo: &RepoHandle, target: &DiffTarget) -> Result<PairBytes, JobError> {
     let pair = match target {
         DiffTarget::HeadWorktree {
             path,
@@ -253,7 +283,7 @@ fn read_target_bytes(repo: &GitRepo, target: &DiffTarget) -> Result<PairBytes, J
 
 /// 按目标读取内容并在后台计算 Diff 与两侧语法高亮。
 pub(crate) fn run_repo_diff(
-    repo: &GitRepo,
+    repo: &RepoHandle,
     target: &DiffTarget,
     options: &DiffOptions,
     cancel: &AtomicBool,

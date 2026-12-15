@@ -17,7 +17,10 @@ use rw_diff_engine::{
 };
 
 use crate::decisions::{HunkDecision, HunkDecisionChange, HunkDecisionSet};
-use crate::model::{DEFAULT_FONT_SIZE_PX, char_width_px, find_matches};
+use crate::model::{
+    DEFAULT_FONT_SIZE_PX, FONT_SIZE_STEP_PX, MAX_FONT_SIZE_PX, MIN_FONT_SIZE_PX, char_width_px,
+    find_matches,
+};
 
 /// 水平滚动范围估算中额外的左右内边距（逻辑像素）。
 const HORIZONTAL_PADDING_PX: f32 = 36.0;
@@ -306,6 +309,7 @@ pub struct DiffViewModel {
     h_offset_px: f32,
     viewport_width_px: f32,
     max_line_cols: usize,
+    font_size_px: f32,
 }
 
 impl Default for DiffViewModel {
@@ -355,6 +359,7 @@ impl DiffViewModel {
             h_offset_px: 0.0,
             viewport_width_px: 0.0,
             max_line_cols: 0,
+            font_size_px: DEFAULT_FONT_SIZE_PX,
         }
     }
 
@@ -367,12 +372,14 @@ impl DiffViewModel {
         let last_split = self.last_split_mode;
         let show_whitespace = self.show_whitespace;
         let viewport_width_px = self.viewport_width_px;
+        let font_size_px = self.font_size_px;
         *self = Self::new();
         self.options = options;
         self.display_mode = mode;
         self.last_split_mode = last_split;
         self.show_whitespace = show_whitespace;
         self.viewport_width_px = viewport_width_px;
+        self.font_size_px = font_size_px;
     }
 
     /// 进入加载状态（清空旧内容）。
@@ -620,6 +627,37 @@ impl DiffViewModel {
         self.show_whitespace
     }
 
+    // ---- 字号 -------------------------------------------------------------
+
+    /// 当前字号（逻辑像素）。
+    pub fn font_size(&self) -> f32 {
+        self.font_size_px
+    }
+
+    /// 设置字号（钳制到 [`MIN_FONT_SIZE_PX`]..=[`MAX_FONT_SIZE_PX`]），返回实际生效的字号。
+    pub fn set_font_size(&mut self, size_px: f32) -> f32 {
+        if size_px.is_finite() {
+            self.font_size_px = size_px.clamp(MIN_FONT_SIZE_PX, MAX_FONT_SIZE_PX);
+            self.clamp_h_offset();
+        }
+        self.font_size_px
+    }
+
+    /// 增大一级字号，返回实际生效的字号。
+    pub fn increase_font_size(&mut self) -> f32 {
+        self.set_font_size(self.font_size_px + FONT_SIZE_STEP_PX)
+    }
+
+    /// 减小一级字号，返回实际生效的字号。
+    pub fn decrease_font_size(&mut self) -> f32 {
+        self.set_font_size(self.font_size_px - FONT_SIZE_STEP_PX)
+    }
+
+    /// 恢复默认字号，返回实际生效的字号。
+    pub fn reset_font_size(&mut self) -> f32 {
+        self.set_font_size(DEFAULT_FONT_SIZE_PX)
+    }
+
     // ---- 显示模式与滚动 ---------------------------------------------------
 
     /// 当前显示模式。
@@ -723,6 +761,65 @@ impl DiffViewModel {
     fn clamp_top(&self, list: DiffListId, top: usize) -> usize {
         let count = self.row_count(list);
         if count == 0 { 0 } else { top.min(count - 1) }
+    }
+
+    /// 滚动到指定一侧的指定文档行（行号 1 开始，闭区间语义与 [`LineRange`] 一致）。
+    ///
+    /// - 双栏同步模式：滚动到该行所在的对齐行；
+    /// - 独立滚动模式：只滚动该侧列表；
+    /// - Unified 模式：定位到该行所在的 hunk 行（不在 hunk 内时取之后最近的行）。
+    ///
+    /// 成功返回 `true` 并排队滚动目标（视图在下一帧应用）；未就绪、二进制、行号越界或
+    /// 无法定位时返回 `false`。
+    pub fn scroll_to_line(&mut self, side: DiffSide, line: u32) -> bool {
+        if !self.is_ready() || self.is_binary() || line == 0 {
+            return false;
+        }
+        let Ok(doc_line) = usize::try_from(line - 1) else {
+            return false;
+        };
+        let line_count = match side {
+            DiffSide::Left => self.left.as_ref().map_or(0, |doc| doc.line_count()),
+            DiffSide::Right => self.right.as_ref().map_or(0, |doc| doc.line_count()),
+        };
+        if doc_line >= line_count {
+            return false;
+        }
+        self.pending_scrolls.clear();
+        match self.display_mode {
+            DiffDisplayMode::SideBySide => {
+                let row = match side {
+                    DiffSide::Left => self.left_line_row.get(doc_line).copied(),
+                    DiffSide::Right => self.right_line_row.get(doc_line).copied(),
+                };
+                let Some(row) = row else {
+                    return false;
+                };
+                self.sbs_top = self.clamp_top(DiffListId::Shared, row);
+                self.push_scroll(DiffListId::Shared, row);
+                true
+            }
+            DiffDisplayMode::Independent => match side {
+                DiffSide::Left => {
+                    self.left_top = self.clamp_top(DiffListId::Left, doc_line);
+                    self.push_scroll(DiffListId::Left, doc_line);
+                    true
+                }
+                DiffSide::Right => {
+                    self.right_top = self.clamp_top(DiffListId::Right, doc_line);
+                    self.push_scroll(DiffListId::Right, doc_line);
+                    true
+                }
+            },
+            DiffDisplayMode::Unified => {
+                let Some(row) = self.unified_row_for_side_line(side, doc_line) else {
+                    return false;
+                };
+                self.unified_top = self.clamp_top(DiffListId::Unified, row);
+                self.push_scroll(DiffListId::Unified, row);
+                true
+            }
+        }
     }
 
     fn push_scroll(&mut self, list: DiffListId, row: usize) {
@@ -849,7 +946,7 @@ impl DiffViewModel {
 
     /// 最大水平滚动偏移（像素，不小于 0）。
     pub fn max_h_offset_px(&self) -> f32 {
-        let char_width = char_width_px(DEFAULT_FONT_SIZE_PX);
+        let char_width = char_width_px(self.font_size_px);
         let content_width = self.max_line_cols as f32 * char_width + HORIZONTAL_PADDING_PX;
         (content_width - self.viewport_width_px).max(0.0)
     }
@@ -2297,5 +2394,81 @@ mod tests {
         );
         assert_eq!(model.hunk_decision(0), HunkDecision::Accepted);
         assert_eq!(model.syntax_spans(DiffSide::Left, 0).len(), 1);
+    }
+
+    #[test]
+    fn font_size_is_clamped_persists_across_clear_and_updates_h_scroll() {
+        let mut model = two_hunk_model();
+        assert_eq!(model.font_size(), DEFAULT_FONT_SIZE_PX);
+        assert_eq!(model.increase_font_size(), DEFAULT_FONT_SIZE_PX + 1.0);
+        assert_eq!(model.decrease_font_size(), DEFAULT_FONT_SIZE_PX);
+        assert_eq!(model.set_font_size(1000.0), MAX_FONT_SIZE_PX);
+        assert_eq!(model.set_font_size(-5.0), MIN_FONT_SIZE_PX);
+        assert_eq!(model.set_font_size(f32::NAN), MIN_FONT_SIZE_PX);
+        assert_eq!(model.set_font_size(20.0), 20.0);
+        model.set_viewport_width_px(100.0);
+        let wide = model.max_h_offset_px();
+        assert!(wide > 0.0);
+        model.reset_font_size();
+        assert_eq!(model.font_size(), DEFAULT_FONT_SIZE_PX);
+        assert!(model.max_h_offset_px() < wide);
+        model.set_font_size(18.0);
+        model.clear();
+        assert_eq!(model.font_size(), 18.0);
+    }
+
+    #[test]
+    fn scroll_to_line_maps_side_document_lines_in_each_mode() {
+        let old = "keep1\nlet x = 1;\nkeep2\nkeep3\n";
+        let new = "keep1\nlet x = 2;\nkeep2\nkeep3\nadded\n";
+        let mut model = model_for(old, new);
+        assert!(model.scroll_to_line(DiffSide::Right, 5));
+        let targets = model.take_scroll_targets();
+        assert_eq!(
+            targets,
+            vec![DiffScrollTarget {
+                list: DiffListId::Shared,
+                row: 4
+            }]
+        );
+        assert!(model.scroll_to_line(DiffSide::Left, 4));
+        let targets = model.take_scroll_targets();
+        assert_eq!(
+            targets,
+            vec![DiffScrollTarget {
+                list: DiffListId::Shared,
+                row: 3
+            }]
+        );
+        assert!(!model.scroll_to_line(DiffSide::Right, 0));
+        assert!(!model.scroll_to_line(DiffSide::Right, 6));
+        assert!(!model.scroll_to_line(DiffSide::Left, 5));
+        assert!(!DiffViewModel::new().scroll_to_line(DiffSide::Left, 1));
+
+        model.set_display_mode(DiffDisplayMode::Independent);
+        model.take_scroll_targets();
+        assert!(model.scroll_to_line(DiffSide::Right, 5));
+        let targets = model.take_scroll_targets();
+        assert_eq!(
+            targets,
+            vec![DiffScrollTarget {
+                list: DiffListId::Right,
+                row: 4
+            }]
+        );
+        assert_eq!(model.scroll_top_for(DiffListId::Right), 4);
+
+        model.set_display_mode(DiffDisplayMode::Unified);
+        model.take_scroll_targets();
+        assert!(model.scroll_to_line(DiffSide::Right, 2));
+        let targets = model.take_scroll_targets();
+        assert_eq!(targets.len(), 1);
+        assert_eq!(targets[0].list, DiffListId::Unified);
+        let row = targets[0].row;
+        assert_eq!(
+            model.unified_row(row).and_then(|r| r.new_line),
+            Some(2),
+            "unified row should point at new line 2"
+        );
     }
 }

@@ -28,7 +28,7 @@ use crate::diff_model::{
     DiffDisplayMode, DiffListId, DiffSide, DiffViewModel, DiffViewStatus, LineRange, LineSelection,
 };
 use crate::diff_render::{self, DiffLayout, DiffTheme, RowRenderEnv};
-use crate::model::{DEFAULT_FONT_SIZE_PX, row_height_px, top_row_for_offset};
+use crate::model::{row_height_px, top_row_for_offset};
 
 gpui_kit::actions!(
     diff_view,
@@ -248,6 +248,56 @@ impl DiffView {
     pub fn find_previous(&mut self, cx: &mut Context<Self>) {
         self.model.find_previous();
         cx.notify();
+    }
+
+    /// 当前字号（逻辑像素）。
+    pub fn font_size(&self) -> f32 {
+        self.model.font_size()
+    }
+
+    /// 设置字号（钳制到允许范围），返回实际生效的字号。
+    pub fn set_font_size(&mut self, size_px: f32, cx: &mut Context<Self>) -> f32 {
+        let size = self.model.set_font_size(size_px);
+        self.hovered = None;
+        cx.notify();
+        size
+    }
+
+    /// 增大一级字号（1 px），返回实际生效的字号。
+    pub fn increase_font_size(&mut self, cx: &mut Context<Self>) -> f32 {
+        let size = self.model.increase_font_size();
+        self.hovered = None;
+        cx.notify();
+        size
+    }
+
+    /// 减小一级字号（1 px），返回实际生效的字号。
+    pub fn decrease_font_size(&mut self, cx: &mut Context<Self>) -> f32 {
+        let size = self.model.decrease_font_size();
+        self.hovered = None;
+        cx.notify();
+        size
+    }
+
+    /// 恢复默认字号，返回实际生效的字号。
+    pub fn reset_font_size(&mut self, cx: &mut Context<Self>) -> f32 {
+        let size = self.model.reset_font_size();
+        self.hovered = None;
+        cx.notify();
+        size
+    }
+
+    /// 滚动到指定一侧的指定文档行（行号 1 开始），成功返回 `true`。
+    ///
+    /// 滚动目标排队给当前显示模式的 `uniform_list`，在下一帧渲染前应用
+    /// （`Ctrl+G` 与证据导航共用此入口）。
+    pub fn scroll_to_line(&mut self, side: DiffSide, line: u32, cx: &mut Context<Self>) -> bool {
+        let moved = self.model.scroll_to_line(side, line);
+        if moved {
+            self.hovered = None;
+            cx.notify();
+        }
+        moved
     }
 
     /// 聚焦本视图（使其接收 [`KEY_CONTEXT`] 下的快捷键）。
@@ -613,7 +663,7 @@ impl DiffView {
     }
 
     fn handle_scroll(&mut self, list: DiffListId, event: &ScrollEvent, cx: &mut Context<Self>) {
-        let row_height = row_height_px(DEFAULT_FONT_SIZE_PX);
+        let row_height = row_height_px(self.model.font_size());
         let delta = event.delta.pixel_delta(px(row_height));
         let horizontal_delta_px = if event.modifiers.shift {
             delta.x.as_f32() + delta.y.as_f32()

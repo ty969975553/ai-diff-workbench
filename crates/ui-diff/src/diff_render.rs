@@ -18,7 +18,7 @@ use rw_diff_engine::{InlineChange, SyntaxColor, SyntaxSpan};
 use crate::decisions::HunkDecision;
 use crate::diff_model::{DiffListId, DiffSide, DiffViewModel, LineSelection};
 use crate::diff_view::DiffView;
-use crate::model::{DEFAULT_FONT_SIZE_PX, row_height_px};
+use crate::model::row_height_px;
 use crate::whitespace::WhitespaceDisplay;
 
 /// 行号栏宽度（逻辑像素），可容纳 5 位行号与决策 / 批注标记。
@@ -174,7 +174,7 @@ pub(crate) struct DiffLayout {
 impl DiffLayout {
     /// 由当前视图模型构造布局参数。
     pub(crate) fn from_model(model: &DiffViewModel) -> Self {
-        let font_size = DEFAULT_FONT_SIZE_PX;
+        let font_size = model.font_size();
         DiffLayout {
             row_height: row_height_px(font_size),
             font_size,

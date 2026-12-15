@@ -11,13 +11,19 @@
 //!
 //! - [`preflight`]：只读检查，返回逐文件 [`PreflightReport`]；[`execute`] 拒绝执行任何
 //!   未全部通过预检的计划（禁止静默覆盖）。
-//! - [`execute`]：在调用方提供的 `journal_dir` 写入 `journal.json` 与 `backups/`，事务性
-//!   地写入 / 删除文件；任一步失败逆序回滚并返回错误。
-//! - [`undo`]：校验每个文件仍等于 Apply 后的哈希（否则整体拒绝），再从备份恢复原状。
-//! - [`recover_incomplete`]：对崩溃后残留的 journal 按哈希校验补完（`Committed`）或
-//!   回滚（`RolledBack`）。
+//! - [`execute`]：在触碰工作区（创建目录 / 临时文件）之前先写入 `Prepared` journal
+//!   （含确定性临时文件名与新建目录登记），提交每个文件前立即重新校验目标哈希，
+//!   拒绝覆盖外部修改；任一步失败只回滚已生效文件并返回错误。
+//! - [`undo`]：校验每个文件仍处于记录的 before / after 状态（处于两者之外则返回
+//!   `UndoConflict` 且不修改任何文件），写入 Undo 进行中标记后从备份恢复；被崩溃中断的
+//!   Undo 可由 [`recover_incomplete`] 或重试 [`undo`] 幂等补完。
+//! - [`recover_incomplete`]：对崩溃后残留的 journal 按哈希校验补完（`Committed` /
+//!   `Undone`）或回滚（`RolledBack`）；`Prepared` 只做清理，不触碰目标文件。
+//! - [`reclaim_journal`] / [`reclaim_orphan_journal_dir`]：由调用方回收已结束事务或
+//!   无 journal 残留目录。
 //! - [`compose_partial`]：把选中的 Hunk 行范围替换应用到基准
-//!   [`TextDocument`](rw_diff_engine::text::TextDocument)，保留编码、BOM 与换行符。
+//!   [`TextDocument`](rw_diff_engine::text::TextDocument)，保留编码、BOM 与换行符
+//!   （未修改行逐字节保留原内容与原始终止符；新增行使用主导换行符）。
 //!
 //! ## 元数据保留（Windows 实测结论，见 `docs/research/06-gix-sqlite-fs.md` 第 7 节）
 //!
@@ -47,6 +53,7 @@ mod meta;
 mod path;
 mod plan;
 mod preflight;
+mod reclaim;
 mod recover;
 mod restore;
 mod undo;
@@ -56,10 +63,12 @@ pub use error::ApplyError;
 pub use execute::execute;
 pub use hash::sha256_hex;
 pub use journal::{
-    AppliedFile, ApplyRecord, BACKUPS_DIR_NAME, JOURNAL_FILE_NAME, JournalState, load_record,
+    AppliedFile, ApplyRecord, BACKUPS_DIR_NAME, JOURNAL_FILE_NAME, JournalState,
+    UNDO_MARKER_FILE_NAME, load_record,
 };
 pub use meta::{FileTimesRecord, set_file_times};
 pub use plan::{ApplyPlan, ExpectedState, FileAction, FileChange};
 pub use preflight::{FilePreflight, FileVerdict, PreflightReport, preflight};
+pub use reclaim::{ReclaimOutcome, reclaim_journal, reclaim_orphan_journal_dir};
 pub use recover::{RecoveryOutcome, recover_incomplete};
 pub use undo::{UndoReport, undo};

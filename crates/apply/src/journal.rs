@@ -21,6 +21,12 @@ use crate::plan::FileAction;
 pub const JOURNAL_FILE_NAME: &str = "journal.json";
 /// 备份子目录名。
 pub const BACKUPS_DIR_NAME: &str = "backups";
+/// Undo 进行中标记文件名（位于 journal 目录内）。
+///
+/// Undo 恢复文件之前先原子写入该标记；恢复过程（`Committed` + 标记）被崩溃中断时，
+/// [`recover_incomplete`](crate::recover_incomplete) 与 [`undo`](crate::undo) 都据此
+/// 幂等地完成剩余恢复，全部完成并写入 `Undone` 后删除标记。
+pub const UNDO_MARKER_FILE_NAME: &str = "undo-in-progress.json";
 
 /// Apply 事务状态机。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -190,4 +196,36 @@ pub(crate) fn write_backup(
     }
     write_file_synced(&path, bytes, None).map_err(|e| ApplyError::io("write backup", e))?;
     Ok(rel)
+}
+
+/// Undo 进行中标记文件的路径。
+pub(crate) fn undo_marker_path(journal_dir: &Path) -> PathBuf {
+    journal_dir.join(UNDO_MARKER_FILE_NAME)
+}
+
+/// journal 目录中是否存在 Undo 进行中标记。
+pub(crate) fn undo_marker_exists(journal_dir: &Path) -> bool {
+    undo_marker_path(journal_dir).is_file()
+}
+
+/// 原子写入 Undo 进行中标记（先写临时文件并同步，再重命名）。
+///
+/// 标记内容记录事务 ID，便于排查；恢复逻辑只需确认标记文件存在。
+pub(crate) fn write_undo_marker(journal_dir: &Path, id: &str) -> Result<(), ApplyError> {
+    let bytes = serde_json::json!({ "id": id }).to_string().into_bytes();
+    let target = undo_marker_path(journal_dir);
+    let temp = journal_dir.join(format!("{UNDO_MARKER_FILE_NAME}.tmp"));
+    write_file_synced(&temp, &bytes, None).map_err(|e| ApplyError::io("write undo marker", e))?;
+    fs::rename(&temp, &target).map_err(|e| ApplyError::io("rename undo marker into place", e))?;
+    sync_dir_best_effort(journal_dir);
+    Ok(())
+}
+
+/// 删除 Undo 进行中标记（不存在视为成功）。
+pub(crate) fn remove_undo_marker(journal_dir: &Path) -> Result<(), ApplyError> {
+    match fs::remove_file(undo_marker_path(journal_dir)) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(ApplyError::io("remove undo marker", e)),
+    }
 }

@@ -128,13 +128,13 @@ pub(crate) fn write_file_synced(
     Ok(())
 }
 
-/// 生成恢复用的唯一临时文件名（与目标同目录）。
-pub(crate) fn restore_temp_name(seq: usize) -> String {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    format!(".rwb-restore-{}-{nanos}-{seq}", std::process::id())
+/// 生成恢复用的确定性临时文件名（与目标同目录、可被崩溃恢复重新计算并清理）。
+///
+/// 名称由事务 ID 的 SHA-256 前 16 位十六进制与文件序号组成，前缀 `.rwb-restore-`；
+/// 同一事务同一文件在 Undo / 回滚重试时复用同一名称，恢复据此清理崩溃残留。
+pub(crate) fn restore_temp_name_for(transaction_id: &str, seq: usize) -> String {
+    let digest = crate::hash::sha256_hex(transaction_id.as_bytes());
+    format!(".rwb-restore-{}-{seq}", &digest[..16])
 }
 
 /// 原子恢复一个文件：同目录临时文件 → 写入并同步 → 重命名替换 → 回写只读属性。

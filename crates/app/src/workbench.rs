@@ -10,7 +10,7 @@
 //! - DiffView 事件处理（重算 Diff、批注入口占位、Hunk 决策内存状态）；
 //! - 用户可见状态变化的 INFO 日志与错误日志。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -30,7 +30,9 @@ use rw_service::{
 use rw_ui_diff::{DiffSide, DiffView, DiffViewEvent, HunkDecision};
 use rw_ui_review::{ReviewPanel, ReviewPanelEvent};
 
+use crate::agent_model::{ExportDialogState, ImportResultDialog};
 use crate::app_env::StartupConfig;
+use crate::apply_model::ApplyOverlay;
 use crate::cli::{APP_NAME, LaunchMode};
 use crate::diff_job::{
     self, CompareInputs, JobError, PreparedDiff, SourceSpec, SyntaxSlot, new_syntax_slot,
@@ -67,6 +69,8 @@ gpui_kit::actions!(
         DecreaseFont,
         ResetFont,
         ToggleReviewPanel,
+        OpenPalette,
+        OpenHelp,
     ]
 );
 
@@ -90,6 +94,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl--", DecreaseFont, Some("Workbench")),
         KeyBinding::new("ctrl-0", ResetFont, Some("Workbench")),
         KeyBinding::new("ctrl-alt-r", ToggleReviewPanel, Some("Workbench")),
+        KeyBinding::new("ctrl-shift-p", OpenPalette, Some("Workbench")),
+        KeyBinding::new("f1", OpenHelp, Some("Workbench")),
     ]);
 }
 
@@ -315,6 +321,10 @@ pub(crate) struct SessionState {
     pub review: ReviewState,
     /// 上一次对比右侧的版本（用于检测切换到更新轮次时重定位批注）。
     pub last_right_version: Option<VersionId>,
+    /// Apply「选中文件」范围在左侧列表中勾选的文件路径。
+    pub selected_apply_files: BTreeSet<String>,
+    /// 当前会话已记录的 Hunk 决策（按 `(版本, 路径)`；仅 Original ↔ 版本 对比可用于 Apply Hunk 范围）。
+    pub apply_hunks: BTreeMap<(VersionId, String), Vec<(String, HunkDecision)>>,
 }
 
 /// 会话选择器状态（仓库模式与会话模式共用）。
@@ -330,6 +340,15 @@ pub(crate) struct SessionPickerState {
     pub generation: u64,
     /// 「新建会话」标题表单是否展开。
     pub new_form_open: bool,
+}
+
+/// 命令面板状态（查询文本保存在 `palette_input` 中，过滤结果每帧计算）。
+#[derive(Default)]
+pub(crate) struct PaletteState {
+    /// 是否展开命令面板覆盖层。
+    pub open: bool,
+    /// 当前选中的过滤结果下标。
+    pub selected: usize,
 }
 
 /// 运行时环境：启动模式、应用数据目录、人工身份与服务句柄。
@@ -388,6 +407,14 @@ pub(crate) struct SessionJobs {
     pub review_generation: u64,
     /// 批注重定位任务代次。
     pub relocation_generation: u64,
+    /// Review 包导出任务代次。
+    pub export_generation: u64,
+    /// Agent Result 导入任务代次。
+    pub import_generation: u64,
+    /// Apply 预览 / 执行任务代次。
+    pub apply_generation: u64,
+    /// Apply 历史 / 撤销任务代次。
+    pub history_generation: u64,
 }
 
 /// 工作台根视图。
@@ -436,10 +463,23 @@ pub(crate) struct Workbench {
     pub(crate) pending_selected_annotation: Option<AnnotationId>,
     /// 下一次打开会话时预先注入的评估校验警告（演示数据入口）。
     pub(crate) pending_review_warnings: BTreeMap<AnnotationId, Vec<ValidationIssue>>,
+    /// 命令面板输入框（查询文本）。
+    pub(crate) palette_input: Entity<InputState>,
+    /// 命令面板展开状态与选中下标。
+    pub(crate) palette: PaletteState,
+    /// 帮助覆盖层是否展开。
+    pub(crate) help_open: bool,
+    /// 导出 Review 包对话框状态。
+    pub(crate) export_dialog: Option<ExportDialogState>,
+    /// 导入 Agent 结果摘要 / 错误对话框。
+    pub(crate) import_result: Option<ImportResultDialog>,
+    /// Apply 预览 / 执行对话框或 Apply 历史覆盖层。
+    pub(crate) apply_overlay: Option<ApplyOverlay>,
     pub(crate) _subscriptions: Vec<Subscription>,
 }
 
 /// 注册 DiffView、Review 面板与各输入框事件订阅。
+#[allow(clippy::too_many_arguments)]
 fn subscribe_events(
     window: &mut Window,
     cx: &mut Context<Workbench>,
@@ -448,6 +488,7 @@ fn subscribe_events(
     input_state: &Entity<InputState>,
     session_title_input: &Entity<InputState>,
     version_input: &Entity<InputState>,
+    palette_input: &Entity<InputState>,
 ) -> Vec<Subscription> {
     let mut subscriptions = Vec::new();
     subscriptions.push(cx.subscribe_in(
@@ -489,6 +530,13 @@ fn subscribe_events(
             }
         },
     ));
+    subscriptions.push(cx.subscribe_in(
+        palette_input,
+        &*window,
+        |this, _input, event: &InputEvent, window, cx| {
+            this.on_palette_input_event(event, window, cx);
+        },
+    ));
     subscriptions
 }
 
@@ -512,6 +560,10 @@ impl Workbench {
             cx.new(|cx| InputState::new(window, cx).placeholder("输入会话标题（支持中文）"));
         let version_input =
             cx.new(|cx| InputState::new(window, cx).placeholder("输入版本说明（可留空）"));
+        let palette_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("输入命令（支持中文与英文关键词，例如：导出 / apply / 字号）")
+        });
         let review_panel = cx.new(|cx| ReviewPanel::new(window, cx));
         let split_state = cx.new(|_| ResizableState::default());
 
@@ -523,6 +575,7 @@ impl Workbench {
             &input_state,
             &session_title_input,
             &version_input,
+            &palette_input,
         );
 
         let scale = window.scale_factor();
@@ -573,6 +626,12 @@ impl Workbench {
             pending_session_file: None,
             pending_selected_annotation: None,
             pending_review_warnings: BTreeMap::new(),
+            palette_input,
+            palette: PaletteState::default(),
+            help_open: false,
+            export_dialog: None,
+            import_result: None,
+            apply_overlay: None,
             _subscriptions: subscriptions,
         };
         workbench.start_launch(config.launch, cx);
@@ -808,7 +867,7 @@ impl Workbench {
             self.remember_current_decisions(cx);
         }
         let saved_decisions = if switching_file {
-            self.decision_memory.get(&path).cloned().unwrap_or_default()
+            self.restored_hunk_decisions(&path)
         } else {
             Vec::new()
         };
@@ -881,9 +940,19 @@ impl Workbench {
     // ---- 重算 / 事件 ------------------------------------------------------
 
     /// 把当前 DiffView 中的 Hunk 决策记录到内存表（切换文件前调用）。
+    ///
+    /// 会话中处于 `Original ↔ 版本` 对比时按 `(版本, 路径)` 记录到 `SessionState::apply_hunks`，
+    /// 供 Apply「已接受的 Hunk」范围使用；其他情况仍记录到跨模式的内存表。
     fn remember_current_decisions(&mut self, cx: &mut Context<Self>) {
-        let Some(path) = self.current.as_ref().map(|current| current.path.clone()) else {
+        let Some(current) = self.current.as_ref() else {
             return;
+        };
+        let path = current.path.clone();
+        let session_origin = matches!(current.origin, DiffOrigin::Session);
+        let session_version = if session_origin {
+            self.session_apply_version()
+        } else {
+            None
         };
         let entries: Vec<(String, HunkDecision)> = self
             .diff_view
@@ -893,6 +962,16 @@ impl Workbench {
             .iter()
             .map(|(id, decision)| (id.to_string(), decision))
             .collect();
+        if let Some(version_id) = session_version {
+            if let Workspace::Session(state) = &mut self.workspace {
+                if entries.is_empty() {
+                    state.apply_hunks.remove(&(version_id, path));
+                } else {
+                    state.apply_hunks.insert((version_id, path), entries);
+                }
+            }
+            return;
+        }
         if entries.is_empty() {
             self.decision_memory.remove(&path);
         } else {
@@ -902,9 +981,35 @@ impl Workbench {
 
     /// 记录单条 Hunk 决策变化（保持内存表与视图一致）。
     fn remember_decision(&mut self, hunk_id: &str, decision: HunkDecision) {
-        let Some(path) = self.current.as_ref().map(|current| current.path.clone()) else {
+        let Some(current) = self.current.as_ref() else {
             return;
         };
+        let path = current.path.clone();
+        let session_version = if matches!(current.origin, DiffOrigin::Session) {
+            self.session_apply_version()
+        } else {
+            None
+        };
+        if let Some(version_id) = session_version {
+            let Workspace::Session(state) = &mut self.workspace else {
+                return;
+            };
+            let key = (version_id, path);
+            if decision.is_decided() {
+                let entry = state.apply_hunks.entry(key).or_default();
+                if let Some(existing) = entry.iter_mut().find(|(id, _)| id == hunk_id) {
+                    existing.1 = decision;
+                } else {
+                    entry.push((hunk_id.to_string(), decision));
+                }
+            } else if let Some(entry) = state.apply_hunks.get_mut(&key) {
+                entry.retain(|(id, _)| id != hunk_id);
+                if entry.is_empty() {
+                    state.apply_hunks.remove(&key);
+                }
+            }
+            return;
+        }
         if decision.is_decided() {
             let entry = self.decision_memory.entry(path).or_default();
             if let Some(existing) = entry.iter_mut().find(|(id, _)| id == hunk_id) {
@@ -1985,7 +2090,7 @@ impl Workbench {
     }
 
     /// F3 / Shift+F3：跳到下一个 / 上一个查找命中。
-    fn find_step(&mut self, forward: bool, cx: &mut Context<Self>) {
+    pub(crate) fn find_step(&mut self, forward: bool, cx: &mut Context<Self>) {
         let query = self.current_find_query(cx);
         if query.is_empty() {
             tracing::info!(target: "workbench", "find ignored: empty-query");
@@ -2304,6 +2409,27 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Esc：优先关闭最上层覆盖层（命令面板 / 帮助 / 导出 / 导入摘要 / Apply），其次关闭输入栏。
+        if self.palette.open {
+            self.close_palette(window, cx);
+            return;
+        }
+        if self.help_open {
+            self.close_help(cx);
+            return;
+        }
+        if self.export_dialog.is_some() {
+            self.close_export_dialog(cx);
+            return;
+        }
+        if self.import_result.is_some() {
+            self.close_import_result(cx);
+            return;
+        }
+        if self.apply_overlay.is_some() {
+            self.close_apply_overlay(cx);
+            return;
+        }
         if !self.input_bar.is_visible() {
             return;
         }
@@ -2313,7 +2439,7 @@ impl Workbench {
         cx.notify();
     }
 
-    fn change_font(&mut self, op: FontOp, cx: &mut Context<Self>) {
+    pub(crate) fn change_font(&mut self, op: FontOp, cx: &mut Context<Self>) {
         let view = self.diff_view.clone();
         let size = view.update(cx, |view, cx| match op {
             FontOp::Increase => view.increase_font_size(cx),
@@ -2359,7 +2485,7 @@ impl Workbench {
 
 /// 字号调整动作（日志 reason 字段）。
 #[derive(Clone, Copy)]
-enum FontOp {
+pub(crate) enum FontOp {
     Increase,
     Decrease,
     Reset,

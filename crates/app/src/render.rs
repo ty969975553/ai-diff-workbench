@@ -5,8 +5,8 @@
 
 use gpui::{
     AnyElement, App, ClickEvent, Context, ElementId, FontWeight, Hsla, InteractiveElement as _,
-    IntoElement, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _,
-    Styled as _, WeakEntity, Window, div, px,
+    IntoElement, KeyDownEvent, ParentElement as _, Render, SharedString,
+    StatefulInteractiveElement as _, Styled as _, WeakEntity, Window, div, px,
 };
 use gpui_kit::component::resizable::{h_resizable, resizable_panel};
 use gpui_kit::component::status_bar::StatusBar;
@@ -1212,6 +1212,7 @@ where
 }
 
 impl Render for Workbench {
+    #[allow(clippy::too_many_lines)]
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let scale = window.scale_factor();
         if (scale - self.last_scale_factor).abs() > 0.001 {
@@ -1270,8 +1271,11 @@ impl Render for Workbench {
         };
         let input_bar = self.input_bar.render(cx);
         let status_bar = self.render_status_bar(scale, cx);
+        let overlay = self.render_top_overlay(palette, cx);
+        let weak = cx.weak_entity();
         let mut root = div()
             .id("workbench-root")
+            .relative()
             .size_full()
             .flex()
             .flex_col()
@@ -1296,6 +1300,13 @@ impl Render for Workbench {
             .on_action(cx.listener(Self::on_decrease_font))
             .on_action(cx.listener(Self::on_reset_font))
             .on_action(cx.listener(Self::on_toggle_review_panel))
+            .on_action(cx.listener(Self::on_open_palette_shortcut))
+            .on_action(cx.listener(Self::on_open_help_shortcut))
+            .capture_key_down(
+                move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
+                    let _ = weak.update(cx, |this, cx| this.on_root_key_down(event, window, cx));
+                },
+            )
             .child(top_bar);
         if let Some(picker_panel) = picker_panel {
             root = root.child(picker_panel);
@@ -1304,6 +1315,29 @@ impl Render for Workbench {
         if let Some(input_bar) = input_bar {
             root = root.child(input_bar);
         }
-        root.child(status_bar)
+        root = root.child(status_bar);
+        if let Some(overlay) = overlay {
+            root = root.child(overlay);
+        }
+        root
+    }
+}
+
+impl Workbench {
+    /// 当前最上层覆盖层（命令面板 > 帮助 > Apply > 导出 / 导入），仅渲染一个。
+    fn render_top_overlay(&self, palette: UiPalette, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if let Some(element) = self.render_palette_overlay(palette, cx) {
+            return Some(element);
+        }
+        if let Some(element) = self.render_help_overlay(palette, cx) {
+            return Some(element);
+        }
+        if let Some(element) = self.render_apply_overlay(palette, cx) {
+            return Some(element);
+        }
+        if let Some(element) = self.render_export_dialog(palette, cx) {
+            return Some(element);
+        }
+        self.render_import_result_dialog(palette, cx)
     }
 }

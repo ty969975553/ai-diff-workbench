@@ -4,6 +4,7 @@
 //! 所有 `rw-service` 调用都通过 `cx.background_spawn` 在后台线程执行；
 //! 每个任务带 generation 编号，结果回到 UI 线程时若已过期就直接丢弃（DECISIONS D-011）。
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
@@ -670,6 +671,15 @@ impl Workbench {
             _ => None,
         };
         self.session_jobs.session_epoch = self.session_jobs.session_epoch.wrapping_add(1);
+        self.session_jobs.export_generation = self.session_jobs.export_generation.wrapping_add(1);
+        self.session_jobs.import_generation = self.session_jobs.import_generation.wrapping_add(1);
+        self.session_jobs.apply_generation = self.session_jobs.apply_generation.wrapping_add(1);
+        self.session_jobs.history_generation = self.session_jobs.history_generation.wrapping_add(1);
+        self.export_dialog = None;
+        self.import_result = None;
+        self.apply_overlay = None;
+        self.help_open = false;
+        self.palette.open = false;
         let state = SessionState {
             repo_root: repo_root.clone(),
             project_name,
@@ -685,6 +695,8 @@ impl Workbench {
             form: None,
             review,
             last_right_version,
+            selected_apply_files: BTreeSet::new(),
+            apply_hunks: BTreeMap::new(),
         };
         self.picker.sessions = sessions;
         self.picker.open = false;
@@ -977,6 +989,7 @@ impl Workbench {
                     }
                     state.changed_loading = false;
                     state.changed = changed;
+                    prune_apply_selection(state);
                     let candidate = preserve_file
                         .filter(|path| state.changed.iter().any(|item| &item.path == path))
                         .or_else(|| {
@@ -1269,6 +1282,18 @@ impl Workbench {
         }
         cx.notify();
     }
+}
+
+/// 把 Apply 勾选文件裁剪到当前对比变更列表仍包含的路径。
+fn prune_apply_selection(state: &mut SessionState) {
+    let visible: BTreeSet<&str> = state
+        .changed
+        .iter()
+        .map(|item| item.path.as_str())
+        .collect();
+    state
+        .selected_apply_files
+        .retain(|path| visible.contains(path.as_str()));
 }
 
 /// 启动恢复摘要文本（状态栏 / 日志）。

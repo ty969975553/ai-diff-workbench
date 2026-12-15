@@ -450,7 +450,7 @@ impl Workbench {
     }
 
     /// 后台重新读取版本列表；按需更新选中芯片、对比端与 Diff。
-    fn reload_versions(
+    pub(crate) fn reload_versions(
         &mut self,
         preferred_selection: Option<VersionId>,
         preferred_comparison: Option<(Side, Side)>,
@@ -549,7 +549,7 @@ impl Workbench {
 }
 
 /// 新版本创建后的默认对比：复制版本对比 Original；其余对比其父版本（Base => Original）。
-fn comparison_for_new_version(version: &Version) -> (Side, Side) {
+pub(crate) fn comparison_for_new_version(version: &Version) -> (Side, Side) {
     let right = Side::Version(version.id());
     if matches!(version.source(), VersionSource::Copy { .. }) {
         return (Side::Original, right);

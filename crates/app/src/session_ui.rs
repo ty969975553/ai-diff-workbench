@@ -4,8 +4,8 @@
 //! 渲染只读取状态并发出意图；所有状态修改与后台任务都在 `session_actions` / `version_actions`。
 
 use gpui::{
-    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, div, px,
+    AnyElement, ClickEvent, Context, FontWeight, InteractiveElement as _, IntoElement,
+    ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, px,
 };
 use gpui_kit::component::h_flex;
 use gpui_kit::component::input::Input;
@@ -40,6 +40,7 @@ impl Workbench {
             .border_color(palette.border);
         column = column.child(self.render_session_bar_row1(state, palette, cx));
         column = column.child(self.render_session_bar_row2(state, palette, cx));
+        column = column.child(self.render_session_workflow_bar(palette, cx));
         column = column.child(self.render_session_comparison_bar(state, palette, cx));
         if let Some(slot) = state.side_selector {
             column = column.child(self.render_side_chooser_row(state, slot, palette, cx));
@@ -251,6 +252,89 @@ impl Workbench {
             .into_any_element()
     }
 
+    /// Agent 协作与 Apply 流程操作条（导出 / 导入 / 应用到工作区 / Apply 历史）。
+    fn render_session_workflow_bar(
+        &self,
+        palette: UiPalette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        h_flex()
+            .h(px(30.0))
+            .w_full()
+            .flex_none()
+            .px(px(12.0))
+            .gap(px(5.0))
+            .items_center()
+            .border_t_1()
+            .border_color(palette.border)
+            .child(
+                div()
+                    .flex_none()
+                    .text_size(px(10.5))
+                    .text_color(palette.muted_foreground)
+                    .child("Agent 协作"),
+            )
+            .child(toolbar_button_window(
+                "workflow-export-package",
+                "导出 Review 包",
+                self.export_dialog.is_some(),
+                true,
+                palette,
+                cx,
+                |this, _window, cx| this.open_export_dialog(cx),
+            ))
+            .child(toolbar_button_window(
+                "workflow-import-result",
+                "导入 Agent 结果",
+                self.import_result.is_some(),
+                true,
+                palette,
+                cx,
+                |this, _window, cx| this.start_import_result(cx),
+            ))
+            .child(v_sep(palette))
+            .child(
+                div()
+                    .flex_none()
+                    .text_size(px(10.5))
+                    .text_color(palette.muted_foreground)
+                    .child("Apply"),
+            )
+            .child(toolbar_button_window(
+                "workflow-apply",
+                "应用到工作区",
+                matches!(
+                    self.apply_overlay,
+                    Some(crate::apply_model::ApplyOverlay::Dialog(_))
+                ),
+                true,
+                palette,
+                cx,
+                |this, _window, cx| this.open_apply_dialog(cx),
+            ))
+            .child(toolbar_button_window(
+                "workflow-apply-history",
+                "Apply 历史",
+                matches!(
+                    self.apply_overlay,
+                    Some(crate::apply_model::ApplyOverlay::History(_))
+                ),
+                true,
+                palette,
+                cx,
+                |this, _window, cx| this.open_apply_history(cx),
+            ))
+            .child(div().flex_1())
+            .child(
+                div()
+                    .flex_none()
+                    .text_size(px(10.5))
+                    .text_color(palette.muted_foreground)
+                    .child("Ctrl+Shift+P 命令面板 · 审批在右侧 Review 面板人工完成"),
+            )
+            .into_any_element()
+    }
+
     fn render_session_comparison_bar(
         &self,
         state: &SessionState,
@@ -440,6 +524,41 @@ impl Workbench {
             palette,
         ));
         children.push(note_text(format!("对比：{comparison_label}"), palette));
+        let checked_count = state.selected_apply_files.len();
+        if checked_count > 0 {
+            children.push(
+                h_flex()
+                    .w_full()
+                    .px(px(10.0))
+                    .py(px(2.0))
+                    .gap(px(6.0))
+                    .items_center()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .truncate()
+                            .text_size(px(10.5))
+                            .text_color(palette.blue)
+                            .child(format!(
+                                "Apply 已勾选 {checked_count} / {} 个文件",
+                                state.changed.len()
+                            )),
+                    )
+                    .child(toolbar_button_window(
+                        "apply-clear-checked",
+                        "清空",
+                        false,
+                        true,
+                        palette,
+                        cx,
+                        |this, _window, cx| this.clear_apply_files(cx),
+                    ))
+                    .into_any_element(),
+            );
+        } else {
+            children.push(note_text("勾选文件可用于 Apply「选中文件」范围", palette));
+        }
         if state.changed_loading {
             children.push(note_text("正在读取变更文件…", palette));
         }
@@ -447,22 +566,13 @@ impl Workbench {
             children.push(note_text("该对比下没有文件变更", palette));
         } else {
             for (index, item) in state.changed.iter().enumerate() {
-                let badge = changed_badge(item.kind);
-                let selected = state.selected_file.as_deref() == Some(item.path.as_str());
-                let path_for_click = item.path.clone();
-                let kind = item.kind;
-                children.push(list_row(
-                    ("session-change-row", index),
-                    badge,
-                    badge_color(badge, palette),
-                    item.path.clone(),
-                    Some(changed_kind_label(item.kind).to_string()),
-                    selected,
+                children.push(render_session_change_row(
+                    index,
+                    item,
+                    state.selected_file.as_deref() == Some(item.path.as_str()),
+                    state.selected_apply_files.contains(&item.path),
                     palette,
                     cx,
-                    move |this, cx| {
-                        this.on_session_file_clicked(path_for_click.clone(), kind, cx);
-                    },
                 ));
             }
         }
@@ -708,6 +818,114 @@ impl Workbench {
             move |this, cx| this.open_session_by_id(id, None, cx),
         )
     }
+}
+
+/// 会话左侧变更文件行：Apply 勾选框 + 状态徽标 + 路径 + 变更类型（点击行打开 Diff）。
+fn render_session_change_row(
+    index: usize,
+    item: &rw_service::ChangedPath,
+    selected: bool,
+    checked: bool,
+    palette: UiPalette,
+    cx: &mut Context<Workbench>,
+) -> AnyElement {
+    let badge = changed_badge(item.kind);
+    let row_bg = if selected {
+        palette.blue.opacity(0.22)
+    } else {
+        palette.sidebar
+    };
+    let hover_bg = palette.list_hover;
+    let path_for_row = item.path.clone();
+    let kind = item.kind;
+    let on_row_click = cx.listener(move |this, _: &ClickEvent, _window, cx| {
+        cx.stop_propagation();
+        this.on_session_file_clicked(path_for_row.clone(), kind, cx);
+    });
+    let path_for_check = item.path.clone();
+    let on_check_click = cx.listener(move |this, _: &ClickEvent, _window, cx| {
+        cx.stop_propagation();
+        this.toggle_apply_file(path_for_check.clone(), cx);
+    });
+    let check_bg = if checked {
+        palette.blue.opacity(0.85)
+    } else {
+        palette.background
+    };
+    let check_border = if checked {
+        palette.blue
+    } else {
+        palette.border
+    };
+    let mut check = div()
+        .id(("session-apply-check", index))
+        .flex_none()
+        .w(px(15.0))
+        .h(px(15.0))
+        .rounded(px(3.0))
+        .border_1()
+        .border_color(check_border)
+        .bg(check_bg)
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_size(px(10.0))
+        .text_color(palette.foreground)
+        .cursor_pointer()
+        .hover(move |style| style.border_color(palette.blue))
+        .on_click(on_check_click);
+    if checked {
+        check = check.child("✓");
+    }
+    div()
+        .id(("session-change-row", index))
+        .flex()
+        .items_center()
+        .gap(px(6.0))
+        .h(px(24.0))
+        .px(px(8.0))
+        .bg(row_bg)
+        .cursor_pointer()
+        .hover(move |style| style.bg(hover_bg))
+        .on_click(on_row_click)
+        .child(check)
+        .child(
+            div()
+                .flex_none()
+                .w(px(16.0))
+                .h(px(16.0))
+                .rounded(px(3.0))
+                .bg(badge_color(badge, palette).opacity(0.2))
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_size(px(10.0))
+                .text_color(badge_color(badge, palette))
+                .child(badge),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .truncate()
+                .text_size(px(12.0))
+                .text_color(if selected {
+                    palette.foreground
+                } else {
+                    palette.foreground.opacity(0.9)
+                })
+                .child(item.path.clone()),
+        )
+        .child(
+            div()
+                .flex_none()
+                .max_w(px(70.0))
+                .truncate()
+                .text_size(px(10.0))
+                .text_color(palette.muted_foreground)
+                .child(changed_kind_label(item.kind)),
+        )
+        .into_any_element()
 }
 
 /// 表单左侧说明文本。

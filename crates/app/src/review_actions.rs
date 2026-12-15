@@ -236,7 +236,7 @@ impl Workbench {
     }
 
     /// 当前会话的 Review 状态（可变）。
-    fn session_state_mut(&mut self) -> Option<&mut SessionState> {
+    pub(crate) fn session_state_mut(&mut self) -> Option<&mut SessionState> {
         match &mut self.workspace {
             Workspace::Session(state) => Some(state),
             _ => None,
@@ -244,7 +244,7 @@ impl Workbench {
     }
 
     /// 当前会话的 Review 状态（只读）。
-    fn session_state_ref(&self) -> Option<&SessionState> {
+    pub(crate) fn session_state_ref(&self) -> Option<&SessionState> {
         match &self.workspace {
             Workspace::Session(state) => Some(state),
             _ => None,
@@ -252,12 +252,12 @@ impl Workbench {
     }
 
     /// 当前工作区是否为指定会话。
-    fn workspace_is_session(&self, session_id: SessionId) -> bool {
+    pub(crate) fn workspace_is_session(&self, session_id: SessionId) -> bool {
         matches!(&self.workspace, Workspace::Session(state) if state.session.id() == session_id)
     }
 
     /// 会话纪元与当前会话是否同时匹配（丢弃旧会话的异步结果）。
-    fn session_active_epoch(&self, session_id: SessionId, epoch: u64) -> bool {
+    pub(crate) fn session_active_epoch(&self, session_id: SessionId, epoch: u64) -> bool {
         self.session_jobs.session_epoch == epoch && self.workspace_is_session(session_id)
     }
 
@@ -620,24 +620,16 @@ impl Workbench {
             ReviewPanelEvent::ExportPackage => {
                 tracing::info!(
                     target: "workbench",
-                    "panel export package clicked (not wired yet)"
+                    "panel export package clicked: opening export dialog"
                 );
-                self.show_review_notice(
-                    "导出 Review 包尚未接入界面（服务层已提供 export_package）",
-                    NoticeLevel::Info,
-                    cx,
-                );
+                self.open_export_dialog(cx);
             }
             ReviewPanelEvent::ImportResult => {
                 tracing::info!(
                     target: "workbench",
-                    "panel import result clicked (not wired yet)"
+                    "panel import result clicked: opening result picker"
                 );
-                self.show_review_notice(
-                    "导入 Agent Result 尚未接入界面（服务层已提供 import_agent_result）",
-                    NoticeLevel::Info,
-                    cx,
-                );
+                self.start_import_result(cx);
             }
         }
     }

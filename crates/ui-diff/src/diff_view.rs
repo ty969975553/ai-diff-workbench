@@ -305,6 +305,53 @@ impl DiffView {
         self.focus_handle.focus(window, cx);
     }
 
+    // ---- 供宿主（命令面板）调用的公开动作入口 -----------------------------
+
+    /// 切换双栏 / 独立 / Unified 显示模式（命令面板入口）。
+    pub fn toggle_unified(&mut self, cx: &mut Context<Self>) {
+        self.toggle_unified_view(cx);
+    }
+
+    /// 切换同步滚动与独立滚动（命令面板入口）。
+    pub fn toggle_sync_mode(&mut self, cx: &mut Context<Self>) {
+        self.toggle_sync_view(cx);
+    }
+
+    /// 切换空白字符显示（命令面板入口）。
+    pub fn toggle_whitespace_display(&mut self, cx: &mut Context<Self>) {
+        self.toggle_whitespace_view(cx);
+    }
+
+    /// 循环行内高亮模式 Word / Char / Off 并请求宿主重算（命令面板入口）。
+    pub fn cycle_inline_mode(&mut self, cx: &mut Context<Self>) {
+        self.cycle_inline_and_emit(cx);
+    }
+
+    /// 切换忽略空白并请求宿主重算（命令面板入口）。
+    pub fn toggle_ignore_whitespace(&mut self, cx: &mut Context<Self>) {
+        self.toggle_ignore_ws_and_emit(cx);
+    }
+
+    /// 跳到下一个 Hunk（命令面板入口）。
+    pub fn next_hunk(&mut self, cx: &mut Context<Self>) {
+        self.goto_next_hunk(cx);
+    }
+
+    /// 跳到上一个 Hunk（命令面板入口）。
+    pub fn previous_hunk(&mut self, cx: &mut Context<Self>) {
+        self.goto_prev_hunk(cx);
+    }
+
+    /// 撤销最近一次 Hunk 决策（命令面板入口）。
+    pub fn undo_hunk_decision(&mut self, cx: &mut Context<Self>) {
+        self.undo_decision(cx);
+    }
+
+    /// 重做最近一次被撤销的 Hunk 决策（命令面板入口）。
+    pub fn redo_hunk_decision(&mut self, cx: &mut Context<Self>) {
+        self.redo_decision(cx);
+    }
+
     // ---- 动作与按钮处理（pub(crate)，供渲染辅助调用） ----------------------
 
     pub(crate) fn goto_next_hunk(&mut self, cx: &mut Context<Self>) {

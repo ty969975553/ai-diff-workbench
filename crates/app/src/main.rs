@@ -8,12 +8,24 @@
 
 extern crate gpui_kit as gpui;
 
+mod agent_actions;
+mod agent_job;
+mod agent_model;
+mod agent_ui;
 mod app_env;
+mod apply_actions;
+mod apply_job;
+mod apply_model;
+mod apply_ui;
 mod cli;
 mod demo_seed;
+mod dialog_ui;
 mod diff_job;
 mod input_bar;
 mod logging;
+mod palette_actions;
+mod palette_model;
+mod palette_ui;
 mod render;
 mod repo_job;
 mod repo_model;

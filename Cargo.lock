@@ -7007,6 +7007,7 @@ dependencies = [
  "rw-service",
  "rw-ui-diff",
  "rw-ui-review",
+ "serde_json",
  "tempfile",
  "tracing",
  "tracing-subscriber",

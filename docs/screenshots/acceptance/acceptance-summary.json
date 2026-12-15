@@ -1,0 +1,921 @@
+{
+    "timestamp":  "2026-12-16T03:26:35",
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "desktop_locked":  true,
+    "foreground_process":  "LockApp",
+    "input_mode_requested":  "auto",
+    "effective_input_mode":  "posted",
+    "merged_from_scenario_json":  true,
+    "passed":  true,
+    "failed":  [
+
+               ],
+    "scenarios":  [
+                      {
+                          "name":  "p0-welcome",
+                          "timestamp":  "2026-12-16T01:36:51",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "",
+                          "steps_file":  "p0-welcome.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  8.5,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p0-dpi",
+                          "timestamp":  "2026-12-16T01:36:57",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "--samples",
+                          "steps_file":  "p0-dpi.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  6,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p0-gpu",
+                          "timestamp":  "2026-12-16T01:37:03",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "--samples",
+                          "steps_file":  "p0-gpu.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  6.1,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+                                        "GPU adapter from log: NVIDIA GeForce RTX 2060"
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p0-window",
+                          "timestamp":  "2026-12-16T01:37:13",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "--samples",
+                          "steps_file":  "p0-window.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  9.9,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p0-quit",
+                          "timestamp":  "2026-12-16T01:37:20",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "--samples",
+                          "steps_file":  "p0-quit.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+                                               "key:ctrl+q"
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  6.3,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p0-no-console",
+                          "timestamp":  "2026-12-16T01:37:28",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "--samples",
+                          "steps_file":  "p0-no-console.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  8.8,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+                                        "PE subsystem=2 (Windows GUI); visible windows=1; children=[]"
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p1-sync-scroll",
+                          "timestamp":  "2026-12-16T01:37:37",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "--samples",
+                          "steps_file":  "p1-sync-scroll.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+                                               "realwheel:0.25,0.5,-10",
+                                               "realwheel:0.56,0.5,-10"
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  8.5,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p1-independent",
+                          "timestamp":  "2026-12-16T01:37:46",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "--samples",
+                          "steps_file":  "p1-independent.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+                                               "realwheel:0.25,0.5,-10",
+                                               "realwheel:0.56,0.5,-6"
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  9.3,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p1-unified",
+                          "timestamp":  "2026-12-16T01:37:54",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "--samples",
+                          "steps_file":  "p1-unified.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  7.9,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p1-inline",
+                          "timestamp":  "2026-12-16T01:38:06",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "\"{FIXDIR}\\inline-before.txt\" \"{FIXDIR}\\inline-after.txt\"",
+                          "steps_file":  "p1-inline.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  11.6,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p1-whitespace",
+                          "timestamp":  "2026-12-16T01:38:16",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "\"{FIXDIR}\\ws-before.txt\" \"{FIXDIR}\\ws-after.txt\"",
+                          "steps_file":  "p1-whitespace.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  10.8,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p1-hunk-nav",
+                          "timestamp":  "2026-12-16T01:38:28",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "--samples",
+                          "steps_file":  "p1-hunk-nav.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+                                               "key:f7",
+                                               "key:f7",
+                                               "key:alt+down",
+                                               "key:alt+up",
+                                               "key:shift+f7"
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  11.2,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p1-find-chinese",
+                          "timestamp":  "2026-12-16T01:38:40",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "--samples",
+                          "steps_file":  "p1-find-chinese.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+                                               "key:ctrl+f",
+                                               "type:中文注释",
+                                               "key:enter",
+                                               "key:f3",
+                                               "key:f3",
+                                               "key:shift+f3",
+                                               "key:escape"
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  12.1,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p1-goto-100k",
+                          "timestamp":  "2026-12-16T01:38:55",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "\"{FIXDIR}\\before.rs\" \"{FIXDIR}\\after.rs\"",
+                          "steps_file":  "p1-goto-100k.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+                                               "realwheel:0.45,0.5,-20",
+                                               "key:ctrl+g",
+                                               "type:98765",
+                                               "key:enter",
+                                               "key:ctrl+g",
+                                               "type:100001",
+                                               "key:enter",
+                                               "key:escape"
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  15.7,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p1-hover-copy",
+                          "timestamp":  "2026-12-16T01:39:05",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "--samples",
+                          "steps_file":  "p1-hover-copy.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  9.1,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  true,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+                                        "clipboard unavailable in this session (OpenClipboard failed: Requested Clipboard operation did not succeed.); copy handler was invoked (app logged \u0027Failed to open clipboard\u0027) but clipboard content needs manual verification"
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  "Requested Clipboard operation did not succeed."
+                      },
+                      {
+                          "name":  "p1-hunk-decision",
+                          "timestamp":  "2026-12-16T01:39:18",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "--samples",
+                          "steps_file":  "p1-hunk-decision.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+                                               "key:f7",
+                                               "key:ctrl+z",
+                                               "key:ctrl+y",
+                                               "key:ctrl+y"
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  12.9,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+                                        "decision sequence: 已接受 | 未决定 | 已接受 | 已拒绝 | 已接受 | 已拒绝"
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p1-font-size",
+                          "timestamp":  "2026-12-16T01:39:27",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "--samples",
+                          "steps_file":  "p1-font-size.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+                                               "key:ctrl+=",
+                                               "key:ctrl+=",
+                                               "key:ctrl+-",
+                                               "key:ctrl+0"
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  9.1,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p1-enc-utf8-bom-crlf",
+                          "timestamp":  "2026-12-16T01:39:33",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "\"{FIXDIR}\\utf8_bom_crlf.txt\" \"{FIXDIR}\\utf8_lf.txt\"",
+                          "steps_file":  "p1-enc-utf8-bom-crlf.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  6,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p1-enc-gbk-utf16",
+                          "timestamp":  "2026-12-16T01:39:39",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "\"{FIXDIR}\\gbk_chinese.txt\" \"{FIXDIR}\\utf16le_bom.txt\"",
+                          "steps_file":  "p1-enc-gbk-utf16.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  6,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p1-enc-mixed-eol",
+                          "timestamp":  "2026-12-16T01:39:45",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "\"{FIXDIR}\\mixed_eol.txt\" \"{FIXDIR}\\utf8_lf.txt\"",
+                          "steps_file":  "p1-enc-mixed-eol.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  6.1,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p1-enc-binary",
+                          "timestamp":  "2026-12-16T01:39:51",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "\"{FIXDIR}\\binary_nul.bin\"",
+                          "steps_file":  "p1-enc-binary.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  6,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p2-repo-changes",
+                          "timestamp":  "2026-12-16T01:40:25",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "\"{REPO}\"",
+                          "steps_file":  "p2-repo-changes.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  34,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p2-scopes",
+                          "timestamp":  "2026-12-16T01:40:58",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "\"{REPO}\"",
+                          "steps_file":  "p2-scopes.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  32.9,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p2-history-commit-changes",
+                          "timestamp":  "2026-12-16T01:41:30",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "\"{REPO}\"",
+                          "steps_file":  "p2-history-commit-changes.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  32.1,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p2-file-history",
+                          "timestamp":  "2026-12-16T01:42:02",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "\"{REPO}\"",
+                          "steps_file":  "p2-file-history.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  32.5,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p2-commit-compare",
+                          "timestamp":  "2026-12-16T01:42:38",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "\"{REPO}\"",
+                          "steps_file":  "p2-commit-compare.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  35.8,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p2-f5-refresh",
+                          "timestamp":  "2026-12-16T01:43:14",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "\"{REPO}\"",
+                          "steps_file":  "p2-f5-refresh.txt",
+                          "input_mode":  "posted",
+                          "mapped_steps":  [
+                                               "key:f5"
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  35.8,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+                                        "helper appended the line externally after src/main.rs diff loaded"
+                                    ],
+                          "helper_done":  true,
+                          "helper_exit":  0,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "env-real-input-probe",
+                          "timestamp":  "2026-12-16T01:43:26",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "--samples",
+                          "steps_file":  "env-real-input-probe.txt",
+                          "input_mode":  "real",
+                          "mapped_steps":  [
+
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  12.2,
+                          "passed":  false,
+                          "info_only":  true,
+                          "env_limited":  false,
+                          "failures":  [
+                                           "1"
+                                       ],
+                          "notes":  [
+                                        "SendInput steps skipped on this desktop: 4",
+                                        "foreground process: LockApp; foreground title: Windows 默认锁屏界面"
+                                    ],
+                          "helper_done":  false,
+                          "helper_exit":  null,
+                          "clipboard_error":  null
+                      },
+                      {
+                          "name":  "p3-session-versions",
+                          "timestamp":  "2026-12-16T03:14:37",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "repo + --data-dir (fresh temp; per-run step files steps-*.txt)",
+                          "input_mode":  "posted (locked desktop; click/drag/wheel/postchar/postkey/step files)",
+                          "mapped_steps":  [
+
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  69.4,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+                                        "external edit of version A directory applied by helper after 打开目录",
+                                        "version A directory path: C:\\Users\\tengyang\\AppData\\Local\\Temp\\rw-p37-p3-session-versions-2bb9857e\\data\\versions\\01a27b20-13c3-73d8-9b6a-f1b245821768\\A",
+                                        "isolation: B directory fingerprint unchanged (4 files) after A edit/ingest/A3",
+                                        "run2: session reopened from picker with persisted versions",
+                                        "DEFECT UB-01: preset bar shows bogus self/duplicate presets (A vs A, B vs A) when a lineage has multiple rounds; clicking \"A vs B\" compares stale round A2 with B (comparison=版本 A2 ↔ 版本 B)",
+                                        "fixture repo unchanged: 35 files (hash + mtime) identical before/after"
+                                    ],
+                          "extra":  {
+                                        "session_id":  "01a27b20-13c3-73d8-9b6a-f1b245821768",
+                                        "preset_defect":  "bogus A\u003c-\u003eA self preset and stale A2\u003c-\u003eB comparison confirmed from logs and screenshot 19-preset-a-a-bogus"
+                                    }
+                      },
+                      {
+                          "name":  "p4-annotations-stale",
+                          "timestamp":  "2026-12-16T03:16:23",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "repo + --data-dir (fresh temp; per-run step files steps-*.txt)",
+                          "input_mode":  "posted (locked desktop; click/drag/wheel/postchar/postkey/step files)",
+                          "mapped_steps":  [
+
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  106,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+                                        "run1: external edit applied to version A directory; ingested as A2",
+                                        "run2: app process force-killed with Stop-Process after both annotations were created: killed=36584; alive=; marker_count=2; ",
+                                        "run2: driver observed external process termination (exit_code=-1)",
+                                        "run3: after abrupt kill + restart the session reopened with 2 versions and 2 annotations"
+                                    ],
+                          "extra":  {
+                                        "session_id":  "01a27b21-20a4-7607-a815-4db5d749b2ba",
+                                        "annotation_line8_id":  "01a27b21-a7e6-706e-be25-5e136adc6ee0",
+                                        "annotation_selection_id":  "01a27b21-cd32-7609-a358-6267b19209a1"
+                                    }
+                      },
+                      {
+                          "name":  "p5-ai-assessment",
+                          "timestamp":  "2026-12-16T03:19:51",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "repo + --data-dir (fresh temp; per-run step files steps-*.txt)",
+                          "input_mode":  "posted (locked desktop; click/drag/wheel/postchar/postkey/step files)",
+                          "mapped_steps":  [
+
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  207.9,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  true,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+                                        "assessment accepted imported via rw-service: valid=true errors=0 warnings=0",
+                                        "assessment partially_accepted imported via rw-service: valid=true errors=0 warnings=0",
+                                        "assessment rejected imported via rw-service: valid=true errors=0 warnings=0",
+                                        "assessment need_clarification imported via rw-service: valid=true errors=0 warnings=0",
+                                        "run7: native \"导入 AI 评估\" picker blocks the UI (main window disabled) but no picker window is displayed on the locked desktop; see dialog-probe.txt",
+                                        "native dialog control: independent WinForms OpenFileDialog produces the same locked-desktop behavior (owner disabled, no dialog window) -\u003e environment limitation"
+                                    ],
+                          "extra":  {
+                                        "assessment_import_ui":  "blocked by locked-desktop native picker; imports executed via rw-service helper (same API as UI job)",
+                                        "picker_attempt_screenshot":  "30-import-picker-blocked.png",
+                                        "session_id":  "01a27b22-bf1d-777c-9630-ff1694d57eeb",
+                                        "annotations":  {
+                                                            "acc":  "01a27b23-45c5-70c9-8490-2809ff21528a",
+                                                            "part":  "01a27b23-6a24-76bb-b35a-90818319352f",
+                                                            "rej":  "01a27b23-8e69-7517-9a74-1127b2c22353",
+                                                            "need":  "01a27b23-b27e-776f-bbf0-5681eda16ff8",
+                                                            "conf1":  "01a27b23-d629-7241-abdd-c946549a2e61",
+                                                            "conf2":  "01a27b24-0019-7134-bf22-31c8db842570"
+                                                        }
+                                    }
+                      },
+                      {
+                          "name":  "p6-agent-loop",
+                          "timestamp":  "2026-12-16T03:22:36",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "repo + --data-dir (fresh temp; per-run step files steps-*.txt)",
+                          "input_mode":  "posted (locked desktop; click/drag/wheel/postchar/postkey/step files)",
+                          "mapped_steps":  [
+
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  164.8,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  true,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+                                        "run5: prompt.md contains all 16 spec 9.2 prompt/constraint fragments checked (178 lines)",
+                                        "run5: 复制 Prompt click handled and logged (export prompt copied), but clipboard content is unreadable on the locked desktop (OpenClipboard denied; see clipboard.txt) -\u003e manual item",
+                                        "simulated external agent edited A3 working dir src/main.rs (line 8 n * 4) and wrote results/agent-result.json (1 passed test + 1 not-executed test, changes modified+skipped)",
+                                        "run6: native \"导入 Agent 结果\" picker blocks the UI (main window disabled) with no picker window on the locked desktop; see dialog-probe.txt",
+                                        "native dialog control: independent WinForms OpenFileDialog shows the same locked-desktop behavior (owner disabled, no dialog window) -\u003e environment limitation",
+                                        "import #1 (service entry point): version A3 updated, 2 test records (1 flagged not_executed), implementation update for line3, skipped for line8",
+                                        "import #2 (same file): duplicate=true, no new version/snapshot/replies (idempotent)"
+                                    ],
+                          "extra":  {
+                                        "package_id":  "pkg-01a27b27-68db-71d3-bdd2-e301e838b32d",
+                                        "package_dir":  "C:\\Users\\tengyang\\AppData\\Local\\Temp\\rw-p37-p6-agent-loop-e690f6ab\\data\\packages\\pkg-01a27b27-68db-71d3-bdd2-e301e838b32d",
+                                        "manifest_source_version":  "01a27b26-1d10-768e-8004-51292d783eae",
+                                        "manifest_target_version":  "01a27b27-564b-72b5-ad3e-5fa88d59bb02",
+                                        "manifest_target_label":  "A3",
+                                        "manifest_working_directory":  "C:\\Users\\tengyang\\AppData\\Local\\Temp\\rw-p37-p6-agent-loop-e690f6ab\\data\\versions\\01a27b25-ec19-738b-a932-5cd5dda5df4c\\A3",
+                                        "agent_result_path":  "C:\\Users\\tengyang\\AppData\\Local\\Temp\\rw-p37-p6-agent-loop-e690f6ab\\data\\packages\\pkg-01a27b27-68db-71d3-bdd2-e301e838b32d\\results\\agent-result.json",
+                                        "package_evidence_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p6-agent-loop\\package",
+                                        "agent_import_ui":  "blocked by locked-desktop native picker; import executed via rw-service helper (same API as UI job); UI summary dialog not reachable",
+                                        "picker_attempt_screenshot":  "14-import-picker-blocked.png",
+                                        "a3_snapshot_after_import":  "b5ce2c7b46cb97d7850ed98a222ecce2518f0182",
+                                        "a3_status_after_import":  "Active",
+                                        "session_id":  "01a27b25-ec19-738b-a932-5cd5dda5df4c",
+                                        "idA":  "01a27b26-7151-735c-a23d-03377f935fba",
+                                        "idB":  "01a27b26-9538-7324-90ef-dee8df2152c2"
+                                    }
+                      },
+                      {
+                          "name":  "p7-apply",
+                          "timestamp":  "2026-12-16T03:25:57",
+                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "args":  "repo + --data-dir (fresh temp; per-run step files steps-*.txt)",
+                          "input_mode":  "posted (locked desktop; click/drag/wheel/postchar/postkey/step files)",
+                          "mapped_steps":  [
+
+                                           ],
+                          "attempts":  1,
+                          "duration_s":  200.1,
+                          "passed":  true,
+                          "info_only":  false,
+                          "env_limited":  false,
+                          "failures":  [
+
+                                       ],
+                          "notes":  [
+                                        "run2: applied entire A2 (2 files); worktree bytes equal A2 (sha256 checked)",
+                                        "run3: Apply 历史 -\u003e 撤销 #1 restored Original bytes and removed src/added.txt",
+                                        "run4: selected-file scope applied only src/added.txt (src/main.rs unchanged; sha256 checked)",
+                                        "run6: accepted-hunk scope applied only hunk 1 (line 3 compute(20); line 16 kept Original cleanup; sha256 checked)",
+                                        "run7: Apply 历史 -\u003e 撤销 #3 restored Original bytes after hunk apply",
+                                        "final: fixture repo .git unchanged (32 files hash+mtime identical); no Commit/Push/Reset/Checkout"
+                                    ],
+                          "extra":  {
+                                        "session_id":  "01a27b28-702b-75da-b8b6-c11f22eeba84",
+                                        "worktree_states":  [
+                                                                "after-apply-entire main=86f8731324da33ecb70155ab5aed589bd1a7e3a29573f86c489657014ec9e837 added=863b11cd93980ac32ff04ad7951ef43398467a4b541cab9e4a1c28aefae6bd0b",
+                                                                "after-undo-entire main=dc30b27a918ec7380a823f3dd6462c676026526a9130f677e5c33359f2e88c18 added=ABSENT",
+                                                                "after-apply-files main=dc30b27a918ec7380a823f3dd6462c676026526a9130f677e5c33359f2e88c18 added=863b11cd93980ac32ff04ad7951ef43398467a4b541cab9e4a1c28aefae6bd0b",
+                                                                "after-undo-files main=dc30b27a918ec7380a823f3dd6462c676026526a9130f677e5c33359f2e88c18 added=ABSENT",
+                                                                "after-apply-hunks main=0fee707debbf9dacbaff503829fe3a30de4fcb1d35135c7d31b38a5fecb9917d added=ABSENT",
+                                                                "after-undo-hunks main=dc30b27a918ec7380a823f3dd6462c676026526a9130f677e5c33359f2e88c18 added=ABSENT",
+                                                                "after-external-preview main=548e60cfd860d4debe9db91c0198225eb4e4e7fae60dbedd486cc474ff4020bf added=ABSENT"
+                                                            ]
+                                    }
+                      }
+                  ]
+}

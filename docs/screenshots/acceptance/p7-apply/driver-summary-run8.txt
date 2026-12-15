@@ -1,0 +1,76 @@
+{
+    "pid":  11168,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  0.87,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:2500",
+                      "result":  "ok",
+                      "t_ms":  5413
+                  },
+                  {
+                      "step":  "click:0.737,0.02113",
+                      "result":  "ok at client 1031,19",
+                      "t_ms":  5679
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  6598
+                  },
+                  {
+                      "step":  "click:0.0658,0.0934",
+                      "result":  "ok at client 92,84",
+                      "t_ms":  6847
+                  },
+                  {
+                      "step":  "wait:3400",
+                      "result":  "ok",
+                      "t_ms":  10249
+                  },
+                  {
+                      "step":  "click:0.2541,0.09232",
+                      "result":  "ok at client 355,83",
+                      "t_ms":  10499
+                  },
+                  {
+                      "step":  "wait:3000",
+                      "result":  "ok",
+                      "t_ms":  13504
+                  },
+                  {
+                      "step":  "shot:32-apply-preview-external",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\32-apply-preview-external.png",
+                      "t_ms":  13553
+                  },
+                  {
+                      "step":  "click:0.7570,0.7525",
+                      "result":  "ok at client 1059,676",
+                      "t_ms":  13800
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  14703
+                  },
+                  {
+                      "step":  "shot:33-external-execute-attempt",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\33-external-execute-attempt.png",
+                      "t_ms":  14744
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  15150
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply"
+}
+
+driver_exit=0

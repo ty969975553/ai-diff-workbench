@@ -1,0 +1,26 @@
+{
+    "name":  "env-real-input-probe",
+    "timestamp":  "2026-12-16T01:43:26",
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "args":  "--samples",
+    "steps_file":  "env-real-input-probe.txt",
+    "input_mode":  "real",
+    "mapped_steps":  [
+
+                     ],
+    "attempts":  1,
+    "duration_s":  12.2,
+    "passed":  false,
+    "info_only":  true,
+    "env_limited":  false,
+    "failures":  [
+                     "1"
+                 ],
+    "notes":  [
+                  "SendInput steps skipped on this desktop: 4",
+                  "foreground process: LockApp; foreground title: Windows 默认锁屏界面"
+              ],
+    "helper_done":  false,
+    "helper_exit":  null,
+    "clipboard_error":  null
+}

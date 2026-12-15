@@ -1,0 +1,30 @@
+{
+    "name":  "p3-session-versions",
+    "timestamp":  "2026-12-16T03:14:37",
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "args":  "repo + --data-dir (fresh temp; per-run step files steps-*.txt)",
+    "input_mode":  "posted (locked desktop; click/drag/wheel/postchar/postkey/step files)",
+    "mapped_steps":  [
+
+                     ],
+    "attempts":  1,
+    "duration_s":  69.4,
+    "passed":  true,
+    "info_only":  false,
+    "env_limited":  false,
+    "failures":  [
+
+                 ],
+    "notes":  [
+                  "external edit of version A directory applied by helper after 打开目录",
+                  "version A directory path: C:\\Users\\tengyang\\AppData\\Local\\Temp\\rw-p37-p3-session-versions-2bb9857e\\data\\versions\\01a27b20-13c3-73d8-9b6a-f1b245821768\\A",
+                  "isolation: B directory fingerprint unchanged (4 files) after A edit/ingest/A3",
+                  "run2: session reopened from picker with persisted versions",
+                  "DEFECT UB-01: preset bar shows bogus self/duplicate presets (A vs A, B vs A) when a lineage has multiple rounds; clicking \"A vs B\" compares stale round A2 with B (comparison=版本 A2 ↔ 版本 B)",
+                  "fixture repo unchanged: 35 files (hash + mtime) identical before/after"
+              ],
+    "extra":  {
+                  "session_id":  "01a27b20-13c3-73d8-9b6a-f1b245821768",
+                  "preset_defect":  "bogus A\u003c-\u003eA self preset and stale A2\u003c-\u003eB comparison confirmed from logs and screenshot 19-preset-a-a-bogus"
+              }
+}

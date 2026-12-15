@@ -1,0 +1,15 @@
+wait:2500
+click:0.737,0.02113
+wait:900
+click:0.0658,0.0934
+wait:3400
+click:0.3127,0.09232
+wait:2200
+shot:17-history-after-entire
+click:0.7934,0.5083
+wait:900
+shot:18-history-confirm
+click:0.7498,0.5083
+wait:2600
+shot:19-history-undone
+wait:400

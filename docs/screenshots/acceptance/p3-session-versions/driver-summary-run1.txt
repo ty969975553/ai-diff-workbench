@@ -1,0 +1,246 @@
+{
+    "pid":  38296,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.09,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:2500",
+                      "result":  "ok",
+                      "t_ms":  5632
+                  },
+                  {
+                      "step":  "shot:01-repo-opened",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\01-repo-opened.png",
+                      "t_ms":  5678
+                  },
+                  {
+                      "step":  "click:0.737,0.02113",
+                      "result":  "ok at client 1031,19",
+                      "t_ms":  5955
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  6868
+                  },
+                  {
+                      "step":  "shot:02-picker-open",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\02-picker-open.png",
+                      "t_ms":  6908
+                  },
+                  {
+                      "step":  "click:0.0701,0.0612",
+                      "result":  "ok at client 98,55",
+                      "t_ms":  7163
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  7865
+                  },
+                  {
+                      "step":  "shot:03-new-session-form",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\03-new-session-form.png",
+                      "t_ms":  7905
+                  },
+                  {
+                      "step":  "postchar:验收会话：版本隔离",
+                      "result":  "ok 9 UTF-16 units",
+                      "t_ms":  8266
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  8679
+                  },
+                  {
+                      "step":  "shot:04-title-typed",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\04-title-typed.png",
+                      "t_ms":  8722
+                  },
+                  {
+                      "step":  "postkey:enter",
+                      "result":  "ok vk=0x0D",
+                      "t_ms":  8929
+                  },
+                  {
+                      "step":  "wait:5000",
+                      "result":  "ok",
+                      "t_ms":  13929
+                  },
+                  {
+                      "step":  "shot:05-session-created",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\05-session-created.png",
+                      "t_ms":  13976
+                  },
+                  {
+                      "step":  "click:0.6680,0.06007",
+                      "result":  "ok at client 935,54",
+                      "t_ms":  14222
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  14934
+                  },
+                  {
+                      "step":  "shot:06-version-form",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\06-version-form.png",
+                      "t_ms":  14974
+                  },
+                  {
+                      "step":  "postchar:版本 A 基准",
+                      "result":  "ok 7 UTF-16 units",
+                      "t_ms":  15261
+                  },
+                  {
+                      "step":  "wait:300",
+                      "result":  "ok",
+                      "t_ms":  15569
+                  },
+                  {
+                      "step":  "postkey:enter",
+                      "result":  "ok vk=0x0D",
+                      "t_ms":  15755
+                  },
+                  {
+                      "step":  "wait:2600",
+                      "result":  "ok",
+                      "t_ms":  18367
+                  },
+                  {
+                      "step":  "shot:07-version-a-created",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\07-version-a-created.png",
+                      "t_ms":  18405
+                  },
+                  {
+                      "step":  "click:0.6680,0.06007",
+                      "result":  "ok at client 935,54",
+                      "t_ms":  18658
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  19367
+                  },
+                  {
+                      "step":  "postchar:方案 B：另辟蹊径",
+                      "result":  "ok 9 UTF-16 units",
+                      "t_ms":  19706
+                  },
+                  {
+                      "step":  "wait:300",
+                      "result":  "ok",
+                      "t_ms":  20032
+                  },
+                  {
+                      "step":  "postkey:enter",
+                      "result":  "ok vk=0x0D",
+                      "t_ms":  20221
+                  },
+                  {
+                      "step":  "wait:2600",
+                      "result":  "ok",
+                      "t_ms":  22843
+                  },
+                  {
+                      "step":  "shot:08-version-b-created",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\08-version-b-created.png",
+                      "t_ms":  22891
+                  },
+                  {
+                      "step":  "click:0.2580,0.02113",
+                      "result":  "ok at client 361,19",
+                      "t_ms":  23133
+                  },
+                  {
+                      "step":  "wait:1600",
+                      "result":  "ok",
+                      "t_ms":  24746
+                  },
+                  {
+                      "step":  "shot:09-version-a-selected",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\09-version-a-selected.png",
+                      "t_ms":  24791
+                  },
+                  {
+                      "step":  "click:0.9082,0.06007",
+                      "result":  "ok at client 1271,54",
+                      "t_ms":  25042
+                  },
+                  {
+                      "step":  "wait:2600",
+                      "result":  "ok",
+                      "t_ms":  27653
+                  },
+                  {
+                      "step":  "shot:10-a-dir-opened-edited",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\10-a-dir-opened-edited.png",
+                      "t_ms":  27688
+                  },
+                  {
+                      "step":  "click:0.9625,0.06007",
+                      "result":  "ok at client 1347,54",
+                      "t_ms":  27931
+                  },
+                  {
+                      "step":  "wait:3500",
+                      "result":  "ok",
+                      "t_ms":  31434
+                  },
+                  {
+                      "step":  "shot:11-after-ingest-a2",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\11-after-ingest-a2.png",
+                      "t_ms":  31474
+                  },
+                  {
+                      "step":  "click:0.7430,0.06007",
+                      "result":  "ok at client 1039,54",
+                      "t_ms":  31729
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  32429
+                  },
+                  {
+                      "step":  "shot:12-a3-form",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\12-a3-form.png",
+                      "t_ms":  32473
+                  },
+                  {
+                      "step":  "postchar:版本 A3：继续迭代",
+                      "result":  "ok 10 UTF-16 units",
+                      "t_ms":  32815
+                  },
+                  {
+                      "step":  "wait:300",
+                      "result":  "ok",
+                      "t_ms":  33142
+                  },
+                  {
+                      "step":  "postkey:enter",
+                      "result":  "ok vk=0x0D",
+                      "t_ms":  33329
+                  },
+                  {
+                      "step":  "wait:2800",
+                      "result":  "ok",
+                      "t_ms":  36144
+                  },
+                  {
+                      "step":  "shot:13-version-a3-created",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\13-version-a3-created.png",
+                      "t_ms":  36192
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions"
+}
+
+driver_exit=0

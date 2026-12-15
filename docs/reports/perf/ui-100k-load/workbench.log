@@ -1,0 +1,18 @@
+2026-12-15T16:37:27.603991Z  INFO workbench: review-workbench starting: pid=56128 version=0.0.1 data_dir=E:\codex_ws\ai-diff-rs\target\perf\runs\100k-load\data human=tengyang
+2026-12-15T16:37:27.607257Z  INFO workbench: log file: E:\codex_ws\ai-diff-rs\target\perf\runs\100k-load\data\logs\workbench.log
+2026-12-15T16:37:27.613520Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
+2026-12-15T16:37:27.701879Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
+2026-12-15T16:37:27.986745Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
+2026-12-15T16:37:28.289723Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
+2026-12-15T16:37:28.346335Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
+2026-12-15T16:37:28.346635Z  INFO workbench: workbench initialized: mode=compare left=E:\codex_ws\ai-diff-rs\target\perf\pairs\demo_100000_left.rs right=E:\codex_ws\ai-diff-rs\target\perf\pairs\demo_100000_right.rs data_dir=E:\codex_ws\ai-diff-rs\target\perf\runs\100k-load\data human=tengyang
+2026-12-15T16:37:28.346898Z  INFO workbench: compare started: gen=1 left=file:E:\codex_ws\ai-diff-rs\target\perf\pairs\demo_100000_left.rs right=file:E:\codex_ws\ai-diff-rs\target\perf\pairs\demo_100000_right.rs
+2026-12-15T16:37:28.347129Z  INFO workbench: frame stats: enabled (RW_FRAME_STATS=1) window_frames=120 window_max_ms=2000 slow_frame_ms=100 launch_elapsed_ms=1131.7
+2026-12-15T16:37:28.358447Z  INFO workbench: first frame rendered: elapsed_ms=754.5 scale_factor=1.00
+2026-12-15T16:37:28.358761Z  INFO workbench: frame stats: first frame callback elapsed_ms=1143.3 since_loop_start_ms=11.6
+2026-12-15T16:37:28.429129Z  INFO workbench: service ready: data_dir=E:\codex_ws\ai-diff-rs\target\perf\runs\100k-load\data human=tengyang recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
+2026-12-15T16:37:28.629783Z  INFO workbench: diff loaded: path=E:\codex_ws\ai-diff-rs\target\perf\pairs\demo_100000_right.rs left=demo_100000_left.rs right=demo_100000_right.rs status=Modified binary=false stats="+2000 -2000 ~3000 · 5000 Hunk" left_meta="UTF-8 LF" right_meta="UTF-8 LF" eol_note=false
+2026-12-15T16:37:28.658890Z  INFO workbench: frame stats: first diff rendered: render_elapsed_ms=1418.6 next_frame_callback_elapsed_ms=1443.4 frames_since_launch=17
+2026-12-15T16:37:30.366175Z  INFO workbench: frame stats: window=1 frames=119 span_ms=2006.8 avg_fps=59.3 avg_ms=16.86 p50_ms=16.64 p95_ms=17.81 p99_ms=36.59 min_ms=8.13 max_ms=37.30 over33ms=2 over100ms=0
+2026-12-15T16:37:32.383059Z  INFO workbench: frame stats: window=2 frames=119 span_ms=2016.6 avg_fps=59.0 avg_ms=16.95 p50_ms=16.67 p95_ms=17.05 p99_ms=38.71 min_ms=6.46 max_ms=44.22 over33ms=2 over100ms=0
+2026-12-15T16:37:34.399499Z  INFO workbench: frame stats: window=3 frames=119 span_ms=2016.1 avg_fps=59.0 avg_ms=16.94 p50_ms=16.66 p95_ms=17.16 p99_ms=44.77 min_ms=5.13 max_ms=44.81 over33ms=2 over100ms=0

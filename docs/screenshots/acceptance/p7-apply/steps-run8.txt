@@ -1,0 +1,12 @@
+wait:2500
+click:0.737,0.02113
+wait:900
+click:0.0658,0.0934
+wait:3400
+click:0.2541,0.09232
+wait:3000
+shot:32-apply-preview-external
+click:0.7570,0.7525
+wait:900
+shot:33-external-execute-attempt
+wait:400

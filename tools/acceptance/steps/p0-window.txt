@@ -1,0 +1,12 @@
+# Phase 0: default 1400x900, resize to 1000x700, maximize, restore
+wait:1200
+shot:default-1400x900
+resize:1000,700
+wait:800
+shot:resized-1000x700
+maximize
+wait:900
+shot:maximized
+restore
+wait:900
+shot:restored-1000x700

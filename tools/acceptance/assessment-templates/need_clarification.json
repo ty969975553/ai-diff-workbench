@@ -1,0 +1,31 @@
+{
+  "schema": "rw.assessment/0.1",
+  "assessment_id": "p5-need-001",
+  "comment_id": "__COMMENT_ID__",
+  "assessment": "need_clarification",
+  "confidence": 0.52,
+  "intent": "不确定：用户可能希望移除多余的 helper 调用，也可能只是希望整理常量含义。",
+  "reasoning_summary": "批注对 helper 返回值的意图存在多种解释，且缺少调用方与业务上下文，无法在不猜测的情况下确定应当如何处理，需要人工澄清。",
+  "evidence": [],
+  "risks": [],
+  "alternative": null,
+  "requires_human_decision": true,
+  "planned_changes": [],
+  "clarification_questions": [
+    "helper 函数返回的常量 2 是否代表固定偏移量，还是应当与 compute 的倍数保持一致？",
+    "有哪些调用方依赖 helper 当前的返回值语义？"
+  ],
+  "inferences": [
+    {
+      "statement": "用户可能希望移除 helper 调用",
+      "basis": "批注询问了单独函数的必要性",
+      "verified": false
+    }
+  ],
+  "relations": [],
+  "assessor": {
+    "kind": "external_agent",
+    "name": "p5-acceptance-agent"
+  },
+  "assessed_at": "2026-12-15T12:03:00Z"
+}

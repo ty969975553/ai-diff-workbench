@@ -19,6 +19,8 @@
     hwheel:<fx>,<fy>,<notches>     WM_MOUSEHWHEEL; notches > 0 scrolls RIGHT
     postkey:<key>                  WM_KEYDOWN/WM_KEYUP without modifiers (pagedown, down, f7, a, ...)
     postchar:<text>                WM_CHAR per UTF-16 unit (text input without IME composition)
+    postcombo:<combo>              posted key combo with temporary keyboard state (ctrl+f, alt+down, ...);
+                                   works on a locked desktop where SendInput steps are skipped
   Steps that use SendInput (the real OS input path). The window is brought to the foreground first;
   the step is SKIPPED if it is not the foreground window, so input never lands in another app:
     key:<combo>                    e.g. ctrl+q, alt+down, ctrl+shift+p, pagedown, f7, enter
@@ -95,8 +97,10 @@ public static class UiDrv {
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
-    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "PostMessageW")] static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll", SetLastError = true)] static extern uint SendInput(uint n, INPUT[] inputs, int size);
+    [DllImport("user32.dll")] static extern bool GetKeyboardState(byte[] state);
+    [DllImport("user32.dll")] static extern bool SetKeyboardState(byte[] state);
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr hWnd);
@@ -253,6 +257,39 @@ public static class UiDrv {
     public static string PostChars(IntPtr h, string text) {
         foreach (char ch in text) { PostMessage(h, 0x0102, new IntPtr(ch), new IntPtr(1)); Thread.Sleep(15); }
         return "ok " + text.Length + " UTF-16 units";
+    }
+
+    // Posted key combo for locked desktops: temporarily shares the target UI thread's
+    // keyboard state (AttachThreadInput + SetKeyboardState) so GPUI's GetKeyState sees the
+    // modifiers, posts WM_KEYDOWN/WM_KEYUP, then restores the previous keyboard state.
+    public static string PostCombo(IntPtr h, ushort[] mods, ushort vk, bool extended) {
+        uint pid;
+        uint targetThread = GetWindowThreadProcessId(h, out pid);
+        uint me = GetCurrentThreadId();
+        byte[] before = new byte[256];
+        GetKeyboardState(before);
+        bool attached = false;
+        for (int i = 0; i < 10 && !attached; i++) {
+            attached = AttachThreadInput(me, targetThread, true);
+            if (!attached) Thread.Sleep(80);
+        }
+        if (!attached) return "error: could not attach to target input queue (win32 error " + Marshal.GetLastWin32Error() + ")";
+        byte[] pressed = (byte[])before.Clone();
+        foreach (ushort m in mods) {
+            pressed[m] = 0x80;
+            if (m == 0x11) { pressed[0xA2] = 0x80; pressed[0xA3] = 0x80; }
+            else if (m == 0x10) { pressed[0xA0] = 0x80; pressed[0xA1] = 0x80; }
+            else if (m == 0x12) { pressed[0xA4] = 0x80; pressed[0xA5] = 0x80; }
+        }
+        bool setOk = SetKeyboardState(pressed);
+        int scan = (int)MapVirtualKey(vk, 0);
+        long down = 1L | ((long)scan << 16) | (extended ? (1L << 24) : 0L);
+        long up = down | (1L << 30) | (1L << 31);
+        PostMessage(h, 0x0100, new IntPtr((int)vk), new IntPtr(down)); Thread.Sleep(45);
+        PostMessage(h, 0x0101, new IntPtr((int)vk), new IntPtr(up)); Thread.Sleep(45);
+        SetKeyboardState(before);
+        AttachThreadInput(me, targetThread, false);
+        return "ok posted combo (attached=" + attached + " set=" + setOk + ")";
     }
 
     // ---------- SendInput (real input path, foreground-guarded) ----------
@@ -481,6 +518,11 @@ if ($hwnd -ne [IntPtr]::Zero) {
                     $vk = [uint16]0; $ext = $false
                     if (-not [UiDrv]::ParseKey($arg, [ref]$vk, [ref]$ext)) { throw "unknown key '$arg'" }
                     $r = [UiDrv]::PostKey($hwnd, $vk, $ext)
+                }
+                'postcombo' {
+                    $mods = [uint16[]]@(); $vk = [uint16]0; $ext = $false
+                    if (-not [UiDrv]::ParseCombo($arg, [ref]$mods, [ref]$vk, [ref]$ext)) { throw "unknown key combo '$arg'" }
+                    $r = [UiDrv]::PostCombo($hwnd, $mods, $vk, $ext)
                 }
                 'key'       {
                     $mods = [uint16[]]@(); $vk = [uint16]0; $ext = $false

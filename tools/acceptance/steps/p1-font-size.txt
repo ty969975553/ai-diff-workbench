@@ -1,0 +1,14 @@
+# Phase 1: font size Ctrl+= twice, Ctrl+-, Ctrl+0 reset
+wait:1200
+shot:size-13
+key:ctrl+=
+wait:350
+key:ctrl+=
+wait:500
+shot:size-15
+key:ctrl+-
+wait:500
+shot:size-14
+key:ctrl+0
+wait:500
+shot:size-13-reset

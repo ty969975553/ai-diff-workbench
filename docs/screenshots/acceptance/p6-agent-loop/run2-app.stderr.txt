@@ -1,0 +1,36 @@
+2026-12-15T19:20:30.738232Z  INFO workbench: review-workbench starting: pid=28408 version=0.0.1 data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
+2026-12-15T19:20:30.738791Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data\logs\workbench.log
+2026-12-15T19:20:30.743373Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
+2026-12-15T19:20:30.824547Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
+2026-12-15T19:20:31.048004Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
+2026-12-15T19:20:31.281582Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
+2026-12-15T19:20:31.320545Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
+2026-12-15T19:20:31.320755Z  INFO workbench: workbench initialized: mode=repo path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
+2026-12-15T19:20:31.326501Z  INFO workbench: first frame rendered: elapsed_ms=588.3 scale_factor=1.00
+2026-12-15T19:20:31.390253Z  INFO workbench: service ready: data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
+2026-12-15T19:20:31.390504Z  INFO workbench: repo open started: gen=1 path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo
+2026-12-15T19:20:31.421806Z  INFO workbench: repo opened: project=repo changes=0 commits=2 head=main
+2026-12-15T19:20:35.997105Z  INFO workbench: repo sessions loaded: count=1
+2026-12-15T19:20:37.155134Z  INFO workbench: session open started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c
+2026-12-15T19:20:37.165414Z  INFO workbench: session opened: id=01a27b25-ec19-738b-a932-5cd5dda5df4c title="Agent 闭环验收" repo=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo versions=2
+2026-12-15T19:20:37.165625Z  INFO workbench: review snapshot load started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c epoch=2
+2026-12-15T19:20:37.165812Z  INFO workbench: session compare started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c comparison=Original ↔ 版本 A2
+2026-12-15T19:20:37.166361Z  INFO workbench: review snapshot loaded: session=01a27b25-ec19-738b-a932-5cd5dda5df4c annotations=0 relations=0
+2026-12-15T19:20:37.170570Z  INFO workbench: session compare loaded: session=01a27b25-ec19-738b-a932-5cd5dda5df4c comparison=Original ↔ 版本 A2 changed=1 selected=Some("src/main.rs")
+2026-12-15T19:20:37.170769Z  INFO workbench: session diff started: gen=4 session=01a27b25-ec19-738b-a932-5cd5dda5df4c left=Original right=Version(VersionId(01a27b26-1d10-768e-8004-51292d783eae)) path=src/main.rs kind=Modified keep_scroll=false
+2026-12-15T19:20:37.212819Z  INFO workbench: diff loaded: path=src/main.rs left=Original right=版本 A2 status=Modified binary=false stats="+0 -0 ~2 · 1 Hunk" left_meta="UTF-8 LF" right_meta="UTF-8 LF" eol_note=false
+2026-12-15T19:20:40.622638Z  INFO workbench: session file selected: path=src/main.rs kind=Modified
+2026-12-15T19:20:40.625700Z  INFO workbench: session diff started: gen=5 session=01a27b25-ec19-738b-a932-5cd5dda5df4c left=Original right=Version(VersionId(01a27b26-1d10-768e-8004-51292d783eae)) path=src/main.rs kind=Modified keep_scroll=true
+2026-12-15T19:20:40.631438Z  INFO workbench: diff loaded: path=src/main.rs left=Original right=版本 A2 status=Modified binary=false stats="+0 -0 ~2 · 1 Hunk" left_meta="UTF-8 LF" right_meta="UTF-8 LF" eol_note=false
+2026-12-15T19:20:43.351589Z  INFO workbench: annotation composer opened: file=src/main.rs side=Version lines=3-3 version=01a27b26-1d10-768e-8004-51292d783eae has_selection=false
+2026-12-15T19:20:46.669452Z  INFO workbench: create annotation requested: kind=line location=src/main.rs:3 version=01a27b26-1d10-768e-8004-51292d783eae
+2026-12-15T19:20:46.669791Z  INFO workbench: review job started: task=新建批注 session=01a27b25-ec19-738b-a932-5cd5dda5df4c epoch=2
+2026-12-15T19:20:46.681716Z  INFO workbench: annotation created: id=01a27b26-7151-735c-a23d-03377f935fba kind=line location=src/main.rs:3
+2026-12-15T19:20:46.681922Z  INFO workbench: review snapshot load started: gen=3 session=01a27b25-ec19-738b-a932-5cd5dda5df4c epoch=2
+2026-12-15T19:20:46.682312Z  INFO workbench: review snapshot loaded: session=01a27b25-ec19-738b-a932-5cd5dda5df4c annotations=1 relations=0
+2026-12-15T19:20:50.154294Z  INFO workbench: annotation composer opened: file=src/main.rs side=Version lines=8-8 version=01a27b26-1d10-768e-8004-51292d783eae has_selection=false
+2026-12-15T19:20:55.857696Z  INFO workbench: create annotation requested: kind=line location=src/main.rs:8 version=01a27b26-1d10-768e-8004-51292d783eae
+2026-12-15T19:20:55.860783Z  INFO workbench: review job started: task=新建批注 session=01a27b25-ec19-738b-a932-5cd5dda5df4c epoch=2
+2026-12-15T19:20:55.867051Z  INFO workbench: annotation created: id=01a27b26-9538-7324-90ef-dee8df2152c2 kind=line location=src/main.rs:8
+2026-12-15T19:20:55.867271Z  INFO workbench: review snapshot load started: gen=4 session=01a27b25-ec19-738b-a932-5cd5dda5df4c epoch=2
+2026-12-15T19:20:55.867686Z  INFO workbench: review snapshot loaded: session=01a27b25-ec19-738b-a932-5cd5dda5df4c annotations=2 relations=0

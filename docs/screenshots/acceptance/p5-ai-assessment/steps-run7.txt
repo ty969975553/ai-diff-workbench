@@ -1,0 +1,9 @@
+wait:2500
+click:0.737,0.02113
+wait:900
+click:0.0658,0.0934
+wait:3400
+click:0.7409,0.1624
+wait:1400
+shot:30-import-picker-blocked
+wait:5000

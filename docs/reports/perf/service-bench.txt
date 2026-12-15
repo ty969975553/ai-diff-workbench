@@ -1,0 +1,38 @@
+service-bench: start os=windows arch=x86_64 session_runs=3 compare_runs=3 diagnose=false
+service-bench: repo label=ai-diff-rs path=\\?\E:\codex_ws\ai-diff-rs
+service-bench: open label=ai-diff-rs ms=49.70 data_root=C:\Users\tengyang\AppData\Local\Temp\.tmp4ulfXc\data
+service-bench: create_session label=ai-diff-rs run=1 total_ms=5657.63 pre_open_head_ms=5.52 head_capture_ms=1633.05 index_capture_ms=1607.04 worktree_finalize_ms=2411.86 trailing_ms=0.16
+service-bench: session label=ai-diff-rs files=601 untracked_paths=53 original_bytes=13891317 head_layer=true index_layer=true original_layer=present
+service-bench: snapshot_sizes label=ai-diff-rs store_snapshots_bytes=8823453 store_snapshots_files=896 workbench_db_bytes=650776 data_root_bytes=8860349 data_root_files=899
+service-bench: create_session label=ai-diff-rs run=2 total_ms=5575.57 pre_open_head_ms=5.38 head_capture_ms=1692.01 index_capture_ms=1695.17 worktree_finalize_ms=2182.91 trailing_ms=0.09
+service-bench: create_session label=ai-diff-rs run=3 total_ms=5580.29 pre_open_head_ms=5.59 head_capture_ms=1656.66 index_capture_ms=1683.94 worktree_finalize_ms=2234.02 trailing_ms=0.09
+service-bench: create_session_summary label=ai-diff-rs runs=3 median_ms=5580.29 min_ms=5575.57 max_ms=5657.63
+service-bench: compare_original_head label=ai-diff-rs runs=3 median_ms=100.95 min_ms=95.90 max_ms=101.38 changed=192 added=0 deleted=53 modified=139 preview="modified:README.md, deleted:crates/app/src/frame_stats.rs, modified:crates/app/src/main.rs, modified:crates/app/src/render.rs, modified:crates/core/Cargo.toml, deleted:crates/diff-engine/examples/bench.rs, ...(+186)"
+service-bench: compare_original_current_workspace label=ai-diff-rs runs=3 median_ms=1989.71 min_ms=1946.74 max_ms=2019.32 changed=0 added=0 deleted=0 modified=0 preview=""
+service-bench: load_pair label=ai-diff-rs files=601 both_sides=548 wall_ms=3149.27 median_ms=5.247 p95_ms=6.663 max_ms=7.941 left_bytes=13891317 right_bytes=12460833
+service-bench: load_pair_largest label=ai-diff-rs path="Cargo.lock" file_bytes=242885 ms=3.171 left_bytes=242885 right_bytes=242885
+service-bench: load_pair_largest label=ai-diff-rs path="docs/screenshots/phase0/window/02-maximized.png" file_bytes=232895 ms=6.465 left_bytes=232895 right_bytes=232895
+service-bench: load_pair_largest label=ai-diff-rs path="spikes/gpuikit-validate/Cargo.lock" file_bytes=214956 ms=5.330 left_bytes=214956 right_bytes=214956
+service-bench: load_pair_repeat label=ai-diff-rs kind=largest path="Cargo.lock" runs=5 median_ms=3.266 min_ms=3.121 max_ms=3.505
+service-bench: load_pair_repeat label=ai-diff-rs kind=smallest path="crates/diff-engine/tests/fixtures/binary_nul.bin" runs=5 median_ms=5.696 min_ms=5.487 max_ms=6.029
+service-bench: load_pair_repeat label=ai-diff-rs kind=missing_path path="__perf_missing_file__" runs=5 median_ms=1.899 min_ms=1.774 max_ms=1.929
+service-bench: session_load label=ai-diff-rs runs=5 median_ms=0.331 min_ms=0.240 max_ms=0.432
+service-bench: repo label=lenz path=\\?\E:\codex_ws\_upstream\lenz
+service-bench: open label=lenz ms=47.21 data_root=C:\Users\tengyang\AppData\Local\Temp\.tmpkHMdI1\data
+service-bench: create_session label=lenz run=1 total_ms=8935.98 pre_open_head_ms=6.50 head_capture_ms=2742.42 index_capture_ms=2569.98 worktree_finalize_ms=3614.92 trailing_ms=2.16
+service-bench: session label=lenz files=1023 untracked_paths=0 original_bytes=29424310 head_layer=true index_layer=true original_layer=present
+service-bench: snapshot_sizes label=lenz store_snapshots_bytes=23796174 store_snapshots_files=2261 workbench_db_bytes=893856 data_root_bytes=23833070 data_root_files=2264
+service-bench: create_session label=lenz run=2 total_ms=8278.34 pre_open_head_ms=5.74 head_capture_ms=2694.33 index_capture_ms=2423.42 worktree_finalize_ms=3153.07 trailing_ms=1.78
+service-bench: create_session label=lenz run=3 total_ms=8138.64 pre_open_head_ms=6.28 head_capture_ms=2432.42 index_capture_ms=2400.59 worktree_finalize_ms=3297.19 trailing_ms=2.16
+service-bench: create_session_summary label=lenz runs=3 median_ms=8278.34 min_ms=8138.64 max_ms=8935.98
+service-bench: compare_original_head label=lenz runs=3 median_ms=93.58 min_ms=90.19 max_ms=94.36 changed=951 added=0 deleted=0 modified=951 preview="modified:.cargo/config.toml, modified:.claude/settings.json, modified:.gitattributes, modified:.githooks/pre-push, modified:.github/workflows/ci.yml, modified:.github/workflows/release.yml, ...(+945)"
+service-bench: compare_original_current_workspace label=lenz runs=3 median_ms=2735.00 min_ms=2731.34 max_ms=2744.20 changed=0 added=0 deleted=0 modified=0 preview=""
+service-bench: load_pair label=lenz files=1023 both_sides=1023 wall_ms=4846.05 median_ms=4.764 p95_ms=5.893 max_ms=14.154 left_bytes=29424310 right_bytes=29048975
+service-bench: load_pair_largest label=lenz path="assets/lenz.icns" file_bytes=1844897 ms=14.154 left_bytes=1844897 right_bytes=1844897
+service-bench: load_pair_largest label=lenz path="assets/lenz-icon-source.png" file_bytes=1473167 ms=10.441 left_bytes=1473167 right_bytes=1473167
+service-bench: load_pair_largest label=lenz path="assets/lenz-icon.png" file_bytes=1135219 ms=8.846 left_bytes=1135219 right_bytes=1135219
+service-bench: load_pair_repeat label=lenz kind=largest path="assets/lenz.icns" runs=5 median_ms=12.779 min_ms=12.668 max_ms=13.207
+service-bench: load_pair_repeat label=lenz kind=smallest path="CLAUDE.md" runs=5 median_ms=2.535 min_ms=2.426 max_ms=2.750
+service-bench: load_pair_repeat label=lenz kind=missing_path path="__perf_missing_file__" runs=5 median_ms=1.748 min_ms=1.710 max_ms=1.891
+service-bench: session_load label=lenz runs=5 median_ms=0.335 min_ms=0.327 max_ms=0.355
+service-bench: done

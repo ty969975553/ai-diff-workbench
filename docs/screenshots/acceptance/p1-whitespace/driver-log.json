@@ -1,0 +1,74 @@
+{
+    "pid":  35268,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.11,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:1200",
+                      "result":  "ok",
+                      "t_ms":  4361
+                  },
+                  {
+                      "step":  "shot:default",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-whitespace\\default.png",
+                      "t_ms":  4410
+                  },
+                  {
+                      "step":  "click:0.4495,0.063",
+                      "result":  "ok at client 629,57",
+                      "t_ms":  4700
+                  },
+                  {
+                      "step":  "wait:500",
+                      "result":  "ok",
+                      "t_ms":  5210
+                  },
+                  {
+                      "step":  "shot:whitespace-toggle-hovered",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-whitespace\\whitespace-toggle-hovered.png",
+                      "t_ms":  5253
+                  },
+                  {
+                      "step":  "move:0.5,0.4",
+                      "result":  "ok at client 700,360",
+                      "t_ms":  5412
+                  },
+                  {
+                      "step":  "wait:500",
+                      "result":  "ok",
+                      "t_ms":  5927
+                  },
+                  {
+                      "step":  "shot:whitespace-shown",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-whitespace\\whitespace-shown.png",
+                      "t_ms":  5971
+                  },
+                  {
+                      "step":  "click:0.4885,0.063",
+                      "result":  "ok at client 683,57",
+                      "t_ms":  6222
+                  },
+                  {
+                      "step":  "move:0.5,0.4",
+                      "result":  "ok at client 700,360",
+                      "t_ms":  6378
+                  },
+                  {
+                      "step":  "wait:1300",
+                      "result":  "ok",
+                      "t_ms":  7693
+                  },
+                  {
+                      "step":  "shot:ignore-whitespace",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-whitespace\\ignore-whitespace.png",
+                      "t_ms":  7737
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-whitespace"
+}

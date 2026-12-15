@@ -1,0 +1,209 @@
+{
+    "pid":  36584,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  0.88,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:2500",
+                      "result":  "ok",
+                      "t_ms":  5417
+                  },
+                  {
+                      "step":  "click:0.737,0.02113",
+                      "result":  "ok at client 1031,19",
+                      "t_ms":  5709
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  6624
+                  },
+                  {
+                      "step":  "click:0.0658,0.0934",
+                      "result":  "ok at client 92,84",
+                      "t_ms":  6870
+                  },
+                  {
+                      "step":  "wait:3200",
+                      "result":  "ok",
+                      "t_ms":  10075
+                  },
+                  {
+                      "step":  "shot:04-reopened-for-annotations",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\04-reopened-for-annotations.png",
+                      "t_ms":  10132
+                  },
+                  {
+                      "step":  "click:0.0944,0.2592",
+                      "result":  "ok at client 132,233",
+                      "t_ms":  10387
+                  },
+                  {
+                      "step":  "wait:1800",
+                      "result":  "ok",
+                      "t_ms":  12196
+                  },
+                  {
+                      "step":  "move:0.5718,0.36819",
+                      "result":  "ok at client 800,331",
+                      "t_ms":  12366
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  13076
+                  },
+                  {
+                      "step":  "shot:05-hover-line8",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\05-hover-line8.png",
+                      "t_ms":  13122
+                  },
+                  {
+                      "step":  "click:0.4850,0.36819",
+                      "result":  "ok at client 679,331",
+                      "t_ms":  13368
+                  },
+                  {
+                      "step":  "wait:1400",
+                      "result":  "ok",
+                      "t_ms":  14781
+                  },
+                  {
+                      "step":  "shot:06-composer1",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\06-composer1.png",
+                      "t_ms":  14823
+                  },
+                  {
+                      "step":  "click:0.8377,0.6296",
+                      "result":  "ok at client 1172,566",
+                      "t_ms":  15073
+                  },
+                  {
+                      "step":  "wait:500",
+                      "result":  "ok",
+                      "t_ms":  15579
+                  },
+                  {
+                      "step":  "postchar:这里应该补充注释说明",
+                      "result":  "ok 10 UTF-16 units",
+                      "t_ms":  15950
+                  },
+                  {
+                      "step":  "wait:500",
+                      "result":  "ok",
+                      "t_ms":  16458
+                  },
+                  {
+                      "step":  "shot:07-composer1-typed",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\07-composer1-typed.png",
+                      "t_ms":  16507
+                  },
+                  {
+                      "step":  "click:0.9693,0.5862",
+                      "result":  "ok at client 1356,527",
+                      "t_ms":  16748
+                  },
+                  {
+                      "step":  "wait:2500",
+                      "result":  "ok",
+                      "t_ms":  19250
+                  },
+                  {
+                      "step":  "shot:08-annotation1-created",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\08-annotation1-created.png",
+                      "t_ms":  19293
+                  },
+                  {
+                      "step":  "drag:0.5718,0.24583,0.5718,0.27030",
+                      "result":  "ok from 800,221 to 800,243",
+                      "t_ms":  19854
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  20563
+                  },
+                  {
+                      "step":  "shot:09-drag-selection",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\09-drag-selection.png",
+                      "t_ms":  20605
+                  },
+                  {
+                      "step":  "click:0.4850,0.27030",
+                      "result":  "ok at client 679,243",
+                      "t_ms":  20855
+                  },
+                  {
+                      "step":  "wait:1400",
+                      "result":  "ok",
+                      "t_ms":  22258
+                  },
+                  {
+                      "step":  "wheel:0.85,0.65,-30",
+                      "result":  "ok -30 notches at client 1189,584",
+                      "t_ms":  23362
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  24266
+                  },
+                  {
+                      "step":  "shot:10-composer2-scrolled",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\10-composer2-scrolled.png",
+                      "t_ms":  24306
+                  },
+                  {
+                      "step":  "click:0.8377,0.918",
+                      "result":  "ok at client 1172,825",
+                      "t_ms":  24558
+                  },
+                  {
+                      "step":  "wait:500",
+                      "result":  "ok",
+                      "t_ms":  25065
+                  },
+                  {
+                      "step":  "postchar:这两行需要合并计算并补充说明",
+                      "result":  "ok 14 UTF-16 units",
+                      "t_ms":  25494
+                  },
+                  {
+                      "step":  "wait:500",
+                      "result":  "ok",
+                      "t_ms":  26005
+                  },
+                  {
+                      "step":  "shot:11-composer2-typed",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\11-composer2-typed.png",
+                      "t_ms":  26056
+                  },
+                  {
+                      "step":  "click:0.9685,0.8821",
+                      "result":  "ok at client 1355,793",
+                      "t_ms":  26297
+                  },
+                  {
+                      "step":  "wait:2500",
+                      "result":  "ok",
+                      "t_ms":  28798
+                  },
+                  {
+                      "step":  "shot:12-annotation2-created",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\12-annotation2-created.png",
+                      "t_ms":  28840
+                  },
+                  {
+                      "step":  "wait:7000",
+                      "result":  "ok",
+                      "t_ms":  35842
+                  }
+              ],
+    "exited_on_its_own":  true,
+    "exit_code":  -1,
+    "stopped_by_script":  false,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale"
+}

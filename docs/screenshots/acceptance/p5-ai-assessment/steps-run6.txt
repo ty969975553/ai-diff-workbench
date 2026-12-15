@@ -1,0 +1,10 @@
+wait:2500
+click:0.737,0.02113
+wait:900
+click:0.0658,0.0934
+wait:3400
+click:0.7806,0.7080
+wait:700
+wheel:0.85,0.65,-10
+wait:900
+shot:29-relation-conflict

@@ -1,0 +1,29 @@
+{
+    "name":  "p4-annotations-stale",
+    "timestamp":  "2026-12-16T03:16:23",
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "args":  "repo + --data-dir (fresh temp; per-run step files steps-*.txt)",
+    "input_mode":  "posted (locked desktop; click/drag/wheel/postchar/postkey/step files)",
+    "mapped_steps":  [
+
+                     ],
+    "attempts":  1,
+    "duration_s":  106,
+    "passed":  true,
+    "info_only":  false,
+    "env_limited":  false,
+    "failures":  [
+
+                 ],
+    "notes":  [
+                  "run1: external edit applied to version A directory; ingested as A2",
+                  "run2: app process force-killed with Stop-Process after both annotations were created: killed=36584; alive=; marker_count=2; ",
+                  "run2: driver observed external process termination (exit_code=-1)",
+                  "run3: after abrupt kill + restart the session reopened with 2 versions and 2 annotations"
+              ],
+    "extra":  {
+                  "session_id":  "01a27b21-20a4-7607-a815-4db5d749b2ba",
+                  "annotation_line8_id":  "01a27b21-a7e6-706e-be25-5e136adc6ee0",
+                  "annotation_selection_id":  "01a27b21-cd32-7609-a358-6267b19209a1"
+              }
+}

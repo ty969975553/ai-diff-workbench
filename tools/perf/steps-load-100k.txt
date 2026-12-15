@@ -1,0 +1,3 @@
+# Wait for 100k-line diff (syntax skipped above 20k lines), then capture the loaded view.
+wait:6000
+shot:100k-loaded

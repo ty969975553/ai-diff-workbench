@@ -1,0 +1,1 @@
+ERROR: Requested Clipboard operation did not succeed.

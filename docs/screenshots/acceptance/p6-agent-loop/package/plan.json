@@ -1,0 +1,25 @@
+{
+  "source_version": "01a27b26-1d10-768e-8004-51292d783eae",
+  "target_version": "01a27b27-564b-72b5-ad3e-5fa88d59bb02",
+  "tasks": [
+    {
+      "annotation_id": "01a27b26-7151-735c-a23d-03377f935fba",
+      "action": {
+        "action": "modify"
+      },
+      "description": "为 compute 的新初始参数补充单元测试，并在注释中说明计价规则。"
+    },
+    {
+      "annotation_id": "01a27b26-9538-7324-90ef-dee8df2152c2",
+      "action": {
+        "action": "skip",
+        "reason": "人工接受了 AI 的技术驳回"
+      },
+      "description": "人工接受了 AI 的技术驳回"
+    }
+  ],
+  "approved_by": {
+    "kind": "human",
+    "name": "Acceptance Bot"
+  }
+}

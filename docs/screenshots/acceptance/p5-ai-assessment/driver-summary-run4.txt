@@ -1,0 +1,186 @@
+{
+    "pid":  32788,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.1,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:2500",
+                      "result":  "ok",
+                      "t_ms":  5632
+                  },
+                  {
+                      "step":  "click:0.737,0.02113",
+                      "result":  "ok at client 1031,19",
+                      "t_ms":  5909
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  6814
+                  },
+                  {
+                      "step":  "click:0.0658,0.0934",
+                      "result":  "ok at client 92,84",
+                      "t_ms":  7063
+                  },
+                  {
+                      "step":  "wait:3400",
+                      "result":  "ok",
+                      "t_ms":  10475
+                  },
+                  {
+                      "step":  "click:0.7806,0.4477",
+                      "result":  "ok at client 1092,402",
+                      "t_ms":  10738
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  11452
+                  },
+                  {
+                      "step":  "wheel:0.85,0.65,-6",
+                      "result":  "ok -6 notches at client 1189,584",
+                      "t_ms":  11822
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  12737
+                  },
+                  {
+                      "step":  "shot:20-verdict-partial",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\20-verdict-partial.png",
+                      "t_ms":  12797
+                  },
+                  {
+                      "step":  "wheel:0.85,0.65,40",
+                      "result":  "ok 40 notches at client 1189,584",
+                      "t_ms":  14194
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  14905
+                  },
+                  {
+                      "step":  "click:0.7806,0.5345",
+                      "result":  "ok at client 1092,481",
+                      "t_ms":  15154
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  15866
+                  },
+                  {
+                      "step":  "wheel:0.85,0.65,-7",
+                      "result":  "ok -7 notches at client 1189,584",
+                      "t_ms":  16273
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  17185
+                  },
+                  {
+                      "step":  "shot:21-verdict-rejected",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\21-verdict-rejected.png",
+                      "t_ms":  17223
+                  },
+                  {
+                      "step":  "wheel:0.85,0.65,-3",
+                      "result":  "ok -3 notches at client 1189,584",
+                      "t_ms":  17497
+                  },
+                  {
+                      "step":  "wait:800",
+                      "result":  "ok",
+                      "t_ms":  18303
+                  },
+                  {
+                      "step":  "click:0.7877,0.5873",
+                      "result":  "ok at client 1102,528",
+                      "t_ms":  18566
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  19479
+                  },
+                  {
+                      "step":  "shot:22-override-form",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\22-override-form.png",
+                      "t_ms":  19523
+                  },
+                  {
+                      "step":  "click:0.8449,0.6796",
+                      "result":  "ok at client 1182,611",
+                      "t_ms":  19772
+                  },
+                  {
+                      "step":  "wait:500",
+                      "result":  "ok",
+                      "t_ms":  20282
+                  },
+                  {
+                      "step":  "postchar:必须按原要求删除乘法运算，改为返回固定值。",
+                      "result":  "ok 21 UTF-16 units",
+                      "t_ms":  20841
+                  },
+                  {
+                      "step":  "wait:600",
+                      "result":  "ok",
+                      "t_ms":  21449
+                  },
+                  {
+                      "step":  "click:0.7806,0.7430",
+                      "result":  "ok at client 1092,668",
+                      "t_ms":  21697
+                  },
+                  {
+                      "step":  "wait:300",
+                      "result":  "ok",
+                      "t_ms":  22006
+                  },
+                  {
+                      "step":  "click:0.7806,0.7642",
+                      "result":  "ok at client 1092,687",
+                      "t_ms":  22268
+                  },
+                  {
+                      "step":  "wait:500",
+                      "result":  "ok",
+                      "t_ms":  22776
+                  },
+                  {
+                      "step":  "shot:23-override-filled",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\23-override-filled.png",
+                      "t_ms":  22824
+                  },
+                  {
+                      "step":  "click:0.9464,0.7887",
+                      "result":  "ok at client 1324,709",
+                      "t_ms":  23071
+                  },
+                  {
+                      "step":  "wait:1800",
+                      "result":  "ok",
+                      "t_ms":  24884
+                  },
+                  {
+                      "step":  "shot:24-override-recorded",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\24-override-recorded.png",
+                      "t_ms":  24921
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment"
+}
+
+driver_exit=0

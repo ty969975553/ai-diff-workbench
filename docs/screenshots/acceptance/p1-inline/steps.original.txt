@@ -1,0 +1,15 @@
+# Phase 1: inline mode Word -> Char -> Off -> Word (each click requests background recompute)
+wait:1200
+shot:word
+click:0.535,0.063
+move:0.5,0.4
+wait:900
+shot:char
+click:0.535,0.063
+move:0.5,0.4
+wait:900
+shot:off
+click:0.535,0.063
+move:0.5,0.4
+wait:900
+shot:word-again

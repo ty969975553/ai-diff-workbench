@@ -1,0 +1,5 @@
+# Phase 0: Ctrl+Q exits with code 0
+wait:1200
+shot:before-quit
+key:ctrl+q
+wait:1200

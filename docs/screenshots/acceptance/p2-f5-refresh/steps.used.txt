@@ -1,0 +1,10 @@
+# Phase 2: F5 after the runner's helper appends a line to src/main.rs externally
+wait:1500
+click:0.10,0.238
+wait:2500
+shot:before-f5
+wait:1200
+shot:still-before-f5
+postkey:f5
+wait:3000
+shot:after-f5

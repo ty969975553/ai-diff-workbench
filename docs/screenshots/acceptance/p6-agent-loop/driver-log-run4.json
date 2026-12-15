@@ -1,0 +1,79 @@
+{
+    "pid":  49116,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.09,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:2500",
+                      "result":  "ok",
+                      "t_ms":  5633
+                  },
+                  {
+                      "step":  "click:0.737,0.02113",
+                      "result":  "ok at client 1031,19",
+                      "t_ms":  5909
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  6826
+                  },
+                  {
+                      "step":  "click:0.0658,0.0934",
+                      "result":  "ok at client 92,84",
+                      "t_ms":  7074
+                  },
+                  {
+                      "step":  "wait:3400",
+                      "result":  "ok",
+                      "t_ms":  10475
+                  },
+                  {
+                      "step":  "click:0.7806,0.4483",
+                      "result":  "ok at client 1092,403",
+                      "t_ms":  10726
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  11435
+                  },
+                  {
+                      "step":  "wheel:0.85,0.65,-3",
+                      "result":  "ok -3 notches at client 1189,584",
+                      "t_ms":  11715
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  12627
+                  },
+                  {
+                      "step":  "shot:07-verdict-b",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p6-agent-loop\\07-verdict-b.png",
+                      "t_ms":  12679
+                  },
+                  {
+                      "step":  "click:0.7262,0.7442",
+                      "result":  "ok at client 1016,669",
+                      "t_ms":  12936
+                  },
+                  {
+                      "step":  "wait:1800",
+                      "result":  "ok",
+                      "t_ms":  14746
+                  },
+                  {
+                      "step":  "shot:08-decided-b",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p6-agent-loop\\08-decided-b.png",
+                      "t_ms":  14788
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p6-agent-loop"
+}

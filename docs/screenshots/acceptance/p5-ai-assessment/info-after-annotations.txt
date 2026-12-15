@@ -1,0 +1,22 @@
+exit=0
+session id=01a27b22-bf1d-777c-9630-ff1694d57eeb title="AI 技术评估验收" status=Active
+versions=2
+version: label=A id=01a27b22-d932-7660-ac53-bab5d4a58545 status=Active description="版本 A 基准" snapshot_ref=c79b7aeae9322414815f090753a779258f3d305e
+version: label=A2 id=01a27b22-f00e-7002-b1a7-fe651f4d67fc status=Active description="基于版本 A 物化目录导入的修改" snapshot_ref=cc43a7f3639761acaebb6076154db1719f960af0
+annotations=6
+annotation: id=01a27b23-45c5-70c9-8490-2809ff21528a version_id=01a27b22-f00e-7002-b1a7-fe651f4d67fc kind=line location=(src/main.rs:3-3 side=Version version_id=01a27b22-f00e-7002-b1a7-fe651f4d67fc original_line=3) stale=false status=Created body="请同步补充覆盖新计算参数的单元测试并说明计价规则。"
+  implementation=NotStarted human_decision=None replies=0
+annotation: id=01a27b23-6a24-76bb-b35a-90818319352f version_id=01a27b22-f00e-7002-b1a7-fe651f4d67fc kind=line location=(src/main.rs:4-4 side=Version version_id=01a27b22-f00e-7002-b1a7-fe651f4d67fc original_line=4) stale=false status=Created body="这行输出格式陈旧，请统一改成结构化日志并保留原有字段。"
+  implementation=NotStarted human_decision=None replies=0
+annotation: id=01a27b23-8e69-7517-9a74-1127b2c22353 version_id=01a27b22-f00e-7002-b1a7-fe651f4d67fc kind=line location=(src/main.rs:8-8 side=Version version_id=01a27b22-f00e-7002-b1a7-fe651f4d67fc original_line=8) stale=false status=Created body="请删除这里的乘法运算并直接返回固定值，避免重复计算。"
+  implementation=NotStarted human_decision=None replies=0
+annotation: id=01a27b23-b27e-776f-bbf0-5681eda16ff8 version_id=01a27b22-f00e-7002-b1a7-fe651f4d67fc kind=line location=(src/main.rs:12-12 side=Version version_id=01a27b22-f00e-7002-b1a7-fe651f4d67fc original_line=12) stale=false status=Created body="这里为什么要用一个单独的函数返回数值？请说明意图。"
+  implementation=NotStarted human_decision=None replies=0
+annotation: id=01a27b23-d629-7241-abdd-c946549a2e61 version_id=01a27b22-f00e-7002-b1a7-fe651f4d67fc kind=line location=(src/main.rs:16-16 side=Version version_id=01a27b22-f00e-7002-b1a7-fe651f4d67fc original_line=16) stale=false status=Created body="请删除这段清理日志调用，避免重复输出。"
+  implementation=NotStarted human_decision=None replies=0
+annotation: id=01a27b24-0019-7134-bf22-31c8db842570 version_id=01a27b22-f00e-7002-b1a7-fe651f4d67fc kind=selection location=(src/main.rs:15-16 side=Version version_id=01a27b22-f00e-7002-b1a7-fe651f4d67fc original_line=15) stale=false status=Created body="请保留这段清理日志调用，退出时必须输出清理记录。"
+  implementation=NotStarted human_decision=None replies=0
+relations=1
+relation: kind=conflict source=01a27b23-d629-7241-abdd-c946549a2e61 target=01a27b24-0019-7134-bf22-31c8db842570 reason="两条批注的修改指令冲突（删除/保留），位置：src/main.rs:16 与 src/main.rs:15..=16" terms=["删除/保留"] similarity=Some(0.43902439024390244)
+approval: state=Draft approved_version=None
+apply_history=0

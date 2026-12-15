@@ -1,0 +1,91 @@
+{
+    "pid":  37876,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  0.89,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:2500",
+                      "result":  "ok",
+                      "t_ms":  5431
+                  },
+                  {
+                      "step":  "click:0.737,0.02113",
+                      "result":  "ok at client 1031,19",
+                      "t_ms":  5707
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  6618
+                  },
+                  {
+                      "step":  "click:0.0658,0.0934",
+                      "result":  "ok at client 92,84",
+                      "t_ms":  6865
+                  },
+                  {
+                      "step":  "wait:3400",
+                      "result":  "ok",
+                      "t_ms":  10276
+                  },
+                  {
+                      "step":  "click:0.3127,0.09232",
+                      "result":  "ok at client 437,83",
+                      "t_ms":  10523
+                  },
+                  {
+                      "step":  "wait:2400",
+                      "result":  "ok",
+                      "t_ms":  12931
+                  },
+                  {
+                      "step":  "shot:23-history-two-rows",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\23-history-two-rows.png",
+                      "t_ms":  12990
+                  },
+                  {
+                      "step":  "click:0.7934,0.5373",
+                      "result":  "ok at client 1110,483",
+                      "t_ms":  13239
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  14141
+                  },
+                  {
+                      "step":  "shot:24-history-two-confirm",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\24-history-two-confirm.png",
+                      "t_ms":  14185
+                  },
+                  {
+                      "step":  "click:0.7498,0.5373",
+                      "result":  "ok at client 1049,483",
+                      "t_ms":  14437
+                  },
+                  {
+                      "step":  "wait:2600",
+                      "result":  "ok",
+                      "t_ms":  17056
+                  },
+                  {
+                      "step":  "shot:25-history-two-undone",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\25-history-two-undone.png",
+                      "t_ms":  17101
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  17506
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply"
+}
+
+driver_exit=0

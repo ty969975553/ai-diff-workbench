@@ -1,0 +1,25 @@
+{
+    "name":  "p2-f5-refresh",
+    "timestamp":  "2026-12-16T01:43:14",
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "args":  "\"{REPO}\"",
+    "steps_file":  "p2-f5-refresh.txt",
+    "input_mode":  "posted",
+    "mapped_steps":  [
+                         "key:f5"
+                     ],
+    "attempts":  1,
+    "duration_s":  35.8,
+    "passed":  true,
+    "info_only":  false,
+    "env_limited":  false,
+    "failures":  [
+
+                 ],
+    "notes":  [
+                  "helper appended the line externally after src/main.rs diff loaded"
+              ],
+    "helper_done":  true,
+    "helper_exit":  0,
+    "clipboard_error":  null
+}

@@ -308,6 +308,7 @@ Diff 视图（上下文 `DiffView`，需先点击 Diff 区域或按 `Ctrl+2` 聚
 - 日志级别由环境变量 `RUST_LOG` 控制，默认 `info`（例如 `$env:RUST_LOG = "debug"`）。
 - 日志桥接 GPUI 使用的 `log`，因此会捕获 `Using GPU: ...`、`Created device with Direct3D 11.x feature level` 等 GPUI 日志行。
 - 关键事件（启动模式、数据目录与人工身份、启动恢复报告、服务就绪、会话 / 版本操作、对比切换、Diff 开始 / 完成 / 失败 / 过期结果丢弃、文件选择、提交选择、批注创建 / 编辑 / 删除 / 回复 / 决策 / 选中 / 查看、评估导入与校验报告、审批转换、证据定位、批注重定位结果、过期结果丢弃、Hunk 决策、字号、查找与跳转行、命令面板与帮助、导出 Review 包（包类型 / 占位目标版本 / 计划任务数 / 包目录 / Prompt 行数）、导入 Agent 结果（重复与否 / 版本 / 警告数）、Apply 预览（文件数 / 阻塞数 / 审批是否就绪）、执行、历史与撤销）均带 `target=workbench` 写入日志。
+- **可选的帧时间统计**：设置 `$env:RW_FRAME_STATS = "1"` 后，应用用 `on_next_frame` 连续采样相邻帧间隔，并按窗口（120 帧或约 2 秒）写入 `frame stats: window=... frames=... avg_ms=... p50_ms=... p95_ms=... p99_ms=... max_ms=... over33ms=... over100ms=...`；超过 100 ms 的单帧立即记 `slow frame`；首个 Diff 进入渲染时记 `first diff rendered: render_elapsed_ms=...`。未设置时零行为变化（不注册帧回调、不写额外日志），仅用于性能基准（见 `docs/reports/performance.md`、`tools/perf/`）；启用后即使空闲也会按刷新率持续出帧。
 - Release 构建是 Windows GUI 子系统，没有控制台窗口；查看日志请阅读日志文件，或使用 debug 构建。
 
 ---
@@ -366,6 +367,7 @@ Release 构建不弹控制台是预期行为（Windows GUI 子系统）。设置
 | [docs/AI-REVIEW-POLICY.md](docs/AI-REVIEW-POLICY.md) | AI 技术评估与人工协商规范（草案 v0.1，Phase 5 定稿） |
 | [docs/AGENT-PROTOCOL.md](docs/AGENT-PROTOCOL.md) | Agent 无关的文件协议：Review Package / Assessment / ModificationPlan / AgentResult（草案 v0.1，Phase 6 定稿） |
 | [docs/reports/phase0-windows11-validation.md](docs/reports/phase0-windows11-validation.md) | Phase 0 Windows 11 技术验证报告（验收流程写入） |
+| [docs/reports/performance.md](docs/reports/performance.md) | 性能基准报告（引擎 / 服务 / UI 帧时间，统一测试阶段） |
 | [docs/research/01-gpui-windows.md](docs/research/01-gpui-windows.md) | GPUI 0.3.0 在 Windows 11 上的技术验证 |
 | [docs/research/02-gpui-kit.md](docs/research/02-gpui-kit.md) | GPUI Kit 1.0.0 在 Windows 11 上的技术验证 |
 | [docs/research/03-lenz.md](docs/research/03-lenz.md) | Lenz（双栏 Diff UI / 代码渲染 / 行级交互）调研 |

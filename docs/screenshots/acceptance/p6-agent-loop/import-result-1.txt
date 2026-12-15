@@ -1,0 +1,26 @@
+exit=0
+duplicate=false
+package_id=pkg-01a27b27-68db-71d3-bdd2-e301e838b32d
+result_hash=e2b7ab078adc7409f841a377509acf1dddfbfc6bfd37a3a82ef23f2d9b478ed0
+version=A3
+version_id=01a27b27-564b-72b5-ad3e-5fa88d59bb02
+version_description=Agent 模拟：按人工确认实现注释调整并补充边界测试记录
+version_snapshot_ref=b5ce2c7b46cb97d7850ed98a222ecce2518f0182
+version_status=Active
+warnings=1
+warning: tests[1] 缺少 exit_code，已记为未执行（not_executed）并标记
+plan_assessments=0
+plan_implementation_updates=2
+implementation_update: annotation=01a27b26-7151-735c-a23d-03377f935fba change=Modified status=Some(Implemented { version_id: VersionId(01a27b27-564b-72b5-ad3e-5fa88d59bb02) }) files=["src/main.rs"]
+implementation_update: annotation=01a27b26-9538-7324-90ef-dee8df2152c2 change=Skipped status=None files=[]
+plan_replies=2
+reply: annotation=01a27b26-7151-735c-a23d-03377f935fba body_len=25
+reply: annotation=01a27b26-9538-7324-90ef-dee8df2152c2 body_len=20
+plan_tests=2
+test: status=Passed executed=true flagged=false command=Some("cargo test --quiet") exit_code=Some(0) summary=Some("5 passed; 0 failed")
+test: status=NotExecuted executed=false flagged=true command=Some("cargo test -- --ignored") exit_code=None summary=Some("not executed by agent")
+plan_unresolved=1
+unresolved: annotation=01a27b26-9538-7324-90ef-dee8df2152c2 reason=人工已接受 AI 驳回，本次跳过该修改。
+plan_warnings=1
+plan_warning: tests[1] 缺少 exit_code，已记为未执行（not_executed）并标记
+new_version: label=A3 description=Agent 模拟：按人工确认实现注释调整并补充边界测试记录 modified=["src/main.rs"] deleted=[]

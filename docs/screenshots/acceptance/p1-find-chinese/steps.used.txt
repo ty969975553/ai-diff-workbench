@@ -1,0 +1,22 @@
+# Phase 1: find with Chinese query typed through type:, Enter, F3, Shift+F3, Esc
+wait:1200
+postcombo:ctrl+f
+wait:400
+postchar:中文注释
+wait:500
+shot:typed-query
+postkey:enter
+wait:700
+shot:match-1
+postkey:f3
+wait:700
+shot:match-2
+postkey:f3
+wait:700
+shot:match-1-again
+postcombo:shift+f3
+wait:600
+shot:match-2-prev
+postkey:escape
+wait:600
+shot:find-closed

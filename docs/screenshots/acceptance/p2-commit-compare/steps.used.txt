@@ -1,0 +1,18 @@
+# Phase 2: pick commit A (c1) and B (c4), compare commits, open renamed and deleted files
+wait:1500
+click:0.052,0.062
+wait:800
+click:0.18,0.279
+wait:500
+click:0.199,0.138
+wait:800
+shot:picks-set
+click:0.391,0.021
+wait:1300
+shot:commit-pair-list
+click:0.10,0.244
+wait:1100
+shot:renamed-identical
+click:0.10,0.137
+wait:1100
+shot:deleted-file-diff

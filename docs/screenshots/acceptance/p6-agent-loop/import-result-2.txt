@@ -1,0 +1,11 @@
+exit=0
+duplicate=true
+package_id=pkg-01a27b27-68db-71d3-bdd2-e301e838b32d
+result_hash=e2b7ab078adc7409f841a377509acf1dddfbfc6bfd37a3a82ef23f2d9b478ed0
+version=A3
+version_id=01a27b27-564b-72b5-ad3e-5fa88d59bb02
+version_description=Agent 模拟：按人工确认实现注释调整并补充边界测试记录
+version_snapshot_ref=b5ce2c7b46cb97d7850ed98a222ecce2518f0182
+version_status=Active
+warnings=1
+warning: 重复导入：该 Agent Result 已经导入，本次未重复应用

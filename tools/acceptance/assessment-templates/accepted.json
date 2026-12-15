@@ -1,0 +1,42 @@
+{
+  "schema": "rw.assessment/0.1",
+  "assessment_id": "p5-acc-001",
+  "comment_id": "__COMMENT_ID__",
+  "assessment": "accepted",
+  "confidence": 0.91,
+  "intent": "为 compute 的新初始参数补充单元测试，并在注释中说明计价规则。",
+  "reasoning_summary": "批注指出第 3 行把初始总量改为 compute(20) 后缺少对应单元测试；该修改目标明确、不改变函数签名，补充测试即可覆盖新参数与计价规则，结论合理。",
+  "evidence": [
+    {
+      "file": "src/main.rs",
+      "start_line": 3,
+      "end_line": 3,
+      "description": "第 3 行把初始调用改为 compute(20)，新参数需要对应的单元测试覆盖。",
+      "kind": "fact"
+    },
+    {
+      "file": "src/main.rs",
+      "start_line": 8,
+      "end_line": 8,
+      "description": "compute 通过 n * 3 计算倍数，测试应覆盖该计算规则的边界。",
+      "kind": "fact"
+    }
+  ],
+  "risks": [
+    "新增测试会增加测试套件的维护成本"
+  ],
+  "alternative": null,
+  "requires_human_decision": true,
+  "planned_changes": [
+    "为 compute(20) 增加覆盖新初始参数的单元测试",
+    "在 compute 的注释中说明计价规则与倍数含义"
+  ],
+  "clarification_questions": [],
+  "inferences": [],
+  "relations": [],
+  "assessor": {
+    "kind": "external_agent",
+    "name": "p5-acceptance-agent"
+  },
+  "assessed_at": "2026-12-15T12:00:00Z"
+}

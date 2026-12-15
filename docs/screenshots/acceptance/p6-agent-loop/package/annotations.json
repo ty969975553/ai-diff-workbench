@@ -1,0 +1,227 @@
+{
+  "schema": "rw.annotations/v1",
+  "package_id": "pkg-01a27b27-68db-71d3-bdd2-e301e838b32d",
+  "annotations": [
+    {
+      "id": "01a27b26-7151-735c-a23d-03377f935fba",
+      "session_id": "01a27b25-ec19-738b-a932-5cd5dda5df4c",
+      "version_id": "01a27b26-1d10-768e-8004-51292d783eae",
+      "target": {
+        "type": "line",
+        "anchor": {
+          "file": "src/main.rs",
+          "side": "version",
+          "start_line": 3,
+          "end_line": 3,
+          "original_line": 3,
+          "selected_text": "    let total = compute(20);",
+          "content_hash": "b10b1ea32c6632e585c7646bfe5205cdb7805def7619b0d5c92ddfc22da59951",
+          "context_hash": "f83321eb78f2b6698b88001d29b95a3ef21ef23ca60fd3d5b3a7d131138e7272",
+          "blob_hash": "18990e9a7bbd341efcebb51c0058f3bf7092a7f5",
+          "version_id": "01a27b26-1d10-768e-8004-51292d783eae"
+        }
+      },
+      "body": "请为 compute 增加边界说明并保留乘法实现。",
+      "author": {
+        "kind": "human",
+        "name": "Acceptance Bot"
+      },
+      "created_at": "2026-12-15T19:20:46.673Z",
+      "edited_at": null,
+      "status": "decided",
+      "stale": false,
+      "replies": [],
+      "assessments": [
+        {
+          "verdict": "accepted",
+          "confidence": 0.91,
+          "intent": "为 compute 的新初始参数补充单元测试，并在注释中说明计价规则。",
+          "reasoning_summary": "批注指出第 3 行把初始总量改为 compute(20) 后缺少对应单元测试；该修改目标明确、不改变函数签名，补充测试即可覆盖新参数与计价规则，结论合理。",
+          "evidence": [
+            {
+              "file": "src/main.rs",
+              "start_line": 3,
+              "end_line": 3,
+              "description": "第 3 行把初始调用改为 compute(20)，新参数需要对应的单元测试覆盖。",
+              "kind": "fact"
+            },
+            {
+              "file": "src/main.rs",
+              "start_line": 8,
+              "end_line": 8,
+              "description": "compute 通过 n * 3 计算倍数，测试应覆盖该计算规则的边界。",
+              "kind": "fact"
+            }
+          ],
+          "risks": [
+            "新增测试会增加测试套件的维护成本"
+          ],
+          "alternative": null,
+          "questions": [],
+          "requires_human_decision": true,
+          "assessed_at": "2026-12-15T12:00:00Z",
+          "assessor": {
+            "kind": "agent",
+            "name": "p5-acceptance-agent"
+          }
+        }
+      ],
+      "human_decision": {
+        "kind": {
+          "type": "agree_with_ai"
+        },
+        "decided_by": {
+          "kind": "human",
+          "name": "Acceptance Bot"
+        },
+        "decided_at": "2026-12-15T19:21:12.921Z",
+        "note": null,
+        "assessment_index": 0
+      },
+      "implementation_status": {
+        "status": "not_started"
+      },
+      "modifications": [],
+      "audit": [
+        {
+          "at": "2026-12-15T19:20:46.673Z",
+          "actor": {
+            "kind": "human",
+            "name": "Acceptance Bot"
+          },
+          "action": "created",
+          "details": "annotation created"
+        },
+        {
+          "at": "2026-12-15T19:20:58.853Z",
+          "actor": {
+            "kind": "agent",
+            "name": "p5-acceptance-agent"
+          },
+          "action": "assessment_added",
+          "details": "created -> assessed: verdict=accepted confidence=0.91 index=0"
+        },
+        {
+          "at": "2026-12-15T19:21:12.921Z",
+          "actor": {
+            "kind": "human",
+            "name": "Acceptance Bot"
+          },
+          "action": "decision_recorded",
+          "details": "assessed -> decided: agree with AI"
+        }
+      ]
+    },
+    {
+      "id": "01a27b26-9538-7324-90ef-dee8df2152c2",
+      "session_id": "01a27b25-ec19-738b-a932-5cd5dda5df4c",
+      "version_id": "01a27b26-1d10-768e-8004-51292d783eae",
+      "target": {
+        "type": "line",
+        "anchor": {
+          "file": "src/main.rs",
+          "side": "version",
+          "start_line": 8,
+          "end_line": 8,
+          "original_line": 8,
+          "selected_text": "    n * 3",
+          "content_hash": "f7232267694bb1d3c4d765f8036ce5121bc7b7dff4f388d06538dd02a6eae256",
+          "context_hash": "b0a7ea73b5ed79383e6f3e4b4edac9de7737409e48d19eede1866ce500f3ce0c",
+          "blob_hash": "18990e9a7bbd341efcebb51c0058f3bf7092a7f5",
+          "version_id": "01a27b26-1d10-768e-8004-51292d783eae"
+        }
+      },
+      "body": "这里请改为 n * 4 并补充边界测试。",
+      "author": {
+        "kind": "human",
+        "name": "Acceptance Bot"
+      },
+      "created_at": "2026-12-15T19:20:55.864Z",
+      "edited_at": null,
+      "status": "decided",
+      "stale": false,
+      "replies": [],
+      "assessments": [
+        {
+          "verdict": "rejected",
+          "confidence": 0.88,
+          "intent": "用户希望删除第 8 行的乘法运算并直接返回固定值，以避免重复计算。",
+          "reasoning_summary": "批注基于错误的技术假设：compute 的乘法运算直接决定 total 的结果；若删除乘法并返回固定值，会改变函数语义并破坏调用方的计算逻辑。建议保留 n * 3 的实现并补充边界测试。",
+          "evidence": [
+            {
+              "file": "src/main.rs",
+              "start_line": 8,
+              "end_line": 8,
+              "description": "第 8 行通过 n * 3 计算倍数，该返回值直接用于 total。",
+              "kind": "fact"
+            },
+            {
+              "file": "src/main.rs",
+              "start_line": 3,
+              "end_line": 3,
+              "description": "第 3 行 compute(20) 依赖 compute 的乘法结果计算 total。",
+              "kind": "fact"
+            }
+          ],
+          "risks": [
+            "删除乘法会让 compute 返回固定值，导致 total 计算错误",
+            "调用方依赖 compute 随输入变化的语义，固定返回值会破坏现有功能"
+          ],
+          "alternative": "保留 n * 3 的乘法实现，并补充边界测试覆盖。",
+          "questions": [],
+          "requires_human_decision": true,
+          "assessed_at": "2026-12-15T12:02:00Z",
+          "assessor": {
+            "kind": "agent",
+            "name": "p5-acceptance-agent"
+          }
+        }
+      ],
+      "human_decision": {
+        "kind": {
+          "type": "agree_with_ai"
+        },
+        "decided_by": {
+          "kind": "human",
+          "name": "Acceptance Bot"
+        },
+        "decided_at": "2026-12-15T19:21:29.397Z",
+        "note": null,
+        "assessment_index": 0
+      },
+      "implementation_status": {
+        "status": "not_started"
+      },
+      "modifications": [],
+      "audit": [
+        {
+          "at": "2026-12-15T19:20:55.864Z",
+          "actor": {
+            "kind": "human",
+            "name": "Acceptance Bot"
+          },
+          "action": "created",
+          "details": "annotation created"
+        },
+        {
+          "at": "2026-12-15T19:20:58.916Z",
+          "actor": {
+            "kind": "agent",
+            "name": "p5-acceptance-agent"
+          },
+          "action": "assessment_added",
+          "details": "created -> assessed: verdict=rejected confidence=0.88 index=0"
+        },
+        {
+          "at": "2026-12-15T19:21:29.397Z",
+          "actor": {
+            "kind": "human",
+            "name": "Acceptance Bot"
+          },
+          "action": "decision_recorded",
+          "details": "assessed -> decided: agree with AI"
+        }
+      ]
+    }
+  ]
+}

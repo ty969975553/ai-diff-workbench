@@ -1,0 +1,314 @@
+{
+    "pid":  54920,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  0.88,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:2500",
+                      "result":  "ok",
+                      "t_ms":  5425
+                  },
+                  {
+                      "step":  "click:0.737,0.02113",
+                      "result":  "ok at client 1031,19",
+                      "t_ms":  5704
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  6618
+                  },
+                  {
+                      "step":  "click:0.0701,0.0612",
+                      "result":  "ok at client 98,55",
+                      "t_ms":  6866
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  7577
+                  },
+                  {
+                      "step":  "postchar:应用落地验收",
+                      "result":  "ok 6 UTF-16 units",
+                      "t_ms":  7856
+                  },
+                  {
+                      "step":  "wait:300",
+                      "result":  "ok",
+                      "t_ms":  8167
+                  },
+                  {
+                      "step":  "postkey:enter",
+                      "result":  "ok vk=0x0D",
+                      "t_ms":  8367
+                  },
+                  {
+                      "step":  "wait:5000",
+                      "result":  "ok",
+                      "t_ms":  13384
+                  },
+                  {
+                      "step":  "click:0.6680,0.06007",
+                      "result":  "ok at client 935,54",
+                      "t_ms":  13632
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  14342
+                  },
+                  {
+                      "step":  "postchar:版本 A 基准",
+                      "result":  "ok 7 UTF-16 units",
+                      "t_ms":  14651
+                  },
+                  {
+                      "step":  "wait:300",
+                      "result":  "ok",
+                      "t_ms":  14961
+                  },
+                  {
+                      "step":  "postkey:enter",
+                      "result":  "ok vk=0x0D",
+                      "t_ms":  15147
+                  },
+                  {
+                      "step":  "wait:2600",
+                      "result":  "ok",
+                      "t_ms":  17755
+                  },
+                  {
+                      "step":  "click:0.9082,0.06007",
+                      "result":  "ok at client 1271,54",
+                      "t_ms":  18003
+                  },
+                  {
+                      "step":  "wait:2600",
+                      "result":  "ok",
+                      "t_ms":  20609
+                  },
+                  {
+                      "step":  "shot:01-a-dir-opened",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\01-a-dir-opened.png",
+                      "t_ms":  20690
+                  },
+                  {
+                      "step":  "click:0.9625,0.06007",
+                      "result":  "ok at client 1347,54",
+                      "t_ms":  20951
+                  },
+                  {
+                      "step":  "wait:3500",
+                      "result":  "ok",
+                      "t_ms":  24452
+                  },
+                  {
+                      "step":  "shot:02-ingested-a2",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\02-ingested-a2.png",
+                      "t_ms":  24487
+                  },
+                  {
+                      "step":  "click:0.1226,0.1268",
+                      "result":  "ok at client 172,114",
+                      "t_ms":  24747
+                  },
+                  {
+                      "step":  "wait:1800",
+                      "result":  "ok",
+                      "t_ms":  26552
+                  },
+                  {
+                      "step":  "shot:03-original-a2",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\03-original-a2.png",
+                      "t_ms":  26586
+                  },
+                  {
+                      "step":  "click:0.0944,0.2870",
+                      "result":  "ok at client 132,258",
+                      "t_ms":  26830
+                  },
+                  {
+                      "step":  "wait:1800",
+                      "result":  "ok",
+                      "t_ms":  28641
+                  },
+                  {
+                      "step":  "shot:04-main-diff",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\04-main-diff.png",
+                      "t_ms":  28687
+                  },
+                  {
+                      "step":  "move:0.5718,0.24583",
+                      "result":  "ok at client 800,221",
+                      "t_ms":  28843
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  29553
+                  },
+                  {
+                      "step":  "shot:05-hover-line3",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\05-hover-line3.png",
+                      "t_ms":  29606
+                  },
+                  {
+                      "step":  "click:0.5282,0.24583",
+                      "result":  "ok at client 739,221",
+                      "t_ms":  29863
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  30764
+                  },
+                  {
+                      "step":  "shot:06-hunk-accepted",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\06-hunk-accepted.png",
+                      "t_ms":  30804
+                  },
+                  {
+                      "step":  "click:0.2541,0.09232",
+                      "result":  "ok at client 355,83",
+                      "t_ms":  31061
+                  },
+                  {
+                      "step":  "wait:3000",
+                      "result":  "ok",
+                      "t_ms":  34067
+                  },
+                  {
+                      "step":  "shot:07-apply-preview-blocked",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\07-apply-preview-blocked.png",
+                      "t_ms":  34103
+                  },
+                  {
+                      "step":  "click:0.7584,0.7330",
+                      "result":  "ok at client 1061,659",
+                      "t_ms":  34347
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  35053
+                  },
+                  {
+                      "step":  "shot:08-blocked-execute-attempt",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\08-blocked-execute-attempt.png",
+                      "t_ms":  35104
+                  },
+                  {
+                      "step":  "postkey:escape",
+                      "result":  "ok vk=0x1B",
+                      "t_ms":  35299
+                  },
+                  {
+                      "step":  "wait:800",
+                      "result":  "ok",
+                      "t_ms":  36116
+                  },
+                  {
+                      "step":  "shot:08-dialog-closed",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\08-dialog-closed.png",
+                      "t_ms":  36154
+                  },
+                  {
+                      "step":  "click:0.7709,0.1958",
+                      "result":  "ok at client 1078,176",
+                      "t_ms":  36409
+                  },
+                  {
+                      "step":  "wait:1000",
+                      "result":  "ok",
+                      "t_ms":  37409
+                  },
+                  {
+                      "step":  "shot:09-approval-1",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\09-approval-1.png",
+                      "t_ms":  37452
+                  },
+                  {
+                      "step":  "click:0.8027,0.1958",
+                      "result":  "ok at client 1123,176",
+                      "t_ms":  37716
+                  },
+                  {
+                      "step":  "wait:1000",
+                      "result":  "ok",
+                      "t_ms":  38731
+                  },
+                  {
+                      "step":  "shot:10-approval-2",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\10-approval-2.png",
+                      "t_ms":  38770
+                  },
+                  {
+                      "step":  "click:0.7920,0.1958",
+                      "result":  "ok at client 1108,176",
+                      "t_ms":  39021
+                  },
+                  {
+                      "step":  "wait:1000",
+                      "result":  "ok",
+                      "t_ms":  40035
+                  },
+                  {
+                      "step":  "shot:11-approval-3",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\11-approval-3.png",
+                      "t_ms":  40070
+                  },
+                  {
+                      "step":  "click:0.7877,0.1958",
+                      "result":  "ok at client 1102,176",
+                      "t_ms":  40312
+                  },
+                  {
+                      "step":  "wait:1200",
+                      "result":  "ok",
+                      "t_ms":  41523
+                  },
+                  {
+                      "step":  "shot:12-approval-human-review",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\12-approval-human-review.png",
+                      "t_ms":  41570
+                  },
+                  {
+                      "step":  "wheel:0.85,0.65,-40",
+                      "result":  "ok -40 notches at client 1189,584",
+                      "t_ms":  42972
+                  },
+                  {
+                      "step":  "wait:1000",
+                      "result":  "ok",
+                      "t_ms":  43975
+                  },
+                  {
+                      "step":  "shot:13-approval-card",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\13-approval-card.png",
+                      "t_ms":  44019
+                  },
+                  {
+                      "step":  "click:0.7934,0.5373",
+                      "result":  "ok at client 1110,483",
+                      "t_ms":  44268
+                  },
+                  {
+                      "step":  "wait:1800",
+                      "result":  "ok",
+                      "t_ms":  46080
+                  },
+                  {
+                      "step":  "shot:14-approved",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\14-approved.png",
+                      "t_ms":  46121
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply"
+}

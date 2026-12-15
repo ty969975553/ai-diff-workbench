@@ -1,0 +1,74 @@
+{
+    "pid":  55148,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.32,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:6000",
+                      "result":  "ok",
+                      "t_ms":  7885
+                  },
+                  {
+                      "step":  "shot:100k-before",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\reports\\perf\\ui-100k-scroll-posted\\100k-before.png",
+                      "t_ms":  7944
+                  },
+                  {
+                      "step":  "wheel:0.45,0.5,-60",
+                      "result":  "ok -60 notches at client 630,450",
+                      "t_ms":  9979
+                  },
+                  {
+                      "step":  "wheel:0.45,0.5,-60",
+                      "result":  "ok -60 notches at client 630,450",
+                      "t_ms":  11971
+                  },
+                  {
+                      "step":  "wheel:0.45,0.5,-60",
+                      "result":  "ok -60 notches at client 630,450",
+                      "t_ms":  13990
+                  },
+                  {
+                      "step":  "wheel:0.45,0.5,-60",
+                      "result":  "ok -60 notches at client 630,450",
+                      "t_ms":  16039
+                  },
+                  {
+                      "step":  "wheel:0.45,0.5,-60",
+                      "result":  "ok -60 notches at client 630,450",
+                      "t_ms":  18063
+                  },
+                  {
+                      "step":  "wheel:0.45,0.5,-60",
+                      "result":  "ok -60 notches at client 630,450",
+                      "t_ms":  20079
+                  },
+                  {
+                      "step":  "wheel:0.45,0.5,-60",
+                      "result":  "ok -60 notches at client 630,450",
+                      "t_ms":  22072
+                  },
+                  {
+                      "step":  "wheel:0.45,0.5,-60",
+                      "result":  "ok -60 notches at client 630,450",
+                      "t_ms":  24099
+                  },
+                  {
+                      "step":  "wait:800",
+                      "result":  "ok",
+                      "t_ms":  24908
+                  },
+                  {
+                      "step":  "shot:100k-after",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\reports\\perf\\ui-100k-scroll-posted\\100k-after.png",
+                      "t_ms":  24951
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\reports\\perf\\ui-100k-scroll-posted"
+}

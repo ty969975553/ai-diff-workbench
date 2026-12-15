@@ -1,0 +1,20 @@
+# 10k-line diff: wait for load, then continuous scrolling (realwheel bursts + posted wheel bursts).
+wait:10000
+shot:10k-before-scroll
+# 6 x 50-notch realwheel bursts down (~0.8 s each, SendInput path, brings window to foreground)
+realwheel:0.45,0.5,-50
+realwheel:0.45,0.5,-50
+realwheel:0.45,0.5,-50
+realwheel:0.45,0.5,-50
+realwheel:0.45,0.5,-50
+realwheel:0.45,0.5,-50
+shot:10k-after-realwheel
+# 6 x 50-notch posted WM_MOUSEWHEEL bursts down (targeted messages, no focus change)
+wheel:0.45,0.5,-50
+wheel:0.45,0.5,-50
+wheel:0.45,0.5,-50
+wheel:0.45,0.5,-50
+wheel:0.45,0.5,-50
+wheel:0.45,0.5,-50
+wait:600
+shot:10k-after-posted

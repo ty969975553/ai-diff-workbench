@@ -1,0 +1,12 @@
+2026-12-15T16:43:12.285298Z  INFO workbench: review-workbench starting: pid=46380 version=0.0.1 data_dir=E:\codex_ws\ai-diff-rs\target\perf\runs\100k-noenv\data human=tengyang
+2026-12-15T16:43:12.288454Z  INFO workbench: log file: E:\codex_ws\ai-diff-rs\target\perf\runs\100k-noenv\data\logs\workbench.log
+2026-12-15T16:43:12.293051Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
+2026-12-15T16:43:12.357553Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
+2026-12-15T16:43:12.574895Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
+2026-12-15T16:43:12.802150Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
+2026-12-15T16:43:12.841048Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
+2026-12-15T16:43:12.841286Z  INFO workbench: workbench initialized: mode=compare left=E:\codex_ws\ai-diff-rs\target\perf\pairs\demo_100000_left.rs right=E:\codex_ws\ai-diff-rs\target\perf\pairs\demo_100000_right.rs data_dir=E:\codex_ws\ai-diff-rs\target\perf\runs\100k-noenv\data human=tengyang
+2026-12-15T16:43:12.841457Z  INFO workbench: compare started: gen=1 left=file:E:\codex_ws\ai-diff-rs\target\perf\pairs\demo_100000_left.rs right=file:E:\codex_ws\ai-diff-rs\target\perf\pairs\demo_100000_right.rs
+2026-12-15T16:43:12.848801Z  INFO workbench: first frame rendered: elapsed_ms=563.5 scale_factor=1.00
+2026-12-15T16:43:12.916648Z  INFO workbench: service ready: data_dir=E:\codex_ws\ai-diff-rs\target\perf\runs\100k-noenv\data human=tengyang recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
+2026-12-15T16:43:13.047384Z  INFO workbench: diff loaded: path=E:\codex_ws\ai-diff-rs\target\perf\pairs\demo_100000_right.rs left=demo_100000_left.rs right=demo_100000_right.rs status=Modified binary=false stats="+2000 -2000 ~3000 · 5000 Hunk" left_meta="UTF-8 LF" right_meta="UTF-8 LF" eol_note=false

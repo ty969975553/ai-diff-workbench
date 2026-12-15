@@ -1,0 +1,25 @@
+{
+    "name":  "p0-gpu",
+    "timestamp":  "2026-12-16T01:37:03",
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "args":  "--samples",
+    "steps_file":  "p0-gpu.txt",
+    "input_mode":  "posted",
+    "mapped_steps":  [
+
+                     ],
+    "attempts":  1,
+    "duration_s":  6.1,
+    "passed":  true,
+    "info_only":  false,
+    "env_limited":  false,
+    "failures":  [
+
+                 ],
+    "notes":  [
+                  "GPU adapter from log: NVIDIA GeForce RTX 2060"
+              ],
+    "helper_done":  false,
+    "helper_exit":  null,
+    "clipboard_error":  null
+}

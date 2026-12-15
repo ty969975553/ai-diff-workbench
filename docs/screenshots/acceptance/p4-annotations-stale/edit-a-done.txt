@@ -1,0 +1,3 @@
+target_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p4-annotations-stale-b4efecdb\data\versions\01a27b21-20a4-7607-a815-4db5d749b2ba\A
+wrote=src/main.rs
+done=1

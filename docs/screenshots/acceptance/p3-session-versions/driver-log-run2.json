@@ -1,0 +1,109 @@
+{
+    "pid":  31508,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  0.87,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:2500",
+                      "result":  "ok",
+                      "t_ms":  5413
+                  },
+                  {
+                      "step":  "click:0.737,0.02113",
+                      "result":  "ok at client 1031,19",
+                      "t_ms":  5706
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  6608
+                  },
+                  {
+                      "step":  "shot:14-picker-with-session",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\14-picker-with-session.png",
+                      "t_ms":  6664
+                  },
+                  {
+                      "step":  "click:0.0658,0.0934",
+                      "result":  "ok at client 92,84",
+                      "t_ms":  6914
+                  },
+                  {
+                      "step":  "wait:3200",
+                      "result":  "ok",
+                      "t_ms":  10122
+                  },
+                  {
+                      "step":  "shot:15-session-reopened",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\15-session-reopened.png",
+                      "t_ms":  10160
+                  },
+                  {
+                      "step":  "click:0.1855,0.1268",
+                      "result":  "ok at client 260,114",
+                      "t_ms":  10417
+                  },
+                  {
+                      "step":  "wait:1800",
+                      "result":  "ok",
+                      "t_ms":  12227
+                  },
+                  {
+                      "step":  "shot:16-preset-original-a2",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\16-preset-original-a2.png",
+                      "t_ms":  12294
+                  },
+                  {
+                      "step":  "click:0.3981,0.1268",
+                      "result":  "ok at client 557,114",
+                      "t_ms":  12539
+                  },
+                  {
+                      "step":  "wait:1800",
+                      "result":  "ok",
+                      "t_ms":  14352
+                  },
+                  {
+                      "step":  "shot:17-preset-a-b",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\17-preset-a-b.png",
+                      "t_ms":  14394
+                  },
+                  {
+                      "step":  "click:0.3549,0.1268",
+                      "result":  "ok at client 497,114",
+                      "t_ms":  14644
+                  },
+                  {
+                      "step":  "wait:1800",
+                      "result":  "ok",
+                      "t_ms":  16463
+                  },
+                  {
+                      "step":  "shot:18-preset-a2-a3",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\18-preset-a2-a3.png",
+                      "t_ms":  16511
+                  },
+                  {
+                      "step":  "click:0.4367,0.1268",
+                      "result":  "ok at client 611,114",
+                      "t_ms":  16758
+                  },
+                  {
+                      "step":  "wait:1800",
+                      "result":  "ok",
+                      "t_ms":  18577
+                  },
+                  {
+                      "step":  "shot:19-preset-a-a-bogus",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\19-preset-a-a-bogus.png",
+                      "t_ms":  18612
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions"
+}

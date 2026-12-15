@@ -1,0 +1,26 @@
+{
+    "name":  "p1-independent",
+    "timestamp":  "2026-12-16T01:37:46",
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "args":  "--samples",
+    "steps_file":  "p1-independent.txt",
+    "input_mode":  "posted",
+    "mapped_steps":  [
+                         "realwheel:0.25,0.5,-10",
+                         "realwheel:0.56,0.5,-6"
+                     ],
+    "attempts":  1,
+    "duration_s":  9.3,
+    "passed":  true,
+    "info_only":  false,
+    "env_limited":  false,
+    "failures":  [
+
+                 ],
+    "notes":  [
+
+              ],
+    "helper_done":  false,
+    "helper_exit":  null,
+    "clipboard_error":  null
+}

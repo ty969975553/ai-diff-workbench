@@ -1,0 +1,8 @@
+# Phase 1: Unified view toggle
+wait:1200
+click:0.4095,0.063
+wait:700
+shot:unified
+click:0.3615,0.063
+wait:600
+shot:back-side-by-side

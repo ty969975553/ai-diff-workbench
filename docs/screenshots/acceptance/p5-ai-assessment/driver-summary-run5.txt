@@ -1,0 +1,121 @@
+{
+    "pid":  55020,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.06,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:2500",
+                      "result":  "ok",
+                      "t_ms":  5599
+                  },
+                  {
+                      "step":  "click:0.737,0.02113",
+                      "result":  "ok at client 1031,19",
+                      "t_ms":  5874
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  6785
+                  },
+                  {
+                      "step":  "click:0.0658,0.0934",
+                      "result":  "ok at client 92,84",
+                      "t_ms":  7035
+                  },
+                  {
+                      "step":  "wait:3400",
+                      "result":  "ok",
+                      "t_ms":  10441
+                  },
+                  {
+                      "step":  "click:0.7806,0.6212",
+                      "result":  "ok at client 1092,558",
+                      "t_ms":  10689
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  11389
+                  },
+                  {
+                      "step":  "wheel:0.85,0.65,-8",
+                      "result":  "ok -8 notches at client 1189,584",
+                      "t_ms":  11839
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  12741
+                  },
+                  {
+                      "step":  "shot:25-verdict-need",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\25-verdict-need.png",
+                      "t_ms":  12807
+                  },
+                  {
+                      "step":  "click:0.8556,0.6029",
+                      "result":  "ok at client 1197,542",
+                      "t_ms":  13050
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  13962
+                  },
+                  {
+                      "step":  "shot:26-reassess-form",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\26-reassess-form.png",
+                      "t_ms":  13998
+                  },
+                  {
+                      "step":  "click:0.8449,0.6997",
+                      "result":  "ok at client 1182,629",
+                      "t_ms":  14241
+                  },
+                  {
+                      "step":  "wait:500",
+                      "result":  "ok",
+                      "t_ms":  14751
+                  },
+                  {
+                      "step":  "postchar:请结合调用方说明这个函数的实际用途与边界条件。",
+                      "result":  "ok 23 UTF-16 units",
+                      "t_ms":  15384
+                  },
+                  {
+                      "step":  "wait:600",
+                      "result":  "ok",
+                      "t_ms":  15987
+                  },
+                  {
+                      "step":  "shot:27-reassess-filled",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\27-reassess-filled.png",
+                      "t_ms":  16031
+                  },
+                  {
+                      "step":  "click:0.9664,0.7464",
+                      "result":  "ok at client 1352,671",
+                      "t_ms":  16279
+                  },
+                  {
+                      "step":  "wait:1800",
+                      "result":  "ok",
+                      "t_ms":  18100
+                  },
+                  {
+                      "step":  "shot:28-reassess-recorded",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\28-reassess-recorded.png",
+                      "t_ms":  18148
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment"
+}
+
+driver_exit=0

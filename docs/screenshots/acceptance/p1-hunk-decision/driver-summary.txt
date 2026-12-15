@@ -1,0 +1,136 @@
+{
+    "pid":  55820,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.07,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:1500",
+                      "result":  "ok",
+                      "t_ms":  4609
+                  },
+                  {
+                      "step":  "click:0.30,0.30",
+                      "result":  "ok at client 420,270",
+                      "t_ms":  4888
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  5292
+                  },
+                  {
+                      "step":  "postkey:f7",
+                      "result":  "ok vk=0x76",
+                      "t_ms":  5493
+                  },
+                  {
+                      "step":  "wait:500",
+                      "result":  "ok",
+                      "t_ms":  6006
+                  },
+                  {
+                      "step":  "shot:hunk-selected",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-decision\\hunk-selected.png",
+                      "t_ms":  6061
+                  },
+                  {
+                      "step":  "click:0.594,0.063",
+                      "result":  "ok at client 831,57",
+                      "t_ms":  6320
+                  },
+                  {
+                      "step":  "wait:600",
+                      "result":  "ok",
+                      "t_ms":  6925
+                  },
+                  {
+                      "step":  "shot:accepted",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-decision\\accepted.png",
+                      "t_ms":  6977
+                  },
+                  {
+                      "step":  "postcombo:ctrl+z",
+                      "result":  "ok posted combo (attached=True set=True)",
+                      "t_ms":  7239
+                  },
+                  {
+                      "step":  "wait:500",
+                      "result":  "ok",
+                      "t_ms":  7740
+                  },
+                  {
+                      "step":  "shot:undo",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-decision\\undo.png",
+                      "t_ms":  7791
+                  },
+                  {
+                      "step":  "postcombo:ctrl+y",
+                      "result":  "ok posted combo (attached=True set=True)",
+                      "t_ms":  8048
+                  },
+                  {
+                      "step":  "wait:500",
+                      "result":  "ok",
+                      "t_ms":  8561
+                  },
+                  {
+                      "step":  "shot:redo",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-decision\\redo.png",
+                      "t_ms":  8606
+                  },
+                  {
+                      "step":  "click:0.641,0.063",
+                      "result":  "ok at client 897,57",
+                      "t_ms":  8855
+                  },
+                  {
+                      "step":  "wait:600",
+                      "result":  "ok",
+                      "t_ms":  9463
+                  },
+                  {
+                      "step":  "shot:rejected",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-decision\\rejected.png",
+                      "t_ms":  9506
+                  },
+                  {
+                      "step":  "click:0.67,0.063",
+                      "result":  "ok at client 937,57",
+                      "t_ms":  9761
+                  },
+                  {
+                      "step":  "wait:600",
+                      "result":  "ok",
+                      "t_ms":  10368
+                  },
+                  {
+                      "step":  "shot:undo-button",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-decision\\undo-button.png",
+                      "t_ms":  10405
+                  },
+                  {
+                      "step":  "postcombo:ctrl+y",
+                      "result":  "ok posted combo (attached=True set=True)",
+                      "t_ms":  10665
+                  },
+                  {
+                      "step":  "wait:500",
+                      "result":  "ok",
+                      "t_ms":  11176
+                  },
+                  {
+                      "step":  "shot:redo-key",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-decision\\redo-key.png",
+                      "t_ms":  11228
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-decision"
+}
+
+driver_exit=0

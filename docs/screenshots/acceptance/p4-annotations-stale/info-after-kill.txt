@@ -1,0 +1,13 @@
+exit=0
+session id=01a27b21-20a4-7607-a815-4db5d749b2ba title="批注持久化验收" status=Active
+versions=2
+version: label=A id=01a27b21-3af2-76a8-84e4-d16b5633aecf status=Active description="版本 A 基准" snapshot_ref=ac305c38dfb7f726ae38e991e2d38fe50361190e
+version: label=A2 id=01a27b21-51de-7158-a093-c5217a240584 status=Active description="基于版本 A 物化目录导入的修改" snapshot_ref=21b14da60e3140ac8af9a13be7a5d182544c34b1
+annotations=2
+annotation: id=01a27b21-a7e6-706e-be25-5e136adc6ee0 version_id=01a27b21-51de-7158-a093-c5217a240584 kind=line location=(src/main.rs:8-8 side=Version version_id=01a27b21-51de-7158-a093-c5217a240584 original_line=8) stale=false status=Created body="这里应该补充注释说明"
+  implementation=NotStarted human_decision=None replies=0
+annotation: id=01a27b21-cd32-7609-a358-6267b19209a1 version_id=01a27b21-51de-7158-a093-c5217a240584 kind=selection location=(src/main.rs:3-4 side=Version version_id=01a27b21-51de-7158-a093-c5217a240584 original_line=3) stale=false status=Created body="这两行需要合并计算并补充说明"
+  implementation=NotStarted human_decision=None replies=0
+relations=0
+approval: state=Draft approved_version=None
+apply_history=0

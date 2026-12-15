@@ -1,0 +1,38 @@
+{
+    "name":  "p7-apply",
+    "timestamp":  "2026-12-16T03:25:57",
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "args":  "repo + --data-dir (fresh temp; per-run step files steps-*.txt)",
+    "input_mode":  "posted (locked desktop; click/drag/wheel/postchar/postkey/step files)",
+    "mapped_steps":  [
+
+                     ],
+    "attempts":  1,
+    "duration_s":  200.1,
+    "passed":  true,
+    "info_only":  false,
+    "env_limited":  false,
+    "failures":  [
+
+                 ],
+    "notes":  [
+                  "run2: applied entire A2 (2 files); worktree bytes equal A2 (sha256 checked)",
+                  "run3: Apply 历史 -\u003e 撤销 #1 restored Original bytes and removed src/added.txt",
+                  "run4: selected-file scope applied only src/added.txt (src/main.rs unchanged; sha256 checked)",
+                  "run6: accepted-hunk scope applied only hunk 1 (line 3 compute(20); line 16 kept Original cleanup; sha256 checked)",
+                  "run7: Apply 历史 -\u003e 撤销 #3 restored Original bytes after hunk apply",
+                  "final: fixture repo .git unchanged (32 files hash+mtime identical); no Commit/Push/Reset/Checkout"
+              ],
+    "extra":  {
+                  "session_id":  "01a27b28-702b-75da-b8b6-c11f22eeba84",
+                  "worktree_states":  [
+                                          "after-apply-entire main=86f8731324da33ecb70155ab5aed589bd1a7e3a29573f86c489657014ec9e837 added=863b11cd93980ac32ff04ad7951ef43398467a4b541cab9e4a1c28aefae6bd0b",
+                                          "after-undo-entire main=dc30b27a918ec7380a823f3dd6462c676026526a9130f677e5c33359f2e88c18 added=ABSENT",
+                                          "after-apply-files main=dc30b27a918ec7380a823f3dd6462c676026526a9130f677e5c33359f2e88c18 added=863b11cd93980ac32ff04ad7951ef43398467a4b541cab9e4a1c28aefae6bd0b",
+                                          "after-undo-files main=dc30b27a918ec7380a823f3dd6462c676026526a9130f677e5c33359f2e88c18 added=ABSENT",
+                                          "after-apply-hunks main=0fee707debbf9dacbaff503829fe3a30de4fcb1d35135c7d31b38a5fecb9917d added=ABSENT",
+                                          "after-undo-hunks main=dc30b27a918ec7380a823f3dd6462c676026526a9130f677e5c33359f2e88c18 added=ABSENT",
+                                          "after-external-preview main=548e60cfd860d4debe9db91c0198225eb4e4e7fae60dbedd486cc474ff4020bf added=ABSENT"
+                                      ]
+              }
+}

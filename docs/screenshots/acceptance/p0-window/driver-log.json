@@ -1,0 +1,69 @@
+{
+    "pid":  25476,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.08,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:1200",
+                      "result":  "ok",
+                      "t_ms":  4331
+                  },
+                  {
+                      "step":  "shot:default-1400x900",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p0-window\\default-1400x900.png",
+                      "t_ms":  4381
+                  },
+                  {
+                      "step":  "resize:1000,700",
+                      "result":  "ok window 1000x700 at 572,227; client 984x661; dpi 96",
+                      "t_ms":  4579
+                  },
+                  {
+                      "step":  "wait:800",
+                      "result":  "ok",
+                      "t_ms":  5397
+                  },
+                  {
+                      "step":  "shot:resized-1000x700",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p0-window\\resized-1000x700.png",
+                      "t_ms":  5431
+                  },
+                  {
+                      "step":  "maximize",
+                      "result":  "ok window 2576x1408 at -8,-8; client 2560x1369; dpi 96",
+                      "t_ms":  5892
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  6807
+                  },
+                  {
+                      "step":  "shot:maximized",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p0-window\\maximized.png",
+                      "t_ms":  6886
+                  },
+                  {
+                      "step":  "restore",
+                      "result":  "ok window 1000x700 at 572,227; client 984x661; dpi 96",
+                      "t_ms":  7347
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  8255
+                  },
+                  {
+                      "step":  "shot:restored-1000x700",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p0-window\\restored-1000x700.png",
+                      "t_ms":  8282
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p0-window"
+}

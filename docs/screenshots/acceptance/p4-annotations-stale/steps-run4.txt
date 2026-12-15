@@ -1,0 +1,12 @@
+wait:2500
+click:0.737,0.02113
+wait:900
+click:0.0658,0.0934
+wait:3200
+shot:15-before-new-round
+click:0.9625,0.06007
+wait:4500
+shot:16-stale-relocation
+click:0.8377,0.4928
+wait:900
+shot:17-stale-detail

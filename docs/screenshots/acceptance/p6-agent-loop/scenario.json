@@ -1,0 +1,44 @@
+{
+    "name":  "p6-agent-loop",
+    "timestamp":  "2026-12-16T03:22:36",
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "args":  "repo + --data-dir (fresh temp; per-run step files steps-*.txt)",
+    "input_mode":  "posted (locked desktop; click/drag/wheel/postchar/postkey/step files)",
+    "mapped_steps":  [
+
+                     ],
+    "attempts":  1,
+    "duration_s":  164.8,
+    "passed":  true,
+    "info_only":  false,
+    "env_limited":  true,
+    "failures":  [
+
+                 ],
+    "notes":  [
+                  "run5: prompt.md contains all 16 spec 9.2 prompt/constraint fragments checked (178 lines)",
+                  "run5: 复制 Prompt click handled and logged (export prompt copied), but clipboard content is unreadable on the locked desktop (OpenClipboard denied; see clipboard.txt) -\u003e manual item",
+                  "simulated external agent edited A3 working dir src/main.rs (line 8 n * 4) and wrote results/agent-result.json (1 passed test + 1 not-executed test, changes modified+skipped)",
+                  "run6: native \"导入 Agent 结果\" picker blocks the UI (main window disabled) with no picker window on the locked desktop; see dialog-probe.txt",
+                  "native dialog control: independent WinForms OpenFileDialog shows the same locked-desktop behavior (owner disabled, no dialog window) -\u003e environment limitation",
+                  "import #1 (service entry point): version A3 updated, 2 test records (1 flagged not_executed), implementation update for line3, skipped for line8",
+                  "import #2 (same file): duplicate=true, no new version/snapshot/replies (idempotent)"
+              ],
+    "extra":  {
+                  "package_id":  "pkg-01a27b27-68db-71d3-bdd2-e301e838b32d",
+                  "package_dir":  "C:\\Users\\tengyang\\AppData\\Local\\Temp\\rw-p37-p6-agent-loop-e690f6ab\\data\\packages\\pkg-01a27b27-68db-71d3-bdd2-e301e838b32d",
+                  "manifest_source_version":  "01a27b26-1d10-768e-8004-51292d783eae",
+                  "manifest_target_version":  "01a27b27-564b-72b5-ad3e-5fa88d59bb02",
+                  "manifest_target_label":  "A3",
+                  "manifest_working_directory":  "C:\\Users\\tengyang\\AppData\\Local\\Temp\\rw-p37-p6-agent-loop-e690f6ab\\data\\versions\\01a27b25-ec19-738b-a932-5cd5dda5df4c\\A3",
+                  "agent_result_path":  "C:\\Users\\tengyang\\AppData\\Local\\Temp\\rw-p37-p6-agent-loop-e690f6ab\\data\\packages\\pkg-01a27b27-68db-71d3-bdd2-e301e838b32d\\results\\agent-result.json",
+                  "package_evidence_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p6-agent-loop\\package",
+                  "agent_import_ui":  "blocked by locked-desktop native picker; import executed via rw-service helper (same API as UI job); UI summary dialog not reachable",
+                  "picker_attempt_screenshot":  "14-import-picker-blocked.png",
+                  "a3_snapshot_after_import":  "b5ce2c7b46cb97d7850ed98a222ecce2518f0182",
+                  "a3_status_after_import":  "Active",
+                  "session_id":  "01a27b25-ec19-738b-a932-5cd5dda5df4c",
+                  "idA":  "01a27b26-7151-735c-a23d-03377f935fba",
+                  "idB":  "01a27b26-9538-7324-90ef-dee8df2152c2"
+              }
+}

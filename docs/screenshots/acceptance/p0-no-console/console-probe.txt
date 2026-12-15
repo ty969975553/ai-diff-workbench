@@ -1,0 +1,4 @@
+pe_magic=0x20B pe_subsystem=2 (Windows GUI)
+visible_windows=1
+window: class=Zed::Window title=AI Code Review Workbench rect=1416x939
+child_processes=

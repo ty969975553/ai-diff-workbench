@@ -1,0 +1,25 @@
+{
+    "name":  "p1-inline",
+    "timestamp":  "2026-12-16T01:38:06",
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "args":  "\"{FIXDIR}\\inline-before.txt\" \"{FIXDIR}\\inline-after.txt\"",
+    "steps_file":  "p1-inline.txt",
+    "input_mode":  "posted",
+    "mapped_steps":  [
+
+                     ],
+    "attempts":  1,
+    "duration_s":  11.6,
+    "passed":  true,
+    "info_only":  false,
+    "env_limited":  false,
+    "failures":  [
+
+                 ],
+    "notes":  [
+
+              ],
+    "helper_done":  false,
+    "helper_exit":  null,
+    "clipboard_error":  null
+}

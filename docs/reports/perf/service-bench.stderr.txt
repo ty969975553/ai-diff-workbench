@@ -1,0 +1,2 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.87s
+     Running `target\release\examples\bench_service.exe`

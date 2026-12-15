@@ -1,0 +1,14 @@
+wait:2500
+click:0.737,0.02113
+wait:900
+click:0.0658,0.0934
+wait:3400
+shot:17-assessments-loaded
+click:0.7806,0.3610
+wait:700
+wheel:0.85,0.65,-7
+wait:900
+shot:18-verdict-accepted
+click:0.7262,0.7353
+wait:1800
+shot:19-decision-agreed

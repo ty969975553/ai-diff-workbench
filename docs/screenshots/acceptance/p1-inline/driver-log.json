@@ -1,0 +1,84 @@
+{
+    "pid":  29660,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.09,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:1200",
+                      "result":  "ok",
+                      "t_ms":  4351
+                  },
+                  {
+                      "step":  "shot:word",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-inline\\word.png",
+                      "t_ms":  4408
+                  },
+                  {
+                      "step":  "click:0.535,0.063",
+                      "result":  "ok at client 748,57",
+                      "t_ms":  4707
+                  },
+                  {
+                      "step":  "move:0.5,0.4",
+                      "result":  "ok at client 700,360",
+                      "t_ms":  4878
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  5783
+                  },
+                  {
+                      "step":  "shot:char",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-inline\\char.png",
+                      "t_ms":  5818
+                  },
+                  {
+                      "step":  "click:0.535,0.063",
+                      "result":  "ok at client 748,57",
+                      "t_ms":  6063
+                  },
+                  {
+                      "step":  "move:0.5,0.4",
+                      "result":  "ok at client 700,360",
+                      "t_ms":  6220
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  7135
+                  },
+                  {
+                      "step":  "shot:off",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-inline\\off.png",
+                      "t_ms":  7168
+                  },
+                  {
+                      "step":  "click:0.535,0.063",
+                      "result":  "ok at client 748,57",
+                      "t_ms":  7415
+                  },
+                  {
+                      "step":  "move:0.5,0.4",
+                      "result":  "ok at client 700,360",
+                      "t_ms":  7571
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  8475
+                  },
+                  {
+                      "step":  "shot:word-again",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-inline\\word-again.png",
+                      "t_ms":  8518
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-inline"
+}

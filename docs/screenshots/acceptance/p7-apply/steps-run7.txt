@@ -1,0 +1,15 @@
+wait:2500
+click:0.737,0.02113
+wait:900
+click:0.0658,0.0934
+wait:3400
+click:0.3127,0.09232
+wait:2400
+shot:29-history-three-rows
+click:0.7934,0.5662
+wait:900
+shot:30-history-three-confirm
+click:0.7498,0.5662
+wait:2600
+shot:31-history-three-undone
+wait:400

@@ -1,0 +1,126 @@
+{
+    "pid":  55908,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  0.87,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:2500",
+                      "result":  "ok",
+                      "t_ms":  5435
+                  },
+                  {
+                      "step":  "click:0.737,0.02113",
+                      "result":  "ok at client 1031,19",
+                      "t_ms":  5714
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  6630
+                  },
+                  {
+                      "step":  "click:0.0701,0.0612",
+                      "result":  "ok at client 98,55",
+                      "t_ms":  6878
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  7591
+                  },
+                  {
+                      "step":  "postchar:批注持久化验收",
+                      "result":  "ok 7 UTF-16 units",
+                      "t_ms":  7887
+                  },
+                  {
+                      "step":  "wait:300",
+                      "result":  "ok",
+                      "t_ms":  8197
+                  },
+                  {
+                      "step":  "postkey:enter",
+                      "result":  "ok vk=0x0D",
+                      "t_ms":  8413
+                  },
+                  {
+                      "step":  "wait:5000",
+                      "result":  "ok",
+                      "t_ms":  13418
+                  },
+                  {
+                      "step":  "click:0.6680,0.06007",
+                      "result":  "ok at client 935,54",
+                      "t_ms":  13667
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  14378
+                  },
+                  {
+                      "step":  "postchar:版本 A 基准",
+                      "result":  "ok 7 UTF-16 units",
+                      "t_ms":  14699
+                  },
+                  {
+                      "step":  "wait:300",
+                      "result":  "ok",
+                      "t_ms":  15020
+                  },
+                  {
+                      "step":  "postkey:enter",
+                      "result":  "ok vk=0x0D",
+                      "t_ms":  15210
+                  },
+                  {
+                      "step":  "wait:2600",
+                      "result":  "ok",
+                      "t_ms":  17824
+                  },
+                  {
+                      "step":  "shot:01-version-a-created",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\01-version-a-created.png",
+                      "t_ms":  17873
+                  },
+                  {
+                      "step":  "click:0.9082,0.06007",
+                      "result":  "ok at client 1271,54",
+                      "t_ms":  18122
+                  },
+                  {
+                      "step":  "wait:2600",
+                      "result":  "ok",
+                      "t_ms":  20727
+                  },
+                  {
+                      "step":  "shot:02-a-dir-opened",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\02-a-dir-opened.png",
+                      "t_ms":  20766
+                  },
+                  {
+                      "step":  "click:0.9625,0.06007",
+                      "result":  "ok at client 1347,54",
+                      "t_ms":  21036
+                  },
+                  {
+                      "step":  "wait:3500",
+                      "result":  "ok",
+                      "t_ms":  24548
+                  },
+                  {
+                      "step":  "shot:03-ingested-a2",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\03-ingested-a2.png",
+                      "t_ms":  24585
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale"
+}
+
+driver_exit=0

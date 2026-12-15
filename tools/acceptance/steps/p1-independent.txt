@@ -1,0 +1,11 @@
+# Phase 1: independent scrolling mode (wheel left only, then right only)
+wait:1200
+click:0.387,0.063
+wait:600
+shot:independent-start
+realwheel:0.25,0.5,-10
+wait:700
+shot:left-wheel-only
+realwheel:0.56,0.5,-6
+wait:700
+shot:right-wheel-after

@@ -1,0 +1,25 @@
+{
+    "name":  "p0-no-console",
+    "timestamp":  "2026-12-16T01:37:28",
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "args":  "--samples",
+    "steps_file":  "p0-no-console.txt",
+    "input_mode":  "posted",
+    "mapped_steps":  [
+
+                     ],
+    "attempts":  1,
+    "duration_s":  8.8,
+    "passed":  true,
+    "info_only":  false,
+    "env_limited":  false,
+    "failures":  [
+
+                 ],
+    "notes":  [
+                  "PE subsystem=2 (Windows GUI); visible windows=1; children=[]"
+              ],
+    "helper_done":  false,
+    "helper_exit":  null,
+    "clipboard_error":  null
+}

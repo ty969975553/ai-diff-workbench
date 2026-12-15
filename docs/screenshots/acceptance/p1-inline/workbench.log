@@ -1,0 +1,18 @@
+2026-12-15T17:37:57.828983Z  INFO workbench: review-workbench starting: pid=29660 version=0.0.1 data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-inline-b49c14bc\data human=tengyang
+2026-12-15T17:37:57.832055Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-inline-b49c14bc\data\logs\workbench.log
+2026-12-15T17:37:57.836754Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
+2026-12-15T17:37:57.907080Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
+2026-12-15T17:37:58.132855Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
+2026-12-15T17:37:58.372617Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
+2026-12-15T17:37:58.415441Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
+2026-12-15T17:37:58.415672Z  INFO workbench: workbench initialized: mode=compare left=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-inline-b49c14bc\fixture\inline-before.txt right=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-inline-b49c14bc\fixture\inline-after.txt data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-inline-b49c14bc\data human=tengyang
+2026-12-15T17:37:58.415874Z  INFO workbench: compare started: gen=1 left=file:C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-inline-b49c14bc\fixture\inline-before.txt right=file:C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-inline-b49c14bc\fixture\inline-after.txt
+2026-12-15T17:37:58.423260Z  INFO workbench: first frame rendered: elapsed_ms=594.3 scale_factor=1.00
+2026-12-15T17:37:58.428127Z  INFO workbench: diff loaded: path=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-inline-b49c14bc\fixture\inline-after.txt left=inline-before.txt right=inline-after.txt status=Modified binary=false stats="+0 -0 ~3 · 1 Hunk" left_meta="UTF-8 LF" right_meta="UTF-8 LF" eol_note=false
+2026-12-15T17:37:58.488334Z  INFO workbench: service ready: data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-inline-b49c14bc\data human=tengyang recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
+2026-12-15T17:38:02.012167Z  INFO workbench: recompute started: gen=2 path=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-inline-b49c14bc\fixture\inline-after.txt inline=Char ignore_whitespace=false
+2026-12-15T17:38:02.012660Z  INFO workbench: recompute completed: stats="+0 -0 ~3 · 1 Hunk"
+2026-12-15T17:38:03.382163Z  INFO workbench: recompute started: gen=3 path=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-inline-b49c14bc\fixture\inline-after.txt inline=Off ignore_whitespace=false
+2026-12-15T17:38:03.382547Z  INFO workbench: recompute completed: stats="+0 -0 ~3 · 1 Hunk"
+2026-12-15T17:38:04.733778Z  INFO workbench: recompute started: gen=4 path=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-inline-b49c14bc\fixture\inline-after.txt inline=Word ignore_whitespace=false
+2026-12-15T17:38:04.734280Z  INFO workbench: recompute completed: stats="+0 -0 ~3 · 1 Hunk"

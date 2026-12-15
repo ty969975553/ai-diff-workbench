@@ -1,0 +1,104 @@
+{
+    "pid":  40680,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.1,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:1200",
+                      "result":  "ok",
+                      "t_ms":  4348
+                  },
+                  {
+                      "step":  "click:0.30,0.30",
+                      "result":  "ok at client 420,270",
+                      "t_ms":  4642
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  5046
+                  },
+                  {
+                      "step":  "postkey:f7",
+                      "result":  "ok vk=0x76",
+                      "t_ms":  5250
+                  },
+                  {
+                      "step":  "wait:600",
+                      "result":  "ok",
+                      "t_ms":  5856
+                  },
+                  {
+                      "step":  "shot:f7-hunk1",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-nav\\f7-hunk1.png",
+                      "t_ms":  5913
+                  },
+                  {
+                      "step":  "postkey:f7",
+                      "result":  "ok vk=0x76",
+                      "t_ms":  6105
+                  },
+                  {
+                      "step":  "wait:600",
+                      "result":  "ok",
+                      "t_ms":  6725
+                  },
+                  {
+                      "step":  "shot:f7-hunk2",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-nav\\f7-hunk2.png",
+                      "t_ms":  6774
+                  },
+                  {
+                      "step":  "postcombo:alt+down",
+                      "result":  "ok posted combo (attached=True set=True)",
+                      "t_ms":  7037
+                  },
+                  {
+                      "step":  "wait:600",
+                      "result":  "ok",
+                      "t_ms":  7644
+                  },
+                  {
+                      "step":  "shot:altdown-hunk3",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-nav\\altdown-hunk3.png",
+                      "t_ms":  7695
+                  },
+                  {
+                      "step":  "postcombo:alt+up",
+                      "result":  "ok posted combo (attached=True set=True)",
+                      "t_ms":  7954
+                  },
+                  {
+                      "step":  "wait:600",
+                      "result":  "ok",
+                      "t_ms":  8570
+                  },
+                  {
+                      "step":  "shot:altup-hunk2",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-nav\\altup-hunk2.png",
+                      "t_ms":  8608
+                  },
+                  {
+                      "step":  "postcombo:shift+f7",
+                      "result":  "ok posted combo (attached=True set=True)",
+                      "t_ms":  8862
+                  },
+                  {
+                      "step":  "wait:600",
+                      "result":  "ok",
+                      "t_ms":  9467
+                  },
+                  {
+                      "step":  "shot:shiftf7-hunk1",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-nav\\shiftf7-hunk1.png",
+                      "t_ms":  9509
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-nav"
+}

@@ -1,0 +1,3 @@
+killed=36584
+alive=
+marker_count=2

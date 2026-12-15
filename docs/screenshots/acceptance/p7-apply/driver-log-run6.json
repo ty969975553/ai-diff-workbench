@@ -1,0 +1,119 @@
+{
+    "pid":  54800,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  0.87,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:2500",
+                      "result":  "ok",
+                      "t_ms":  5412
+                  },
+                  {
+                      "step":  "click:0.737,0.02113",
+                      "result":  "ok at client 1031,19",
+                      "t_ms":  5689
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  6601
+                  },
+                  {
+                      "step":  "click:0.0658,0.0934",
+                      "result":  "ok at client 92,84",
+                      "t_ms":  6848
+                  },
+                  {
+                      "step":  "wait:3400",
+                      "result":  "ok",
+                      "t_ms":  10262
+                  },
+                  {
+                      "step":  "click:0.0944,0.2870",
+                      "result":  "ok at client 132,258",
+                      "t_ms":  10509
+                  },
+                  {
+                      "step":  "wait:1800",
+                      "result":  "ok",
+                      "t_ms":  12325
+                  },
+                  {
+                      "step":  "move:0.5718,0.24583",
+                      "result":  "ok at client 800,221",
+                      "t_ms":  12479
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  13190
+                  },
+                  {
+                      "step":  "click:0.5282,0.24583",
+                      "result":  "ok at client 739,221",
+                      "t_ms":  13441
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  14354
+                  },
+                  {
+                      "step":  "shot:26-hunk-accepted-again",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\26-hunk-accepted-again.png",
+                      "t_ms":  14450
+                  },
+                  {
+                      "step":  "click:0.2541,0.09232",
+                      "result":  "ok at client 355,83",
+                      "t_ms":  14699
+                  },
+                  {
+                      "step":  "wait:2800",
+                      "result":  "ok",
+                      "t_ms":  17512
+                  },
+                  {
+                      "step":  "click:0.3971,0.4461",
+                      "result":  "ok at client 556,401",
+                      "t_ms":  17772
+                  },
+                  {
+                      "step":  "wait:2800",
+                      "result":  "ok",
+                      "t_ms":  20574
+                  },
+                  {
+                      "step":  "shot:27-apply-preview-hunks",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\27-apply-preview-hunks.png",
+                      "t_ms":  20620
+                  },
+                  {
+                      "step":  "click:0.7584,0.7070",
+                      "result":  "ok at client 1061,636",
+                      "t_ms":  20866
+                  },
+                  {
+                      "step":  "wait:2800",
+                      "result":  "ok",
+                      "t_ms":  23681
+                  },
+                  {
+                      "step":  "shot:28-apply-result-hunks",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\28-apply-result-hunks.png",
+                      "t_ms":  23716
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  24130
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply"
+}

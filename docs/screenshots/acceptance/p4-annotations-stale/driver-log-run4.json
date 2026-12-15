@@ -1,0 +1,74 @@
+{
+    "pid":  16848,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.07,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:2500",
+                      "result":  "ok",
+                      "t_ms":  5613
+                  },
+                  {
+                      "step":  "click:0.737,0.02113",
+                      "result":  "ok at client 1031,19",
+                      "t_ms":  5891
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  6808
+                  },
+                  {
+                      "step":  "click:0.0658,0.0934",
+                      "result":  "ok at client 92,84",
+                      "t_ms":  7054
+                  },
+                  {
+                      "step":  "wait:3200",
+                      "result":  "ok",
+                      "t_ms":  10262
+                  },
+                  {
+                      "step":  "shot:15-before-new-round",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\15-before-new-round.png",
+                      "t_ms":  10320
+                  },
+                  {
+                      "step":  "click:0.9625,0.06007",
+                      "result":  "ok at client 1347,54",
+                      "t_ms":  10575
+                  },
+                  {
+                      "step":  "wait:4500",
+                      "result":  "ok",
+                      "t_ms":  15088
+                  },
+                  {
+                      "step":  "shot:16-stale-relocation",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\16-stale-relocation.png",
+                      "t_ms":  15148
+                  },
+                  {
+                      "step":  "click:0.8377,0.4928",
+                      "result":  "ok at client 1172,443",
+                      "t_ms":  15397
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  16307
+                  },
+                  {
+                      "step":  "shot:17-stale-detail",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\17-stale-detail.png",
+                      "t_ms":  16346
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale"
+}

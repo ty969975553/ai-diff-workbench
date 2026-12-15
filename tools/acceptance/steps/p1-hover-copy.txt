@@ -1,0 +1,8 @@
+# Phase 1: hover action bar, click 复制代码 (clipboard verified by the runner / Get-Clipboard)
+wait:1200
+move:0.55,0.61
+wait:600
+shot:hover-action-bar
+click:0.613,0.61
+wait:800
+shot:after-copy-code

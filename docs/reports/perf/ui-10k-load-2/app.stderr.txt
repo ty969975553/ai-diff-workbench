@@ -1,0 +1,22 @@
+2026-12-15T16:42:54.025779Z  INFO workbench: review-workbench starting: pid=25768 version=0.0.1 data_dir=E:\codex_ws\ai-diff-rs\target\perf\runs\10k-load-2\data human=tengyang
+2026-12-15T16:42:54.028686Z  INFO workbench: log file: E:\codex_ws\ai-diff-rs\target\perf\runs\10k-load-2\data\logs\workbench.log
+2026-12-15T16:42:54.033487Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
+2026-12-15T16:42:54.106836Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
+2026-12-15T16:42:54.325495Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
+2026-12-15T16:42:54.554996Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
+2026-12-15T16:42:54.595275Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
+2026-12-15T16:42:54.595487Z  INFO workbench: workbench initialized: mode=compare left=E:\codex_ws\ai-diff-rs\target\perf\pairs\demo_10000_left.rs right=E:\codex_ws\ai-diff-rs\target\perf\pairs\demo_10000_right.rs data_dir=E:\codex_ws\ai-diff-rs\target\perf\runs\10k-load-2\data human=tengyang
+2026-12-15T16:42:54.595658Z  INFO workbench: compare started: gen=1 left=file:E:\codex_ws\ai-diff-rs\target\perf\pairs\demo_10000_left.rs right=file:E:\codex_ws\ai-diff-rs\target\perf\pairs\demo_10000_right.rs
+2026-12-15T16:42:54.595818Z  INFO workbench: frame stats: enabled (RW_FRAME_STATS=1) window_frames=120 window_max_ms=2000 slow_frame_ms=100 launch_elapsed_ms=851.7
+2026-12-15T16:42:54.610601Z  INFO workbench: first frame rendered: elapsed_ms=584.8 scale_factor=1.00
+2026-12-15T16:42:54.611607Z  INFO workbench: frame stats: first frame callback elapsed_ms=867.5 since_loop_start_ms=15.8
+2026-12-15T16:42:54.665975Z  INFO workbench: service ready: data_dir=E:\codex_ws\ai-diff-rs\target\perf\runs\10k-load-2\data human=tengyang recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
+2026-12-15T16:42:56.502376Z  INFO workbench: diff loaded: path=E:\codex_ws\ai-diff-rs\target\perf\pairs\demo_10000_right.rs left=demo_10000_left.rs right=demo_10000_right.rs status=Modified binary=false stats="+200 -200 ~300 · 500 Hunk" left_meta="UTF-8 LF" right_meta="UTF-8 LF" eol_note=false
+2026-12-15T16:42:56.532664Z  INFO workbench: frame stats: first diff rendered: render_elapsed_ms=2764.4 next_frame_callback_elapsed_ms=2788.5 frames_since_launch=113
+2026-12-15T16:42:56.625237Z  INFO workbench: frame stats: window=1 frames=119 span_ms=2011.2 avg_fps=59.2 avg_ms=16.90 p50_ms=16.65 p95_ms=17.20 p99_ms=34.72 min_ms=8.68 max_ms=36.07 over33ms=2 over100ms=0
+2026-12-15T16:42:58.641828Z  INFO workbench: frame stats: window=2 frames=119 span_ms=2016.2 avg_fps=59.0 avg_ms=16.94 p50_ms=16.67 p95_ms=17.09 p99_ms=38.51 min_ms=7.22 max_ms=42.60 over33ms=2 over100ms=0
+2026-12-15T16:43:00.658433Z  INFO workbench: frame stats: window=3 frames=120 span_ms=2016.3 avg_fps=59.5 avg_ms=16.80 p50_ms=16.66 p95_ms=16.94 p99_ms=17.20 min_ms=6.17 max_ms=43.92 over33ms=1 over100ms=0
+2026-12-15T16:43:02.675111Z  INFO workbench: frame stats: window=4 frames=118 span_ms=2016.3 avg_fps=58.5 avg_ms=17.09 p50_ms=16.66 p95_ms=17.14 p99_ms=45.52 min_ms=4.14 max_ms=60.07 over33ms=2 over100ms=0
+2026-12-15T16:43:04.691742Z  INFO workbench: frame stats: window=5 frames=119 span_ms=2016.3 avg_fps=59.0 avg_ms=16.94 p50_ms=16.67 p95_ms=16.87 p99_ms=43.65 min_ms=5.67 max_ms=44.16 over33ms=2 over100ms=0
+2026-12-15T16:43:06.708416Z  INFO workbench: frame stats: window=6 frames=119 span_ms=2016.4 avg_fps=59.0 avg_ms=16.94 p50_ms=16.66 p95_ms=17.22 p99_ms=43.15 min_ms=3.46 max_ms=46.35 over33ms=2 over100ms=0
+2026-12-15T16:43:08.724775Z  INFO workbench: frame stats: window=7 frames=119 span_ms=2015.9 avg_fps=59.0 avg_ms=16.94 p50_ms=16.66 p95_ms=17.08 p99_ms=44.26 min_ms=3.91 max_ms=45.94 over33ms=2 over100ms=0

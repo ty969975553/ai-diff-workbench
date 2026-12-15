@@ -1,0 +1,25 @@
+# Phase 1: hunk accept / reject + undo / redo (buttons and Ctrl+Z / Ctrl+Y)
+wait:1500
+click:0.30,0.30
+wait:400
+postkey:f7
+wait:500
+shot:hunk-selected
+click:0.594,0.063
+wait:600
+shot:accepted
+postcombo:ctrl+z
+wait:500
+shot:undo
+postcombo:ctrl+y
+wait:500
+shot:redo
+click:0.641,0.063
+wait:600
+shot:rejected
+click:0.67,0.063
+wait:600
+shot:undo-button
+postcombo:ctrl+y
+wait:500
+shot:redo-key

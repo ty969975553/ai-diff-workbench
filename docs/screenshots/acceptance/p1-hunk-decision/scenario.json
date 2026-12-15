@@ -1,0 +1,28 @@
+{
+    "name":  "p1-hunk-decision",
+    "timestamp":  "2026-12-16T01:39:18",
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "args":  "--samples",
+    "steps_file":  "p1-hunk-decision.txt",
+    "input_mode":  "posted",
+    "mapped_steps":  [
+                         "key:f7",
+                         "key:ctrl+z",
+                         "key:ctrl+y",
+                         "key:ctrl+y"
+                     ],
+    "attempts":  1,
+    "duration_s":  12.9,
+    "passed":  true,
+    "info_only":  false,
+    "env_limited":  false,
+    "failures":  [
+
+                 ],
+    "notes":  [
+                  "decision sequence: 已接受 | 未决定 | 已接受 | 已拒绝 | 已接受 | 已拒绝"
+              ],
+    "helper_done":  false,
+    "helper_exit":  null,
+    "clipboard_error":  null
+}

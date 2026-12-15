@@ -1,0 +1,119 @@
+{
+    "pid":  42676,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  0.89,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:2500",
+                      "result":  "ok",
+                      "t_ms":  5452
+                  },
+                  {
+                      "step":  "click:0.737,0.02113",
+                      "result":  "ok at client 1031,19",
+                      "t_ms":  5732
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  6632
+                  },
+                  {
+                      "step":  "click:0.0701,0.0612",
+                      "result":  "ok at client 98,55",
+                      "t_ms":  6880
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  7594
+                  },
+                  {
+                      "step":  "postchar:AI 技术评估验收",
+                      "result":  "ok 9 UTF-16 units",
+                      "t_ms":  7934
+                  },
+                  {
+                      "step":  "wait:300",
+                      "result":  "ok",
+                      "t_ms":  8243
+                  },
+                  {
+                      "step":  "postkey:enter",
+                      "result":  "ok vk=0x0D",
+                      "t_ms":  8445
+                  },
+                  {
+                      "step":  "wait:5000",
+                      "result":  "ok",
+                      "t_ms":  13452
+                  },
+                  {
+                      "step":  "click:0.6680,0.06007",
+                      "result":  "ok at client 935,54",
+                      "t_ms":  13701
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  14415
+                  },
+                  {
+                      "step":  "postchar:版本 A 基准",
+                      "result":  "ok 7 UTF-16 units",
+                      "t_ms":  14691
+                  },
+                  {
+                      "step":  "wait:300",
+                      "result":  "ok",
+                      "t_ms":  15016
+                  },
+                  {
+                      "step":  "postkey:enter",
+                      "result":  "ok vk=0x0D",
+                      "t_ms":  15202
+                  },
+                  {
+                      "step":  "wait:2600",
+                      "result":  "ok",
+                      "t_ms":  17817
+                  },
+                  {
+                      "step":  "click:0.9082,0.06007",
+                      "result":  "ok at client 1271,54",
+                      "t_ms":  18081
+                  },
+                  {
+                      "step":  "wait:2600",
+                      "result":  "ok",
+                      "t_ms":  20694
+                  },
+                  {
+                      "step":  "shot:01-a-dir-opened",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\01-a-dir-opened.png",
+                      "t_ms":  20750
+                  },
+                  {
+                      "step":  "click:0.9625,0.06007",
+                      "result":  "ok at client 1347,54",
+                      "t_ms":  21007
+                  },
+                  {
+                      "step":  "wait:3500",
+                      "result":  "ok",
+                      "t_ms":  24510
+                  },
+                  {
+                      "step":  "shot:02-ingested-a2",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\02-ingested-a2.png",
+                      "t_ms":  24552
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment"
+}

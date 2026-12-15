@@ -1,0 +1,126 @@
+{
+    "pid":  32280,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.09,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:2500",
+                      "result":  "ok",
+                      "t_ms":  5637
+                  },
+                  {
+                      "step":  "shot:loaded-top",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-goto-100k\\loaded-top.png",
+                      "t_ms":  5692
+                  },
+                  {
+                      "step":  "wheel:0.45,0.5,-20",
+                      "result":  "ok -20 notches at client 630,450",
+                      "t_ms":  6493
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  7209
+                  },
+                  {
+                      "step":  "shot:after-scroll",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-goto-100k\\after-scroll.png",
+                      "t_ms":  7254
+                  },
+                  {
+                      "step":  "postcombo:ctrl+g",
+                      "result":  "ok posted combo (attached=True set=True)",
+                      "t_ms":  7533
+                  },
+                  {
+                      "step":  "wait:300",
+                      "result":  "ok",
+                      "t_ms":  7860
+                  },
+                  {
+                      "step":  "postchar:98765",
+                      "result":  "ok 5 UTF-16 units",
+                      "t_ms":  8108
+                  },
+                  {
+                      "step":  "wait:300",
+                      "result":  "ok",
+                      "t_ms":  8417
+                  },
+                  {
+                      "step":  "postkey:enter",
+                      "result":  "ok vk=0x0D",
+                      "t_ms":  8618
+                  },
+                  {
+                      "step":  "wait:1000",
+                      "result":  "ok",
+                      "t_ms":  9623
+                  },
+                  {
+                      "step":  "shot:goto-98765",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-goto-100k\\goto-98765.png",
+                      "t_ms":  9673
+                  },
+                  {
+                      "step":  "postcombo:ctrl+g",
+                      "result":  "ok posted combo (attached=True set=True)",
+                      "t_ms":  9934
+                  },
+                  {
+                      "step":  "wait:300",
+                      "result":  "ok",
+                      "t_ms":  10245
+                  },
+                  {
+                      "step":  "postchar:100001",
+                      "result":  "ok 6 UTF-16 units",
+                      "t_ms":  10509
+                  },
+                  {
+                      "step":  "wait:300",
+                      "result":  "ok",
+                      "t_ms":  10821
+                  },
+                  {
+                      "step":  "postkey:enter",
+                      "result":  "ok vk=0x0D",
+                      "t_ms":  11023
+                  },
+                  {
+                      "step":  "wait:800",
+                      "result":  "ok",
+                      "t_ms":  11833
+                  },
+                  {
+                      "step":  "shot:goto-invalid",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-goto-100k\\goto-invalid.png",
+                      "t_ms":  11873
+                  },
+                  {
+                      "step":  "postkey:escape",
+                      "result":  "ok vk=0x1B",
+                      "t_ms":  12068
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  12471
+                  },
+                  {
+                      "step":  "shot:after-escape",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-goto-100k\\after-escape.png",
+                      "t_ms":  12510
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-goto-100k"
+}
+
+driver_exit=0

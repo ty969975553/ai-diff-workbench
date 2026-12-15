@@ -1,0 +1,39 @@
+{
+    "name":  "p5-ai-assessment",
+    "timestamp":  "2026-12-16T03:19:51",
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "args":  "repo + --data-dir (fresh temp; per-run step files steps-*.txt)",
+    "input_mode":  "posted (locked desktop; click/drag/wheel/postchar/postkey/step files)",
+    "mapped_steps":  [
+
+                     ],
+    "attempts":  1,
+    "duration_s":  207.9,
+    "passed":  true,
+    "info_only":  false,
+    "env_limited":  true,
+    "failures":  [
+
+                 ],
+    "notes":  [
+                  "assessment accepted imported via rw-service: valid=true errors=0 warnings=0",
+                  "assessment partially_accepted imported via rw-service: valid=true errors=0 warnings=0",
+                  "assessment rejected imported via rw-service: valid=true errors=0 warnings=0",
+                  "assessment need_clarification imported via rw-service: valid=true errors=0 warnings=0",
+                  "run7: native \"导入 AI 评估\" picker blocks the UI (main window disabled) but no picker window is displayed on the locked desktop; see dialog-probe.txt",
+                  "native dialog control: independent WinForms OpenFileDialog produces the same locked-desktop behavior (owner disabled, no dialog window) -\u003e environment limitation"
+              ],
+    "extra":  {
+                  "assessment_import_ui":  "blocked by locked-desktop native picker; imports executed via rw-service helper (same API as UI job)",
+                  "picker_attempt_screenshot":  "30-import-picker-blocked.png",
+                  "session_id":  "01a27b22-bf1d-777c-9630-ff1694d57eeb",
+                  "annotations":  {
+                                      "acc":  "01a27b23-45c5-70c9-8490-2809ff21528a",
+                                      "part":  "01a27b23-6a24-76bb-b35a-90818319352f",
+                                      "rej":  "01a27b23-8e69-7517-9a74-1127b2c22353",
+                                      "need":  "01a27b23-b27e-776f-bbf0-5681eda16ff8",
+                                      "conf1":  "01a27b23-d629-7241-abdd-c946549a2e61",
+                                      "conf2":  "01a27b24-0019-7134-bf22-31c8db842570"
+                                  }
+              }
+}

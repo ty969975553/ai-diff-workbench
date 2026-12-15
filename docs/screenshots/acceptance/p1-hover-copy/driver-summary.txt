@@ -1,0 +1,51 @@
+{
+    "pid":  6168,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.1,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:1200",
+                      "result":  "ok",
+                      "t_ms":  4338
+                  },
+                  {
+                      "step":  "move:0.55,0.61",
+                      "result":  "ok at client 769,548",
+                      "t_ms":  4541
+                  },
+                  {
+                      "step":  "wait:600",
+                      "result":  "ok",
+                      "t_ms":  5143
+                  },
+                  {
+                      "step":  "shot:hover-action-bar",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hover-copy\\hover-action-bar.png",
+                      "t_ms":  5189
+                  },
+                  {
+                      "step":  "click:0.613,0.61",
+                      "result":  "ok at client 858,548",
+                      "t_ms":  5436
+                  },
+                  {
+                      "step":  "wait:800",
+                      "result":  "ok",
+                      "t_ms":  6262
+                  },
+                  {
+                      "step":  "shot:after-copy-code",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hover-copy\\after-copy-code.png",
+                      "t_ms":  6299
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hover-copy"
+}
+
+driver_exit=0

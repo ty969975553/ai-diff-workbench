@@ -1,0 +1,12 @@
+2026-12-15T17:39:41.053355Z  INFO workbench: review-workbench starting: pid=54716 version=0.0.1 data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-enc-mixed-eol-fe707d66\data human=tengyang
+2026-12-15T17:39:41.056025Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-enc-mixed-eol-fe707d66\data\logs\workbench.log
+2026-12-15T17:39:41.061128Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
+2026-12-15T17:39:41.135204Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
+2026-12-15T17:39:41.358212Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
+2026-12-15T17:39:41.598511Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
+2026-12-15T17:39:41.640866Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
+2026-12-15T17:39:41.641091Z  INFO workbench: workbench initialized: mode=compare left=E:\codex_ws\ai-diff-rs\crates\diff-engine\tests\fixtures\mixed_eol.txt right=E:\codex_ws\ai-diff-rs\crates\diff-engine\tests\fixtures\utf8_lf.txt data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-enc-mixed-eol-fe707d66\data human=tengyang
+2026-12-15T17:39:41.641261Z  INFO workbench: compare started: gen=1 left=file:E:\codex_ws\ai-diff-rs\crates\diff-engine\tests\fixtures\mixed_eol.txt right=file:E:\codex_ws\ai-diff-rs\crates\diff-engine\tests\fixtures\utf8_lf.txt
+2026-12-15T17:39:41.648841Z  INFO workbench: first frame rendered: elapsed_ms=595.5 scale_factor=1.00
+2026-12-15T17:39:41.653453Z  INFO workbench: diff loaded: path=E:\codex_ws\ai-diff-rs\crates\diff-engine\tests\fixtures\utf8_lf.txt left=mixed_eol.txt right=utf8_lf.txt status=Modified binary=false stats="+6 -5 ~0 · 1 Hunk" left_meta="UTF-8 混合" right_meta="UTF-8 LF" eol_note=false
+2026-12-15T17:39:41.717124Z  INFO workbench: service ready: data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-enc-mixed-eol-fe707d66\data human=tengyang recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"

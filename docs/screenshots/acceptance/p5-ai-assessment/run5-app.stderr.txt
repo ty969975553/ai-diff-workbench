@@ -1,0 +1,27 @@
+2026-12-15T19:18:54.827845Z  INFO workbench: review-workbench starting: pid=55020 version=0.0.1 data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p5-ai-assessment-0c72d6fb\data human=Acceptance Bot
+2026-12-15T19:18:54.828275Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\Temp\rw-p37-p5-ai-assessment-0c72d6fb\data\logs\workbench.log
+2026-12-15T19:18:54.832064Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
+2026-12-15T19:18:54.937534Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
+2026-12-15T19:18:55.152860Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
+2026-12-15T19:18:55.383626Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
+2026-12-15T19:18:55.422280Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
+2026-12-15T19:18:55.422532Z  INFO workbench: workbench initialized: mode=repo path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p5-ai-assessment-0c72d6fb\repo data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p5-ai-assessment-0c72d6fb\data human=Acceptance Bot
+2026-12-15T19:18:55.428802Z  INFO workbench: first frame rendered: elapsed_ms=601.0 scale_factor=1.00
+2026-12-15T19:18:55.500578Z  INFO workbench: service ready: data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p5-ai-assessment-0c72d6fb\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
+2026-12-15T19:18:55.500926Z  INFO workbench: repo open started: gen=1 path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p5-ai-assessment-0c72d6fb\repo
+2026-12-15T19:18:55.531883Z  INFO workbench: repo opened: project=repo changes=0 commits=2 head=main
+2026-12-15T19:19:00.260096Z  INFO workbench: repo sessions loaded: count=1
+2026-12-15T19:19:01.417345Z  INFO workbench: session open started: gen=2 session=01a27b22-bf1d-777c-9630-ff1694d57eeb
+2026-12-15T19:19:01.427318Z  INFO workbench: session opened: id=01a27b22-bf1d-777c-9630-ff1694d57eeb title="AI 技术评估验收" repo=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p5-ai-assessment-0c72d6fb\repo versions=2
+2026-12-15T19:19:01.427610Z  INFO workbench: review snapshot load started: gen=2 session=01a27b22-bf1d-777c-9630-ff1694d57eeb epoch=2
+2026-12-15T19:19:01.427769Z  INFO workbench: session compare started: gen=2 session=01a27b22-bf1d-777c-9630-ff1694d57eeb comparison=Original ↔ 版本 A2
+2026-12-15T19:19:01.428546Z  INFO workbench: review snapshot loaded: session=01a27b22-bf1d-777c-9630-ff1694d57eeb annotations=6 relations=1
+2026-12-15T19:19:01.431878Z  INFO workbench: session compare loaded: session=01a27b22-bf1d-777c-9630-ff1694d57eeb comparison=Original ↔ 版本 A2 changed=1 selected=Some("src/main.rs")
+2026-12-15T19:19:01.432080Z  INFO workbench: session diff started: gen=4 session=01a27b22-bf1d-777c-9630-ff1694d57eeb left=Original right=Version(VersionId(01a27b22-f00e-7002-b1a7-fe651f4d67fc)) path=src/main.rs kind=Modified keep_scroll=false
+2026-12-15T19:19:01.473903Z  INFO workbench: diff loaded: path=src/main.rs left=Original right=版本 A2 status=Modified binary=false stats="+0 -0 ~6 · 1 Hunk" left_meta="UTF-8 LF" right_meta="UTF-8 LF" eol_note=false
+2026-12-15T19:19:05.070884Z  INFO workbench: annotation selected in panel: id=01a27b23-b27e-776f-bbf0-5681eda16ff8
+2026-12-15T19:19:10.663924Z  INFO workbench: record decision requested: id=01a27b23-b27e-776f-bbf0-5681eda16ff8 decision=request_reassessment
+2026-12-15T19:19:10.664238Z  INFO workbench: review job started: task=记录人工决策 session=01a27b22-bf1d-777c-9630-ff1694d57eeb epoch=2
+2026-12-15T19:19:10.675687Z  INFO workbench: decision recorded: id=01a27b23-b27e-776f-bbf0-5681eda16ff8 decision=要求重新评估 status=Assessing
+2026-12-15T19:19:10.676232Z  INFO workbench: review snapshot load started: gen=3 session=01a27b22-bf1d-777c-9630-ff1694d57eeb epoch=2
+2026-12-15T19:19:10.676940Z  INFO workbench: review snapshot loaded: session=01a27b22-bf1d-777c-9630-ff1694d57eeb annotations=6 relations=1

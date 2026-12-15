@@ -1,0 +1,479 @@
+{
+    "pid":  30812,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  0.89,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:2500",
+                      "result":  "ok",
+                      "t_ms":  5425
+                  },
+                  {
+                      "step":  "click:0.737,0.02113",
+                      "result":  "ok at client 1031,19",
+                      "t_ms":  5702
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  6614
+                  },
+                  {
+                      "step":  "click:0.0658,0.0934",
+                      "result":  "ok at client 92,84",
+                      "t_ms":  6864
+                  },
+                  {
+                      "step":  "wait:3200",
+                      "result":  "ok",
+                      "t_ms":  10066
+                  },
+                  {
+                      "step":  "shot:03-reopened",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\03-reopened.png",
+                      "t_ms":  10111
+                  },
+                  {
+                      "step":  "click:0.0944,0.2592",
+                      "result":  "ok at client 132,233",
+                      "t_ms":  10363
+                  },
+                  {
+                      "step":  "wait:1800",
+                      "result":  "ok",
+                      "t_ms":  12177
+                  },
+                  {
+                      "step":  "shot:04-main-diff",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\04-main-diff.png",
+                      "t_ms":  12221
+                  },
+                  {
+                      "step":  "move:0.5718,0.24583",
+                      "result":  "ok at client 800,221",
+                      "t_ms":  12377
+                  },
+                  {
+                      "step":  "wait:500",
+                      "result":  "ok",
+                      "t_ms":  12889
+                  },
+                  {
+                      "step":  "shot:05-hover-line3",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\05-hover-line3.png",
+                      "t_ms":  12938
+                  },
+                  {
+                      "step":  "click:0.4850,0.24583",
+                      "result":  "ok at client 679,221",
+                      "t_ms":  13186
+                  },
+                  {
+                      "step":  "wait:1400",
+                      "result":  "ok",
+                      "t_ms":  14595
+                  },
+                  {
+                      "step":  "shot:06-composer-acc",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\06-composer-acc.png",
+                      "t_ms":  14637
+                  },
+                  {
+                      "step":  "click:0.8377,0.6296",
+                      "result":  "ok at client 1172,566",
+                      "t_ms":  14886
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  15304
+                  },
+                  {
+                      "step":  "postchar:请同步补充覆盖新计算参数的单元测试并说明计价规则。",
+                      "result":  "ok 25 UTF-16 units",
+                      "t_ms":  15996
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  16410
+                  },
+                  {
+                      "step":  "shot:07-typed-acc",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\07-typed-acc.png",
+                      "t_ms":  16457
+                  },
+                  {
+                      "step":  "click:0.9693,0.5862",
+                      "result":  "ok at client 1356,527",
+                      "t_ms":  16702
+                  },
+                  {
+                      "step":  "wait:2600",
+                      "result":  "ok",
+                      "t_ms":  19321
+                  },
+                  {
+                      "step":  "shot:08-created-acc",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\08-created-acc.png",
+                      "t_ms":  19371
+                  },
+                  {
+                      "step":  "move:0.5718,0.27030",
+                      "result":  "ok at client 800,243",
+                      "t_ms":  19539
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  19942
+                  },
+                  {
+                      "step":  "click:0.4850,0.27030",
+                      "result":  "ok at client 679,243",
+                      "t_ms":  20190
+                  },
+                  {
+                      "step":  "wait:1400",
+                      "result":  "ok",
+                      "t_ms":  21599
+                  },
+                  {
+                      "step":  "wheel:0.85,0.65,-40",
+                      "result":  "ok -40 notches at client 1189,584",
+                      "t_ms":  22983
+                  },
+                  {
+                      "step":  "wait:1000",
+                      "result":  "ok",
+                      "t_ms":  23995
+                  },
+                  {
+                      "step":  "click:0.8377,0.918",
+                      "result":  "ok at client 1172,825",
+                      "t_ms":  24240
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  24645
+                  },
+                  {
+                      "step":  "postchar:这行输出格式陈旧，请统一改成结构化日志并保留原有字段。",
+                      "result":  "ok 27 UTF-16 units",
+                      "t_ms":  25366
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  25767
+                  },
+                  {
+                      "step":  "click:0.9685,0.8821",
+                      "result":  "ok at client 1355,793",
+                      "t_ms":  26013
+                  },
+                  {
+                      "step":  "wait:2600",
+                      "result":  "ok",
+                      "t_ms":  28628
+                  },
+                  {
+                      "step":  "shot:09-created-part",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\09-created-part.png",
+                      "t_ms":  28672
+                  },
+                  {
+                      "step":  "move:0.5718,0.36819",
+                      "result":  "ok at client 800,331",
+                      "t_ms":  28826
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  29230
+                  },
+                  {
+                      "step":  "click:0.4850,0.36819",
+                      "result":  "ok at client 679,331",
+                      "t_ms":  29477
+                  },
+                  {
+                      "step":  "wait:1400",
+                      "result":  "ok",
+                      "t_ms":  30883
+                  },
+                  {
+                      "step":  "wheel:0.85,0.65,-40",
+                      "result":  "ok -40 notches at client 1189,584",
+                      "t_ms":  32300
+                  },
+                  {
+                      "step":  "wait:1000",
+                      "result":  "ok",
+                      "t_ms":  33310
+                  },
+                  {
+                      "step":  "click:0.8377,0.918",
+                      "result":  "ok at client 1172,825",
+                      "t_ms":  33559
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  33974
+                  },
+                  {
+                      "step":  "postchar:请删除这里的乘法运算并直接返回固定值，避免重复计算。",
+                      "result":  "ok 26 UTF-16 units",
+                      "t_ms":  34638
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  35050
+                  },
+                  {
+                      "step":  "click:0.9685,0.8821",
+                      "result":  "ok at client 1355,793",
+                      "t_ms":  35298
+                  },
+                  {
+                      "step":  "wait:2600",
+                      "result":  "ok",
+                      "t_ms":  37902
+                  },
+                  {
+                      "step":  "shot:10-created-rej",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\10-created-rej.png",
+                      "t_ms":  37938
+                  },
+                  {
+                      "step":  "move:0.5718,0.46607",
+                      "result":  "ok at client 800,419",
+                      "t_ms":  38104
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  38520
+                  },
+                  {
+                      "step":  "click:0.4850,0.46607",
+                      "result":  "ok at client 679,419",
+                      "t_ms":  38767
+                  },
+                  {
+                      "step":  "wait:1400",
+                      "result":  "ok",
+                      "t_ms":  40181
+                  },
+                  {
+                      "step":  "wheel:0.85,0.65,-40",
+                      "result":  "ok -40 notches at client 1189,584",
+                      "t_ms":  41574
+                  },
+                  {
+                      "step":  "wait:1000",
+                      "result":  "ok",
+                      "t_ms":  42581
+                  },
+                  {
+                      "step":  "click:0.8377,0.918",
+                      "result":  "ok at client 1172,825",
+                      "t_ms":  42831
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  43244
+                  },
+                  {
+                      "step":  "postchar:这里为什么要用一个单独的函数返回数值？请说明意图。",
+                      "result":  "ok 25 UTF-16 units",
+                      "t_ms":  43882
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  44286
+                  },
+                  {
+                      "step":  "click:0.9685,0.8821",
+                      "result":  "ok at client 1355,793",
+                      "t_ms":  44535
+                  },
+                  {
+                      "step":  "wait:2600",
+                      "result":  "ok",
+                      "t_ms":  47138
+                  },
+                  {
+                      "step":  "shot:11-created-need",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\11-created-need.png",
+                      "t_ms":  47187
+                  },
+                  {
+                      "step":  "move:0.5718,0.56396",
+                      "result":  "ok at client 800,507",
+                      "t_ms":  47339
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  47760
+                  },
+                  {
+                      "step":  "click:0.4850,0.56396",
+                      "result":  "ok at client 679,507",
+                      "t_ms":  48010
+                  },
+                  {
+                      "step":  "wait:1400",
+                      "result":  "ok",
+                      "t_ms":  49426
+                  },
+                  {
+                      "step":  "wheel:0.85,0.65,-40",
+                      "result":  "ok -40 notches at client 1189,584",
+                      "t_ms":  50843
+                  },
+                  {
+                      "step":  "wait:1000",
+                      "result":  "ok",
+                      "t_ms":  51853
+                  },
+                  {
+                      "step":  "click:0.8377,0.918",
+                      "result":  "ok at client 1172,825",
+                      "t_ms":  52102
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  52505
+                  },
+                  {
+                      "step":  "postchar:请删除这段清理日志调用，避免重复输出。",
+                      "result":  "ok 19 UTF-16 units",
+                      "t_ms":  53014
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  53418
+                  },
+                  {
+                      "step":  "click:0.9685,0.8821",
+                      "result":  "ok at client 1355,793",
+                      "t_ms":  53682
+                  },
+                  {
+                      "step":  "wait:2600",
+                      "result":  "ok",
+                      "t_ms":  56295
+                  },
+                  {
+                      "step":  "shot:12-created-conf1",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\12-created-conf1.png",
+                      "t_ms":  56337
+                  },
+                  {
+                      "step":  "drag:0.5718,0.56396,0.5718,0.53949",
+                      "result":  "ok from 800,507 to 800,485",
+                      "t_ms":  56897
+                  },
+                  {
+                      "step":  "wait:500",
+                      "result":  "ok",
+                      "t_ms":  57408
+                  },
+                  {
+                      "step":  "move:0.5718,0.53949",
+                      "result":  "ok at client 800,485",
+                      "t_ms":  57562
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  58289
+                  },
+                  {
+                      "step":  "shot:13-drag-conflict-selection",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\13-drag-conflict-selection.png",
+                      "t_ms":  58336
+                  },
+                  {
+                      "step":  "click:0.4850,0.53949",
+                      "result":  "ok at client 679,485",
+                      "t_ms":  58583
+                  },
+                  {
+                      "step":  "wait:1400",
+                      "result":  "ok",
+                      "t_ms":  59994
+                  },
+                  {
+                      "step":  "wheel:0.85,0.65,-40",
+                      "result":  "ok -40 notches at client 1189,584",
+                      "t_ms":  61404
+                  },
+                  {
+                      "step":  "wait:1000",
+                      "result":  "ok",
+                      "t_ms":  62406
+                  },
+                  {
+                      "step":  "shot:14-composer-conf2",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\14-composer-conf2.png",
+                      "t_ms":  62454
+                  },
+                  {
+                      "step":  "click:0.8377,0.918",
+                      "result":  "ok at client 1172,825",
+                      "t_ms":  62698
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  63117
+                  },
+                  {
+                      "step":  "postchar:请保留这段清理日志调用，退出时必须输出清理记录。",
+                      "result":  "ok 24 UTF-16 units",
+                      "t_ms":  63709
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  64109
+                  },
+                  {
+                      "step":  "shot:15-typed-conf2",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\15-typed-conf2.png",
+                      "t_ms":  64154
+                  },
+                  {
+                      "step":  "click:0.9685,0.8821",
+                      "result":  "ok at client 1355,793",
+                      "t_ms":  64416
+                  },
+                  {
+                      "step":  "wait:2600",
+                      "result":  "ok",
+                      "t_ms":  67030
+                  },
+                  {
+                      "step":  "shot:16-created-conf2",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\16-created-conf2.png",
+                      "t_ms":  67107
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment"
+}

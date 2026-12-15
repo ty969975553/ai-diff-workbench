@@ -1,0 +1,13 @@
+# Phase 1: show whitespace glyphs, then ignore whitespace recompute
+wait:1200
+shot:default
+click:0.4495,0.063
+wait:500
+shot:whitespace-toggle-hovered
+move:0.5,0.4
+wait:500
+shot:whitespace-shown
+click:0.4885,0.063
+move:0.5,0.4
+wait:1300
+shot:ignore-whitespace

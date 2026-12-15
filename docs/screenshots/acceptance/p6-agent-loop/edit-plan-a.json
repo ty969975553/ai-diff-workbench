@@ -1,0 +1,11 @@
+{
+    "files":  [
+                  {
+                      "path":  "src/main.rs",
+                      "content":  "// main entry for the acceptance fixture\nfn main() {\n    let total = compute(20);\n    println!(\"total = {}\", total);\n}\n\nfn compute(n: i64) -\u003e i64 {\n    n * 3\n}\n\nfn helper() -\u003e i64 {\n    1\n}\n\nfn cleanup() {\n    println!(\"cleanup\");\n}\n\nfn render(value: i64) {\n    println!(\"value = {}\", value);\n}\n"
+                  }
+              ],
+    "delete":  [
+
+               ]
+}

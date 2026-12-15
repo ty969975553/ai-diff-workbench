@@ -1,0 +1,25 @@
+{
+    "name":  "p1-whitespace",
+    "timestamp":  "2026-12-16T01:38:16",
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "args":  "\"{FIXDIR}\\ws-before.txt\" \"{FIXDIR}\\ws-after.txt\"",
+    "steps_file":  "p1-whitespace.txt",
+    "input_mode":  "posted",
+    "mapped_steps":  [
+
+                     ],
+    "attempts":  1,
+    "duration_s":  10.8,
+    "passed":  true,
+    "info_only":  false,
+    "env_limited":  false,
+    "failures":  [
+
+                 ],
+    "notes":  [
+
+              ],
+    "helper_done":  false,
+    "helper_exit":  null,
+    "clipboard_error":  null
+}

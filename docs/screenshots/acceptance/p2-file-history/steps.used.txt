@@ -1,0 +1,10 @@
+# Phase 2: file history for src/main.rs (2 commits), open first file-history commit
+wait:1500
+click:0.10,0.238
+wait:900
+click:0.78,0.021
+wait:1200
+shot:file-history
+click:0.071,0.130
+wait:1400
+shot:file-history-commit-diff

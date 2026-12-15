@@ -1,0 +1,121 @@
+{
+    "pid":  33720,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.09,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:1200",
+                      "result":  "ok",
+                      "t_ms":  4333
+                  },
+                  {
+                      "step":  "postcombo:ctrl+f",
+                      "result":  "ok posted combo (attached=True set=True)",
+                      "t_ms":  4611
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  5018
+                  },
+                  {
+                      "step":  "postchar:中文注释",
+                      "result":  "ok 4 UTF-16 units",
+                      "t_ms":  5266
+                  },
+                  {
+                      "step":  "wait:500",
+                      "result":  "ok",
+                      "t_ms":  5766
+                  },
+                  {
+                      "step":  "shot:typed-query",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-find-chinese\\typed-query.png",
+                      "t_ms":  5854
+                  },
+                  {
+                      "step":  "postkey:enter",
+                      "result":  "ok vk=0x0D",
+                      "t_ms":  6047
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  6749
+                  },
+                  {
+                      "step":  "shot:match-1",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-find-chinese\\match-1.png",
+                      "t_ms":  6799
+                  },
+                  {
+                      "step":  "postkey:f3",
+                      "result":  "ok vk=0x72",
+                      "t_ms":  6997
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  7714
+                  },
+                  {
+                      "step":  "shot:match-2",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-find-chinese\\match-2.png",
+                      "t_ms":  7751
+                  },
+                  {
+                      "step":  "postkey:f3",
+                      "result":  "ok vk=0x72",
+                      "t_ms":  7943
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  8659
+                  },
+                  {
+                      "step":  "shot:match-1-again",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-find-chinese\\match-1-again.png",
+                      "t_ms":  8697
+                  },
+                  {
+                      "step":  "postcombo:shift+f3",
+                      "result":  "ok posted combo (attached=True set=True)",
+                      "t_ms":  8955
+                  },
+                  {
+                      "step":  "wait:600",
+                      "result":  "ok",
+                      "t_ms":  9559
+                  },
+                  {
+                      "step":  "shot:match-2-prev",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-find-chinese\\match-2-prev.png",
+                      "t_ms":  9598
+                  },
+                  {
+                      "step":  "postkey:escape",
+                      "result":  "ok vk=0x1B",
+                      "t_ms":  9794
+                  },
+                  {
+                      "step":  "wait:600",
+                      "result":  "ok",
+                      "t_ms":  10400
+                  },
+                  {
+                      "step":  "shot:find-closed",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-find-chinese\\find-closed.png",
+                      "t_ms":  10448
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-find-chinese"
+}
+
+driver_exit=0

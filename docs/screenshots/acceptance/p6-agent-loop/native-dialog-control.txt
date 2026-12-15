@@ -1,0 +1,13 @@
+control=winforms OpenFileDialog
+pid=10888
+window_count=9
+visible_count=2
+window: class=WindowsForms10.Window.8.app.0.2982183_r13_ad1 title=RW-DLG-CONTROL-OWNER visible=True enabled=False
+window: class=WorkerW title= visible=False enabled=True
+window: class=GDI+ Hook Window Class title=GDI+ Window (powershell.exe) visible=False enabled=True
+window: class=.NET-BroadcastEventWindow.4.0.0.0.2982183.0 title=.NET-BroadcastEventWindow.4.0.0.0.2982183.0 visible=False enabled=True
+window: class=PseudoConsoleWindow title= visible=True enabled=True
+window: class=MSCTFIME UI title=MSCTFIME UI visible=False enabled=False
+window: class=IME title=Default IME visible=False enabled=False
+window: class=IME title=Default IME visible=False enabled=False
+window: class=IME title=Default IME visible=False enabled=False

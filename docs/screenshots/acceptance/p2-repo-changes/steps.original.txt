@@ -1,0 +1,18 @@
+# Phase 2: change groups + badges, click renamed / added / deleted / untracked / unstaged files
+wait:1500
+shot:changes-overview
+click:0.10,0.154
+wait:900
+shot:renamed-file
+click:0.10,0.181
+wait:900
+shot:added-file
+click:0.10,0.264
+wait:900
+shot:deleted-file
+click:0.10,0.320
+wait:900
+shot:untracked-file
+click:0.10,0.238
+wait:900
+shot:main-unstaged

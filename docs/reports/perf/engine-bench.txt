@@ -1,0 +1,14 @@
+engine-bench: start os=windows arch=x86_64 diff_runs=5 syntax_runs=3 decode_runs=5 inline_repeats=20
+engine-bench: generated lines=10000 changed_lines=500 old_bytes=341233 new_bytes=346500 generation_ms=1.32
+engine-bench: diff_inline_word lines=10000 runs=5 warmup_ms=7.02 median_ms=6.61 min_ms=6.35 max_ms=6.91 rows=10200 hunks=500 added=200 deleted=200 modified=300 hunk_row_range_entries=500
+engine-bench: diff_inline_off lines=10000 runs=5 warmup_ms=5.96 median_ms=5.92 min_ms=5.63 max_ms=5.99 rows=10200 hunks=500 added=200 deleted=200 modified=300 hunk_row_range_entries=500
+engine-bench: inline mode=word modified_rows=300 repeats=20 median_ms=0.5942 us_per_row=1.981 checksum=10500
+engine-bench: inline mode=char modified_rows=300 repeats=20 median_ms=0.7634 us_per_row=2.545 checksum=10500
+engine-bench: generated lines=100000 changed_lines=5000 old_bytes=3452330 new_bytes=3507997 generation_ms=11.33
+engine-bench: diff_inline_word lines=100000 runs=5 warmup_ms=169.84 median_ms=168.25 min_ms=164.10 max_ms=185.02 rows=102000 hunks=5000 added=2000 deleted=2000 modified=3000 hunk_row_range_entries=5000
+engine-bench: syntax_init ms=2.74 syntax_name="Rust" scope=source.rust default_theme=base16-ocean.dark
+engine-bench: syntax_10k lines=10000 bytes=341233 runs=3 median_ms=951.67 lines_per_s=10508 mib_per_s=0.34 spans=51000 skipped=false truncated=false
+engine-bench: syntax_100k lines=100000 bytes=3452330 runs=1 median_ms=0.00 spans=0 skipped=true truncated=false note=skipped_by_max_syntax_line_limit_20000
+engine-bench: decode_10k input_bytes=341233 lines=10000 runs=5 decode_bytes_median_ms=0.317 decode_bytes_mib_per_s=1027.2 document_median_ms=0.745 document_mib_per_s=436.9 document_lines_per_s=13424621 checksum=3462330
+engine-bench: decode_100k input_bytes=3452330 lines=100000 runs=5 decode_bytes_median_ms=3.892 decode_bytes_mib_per_s=846.0 document_median_ms=9.313 document_mib_per_s=353.5 document_lines_per_s=10738024 checksum=35023300
+engine-bench: done

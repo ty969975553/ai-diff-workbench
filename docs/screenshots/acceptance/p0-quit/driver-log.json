@@ -1,0 +1,34 @@
+{
+    "pid":  50648,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.07,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:1200",
+                      "result":  "ok",
+                      "t_ms":  4303
+                  },
+                  {
+                      "step":  "shot:before-quit",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p0-quit\\before-quit.png",
+                      "t_ms":  4356
+                  },
+                  {
+                      "step":  "postcombo:ctrl+q",
+                      "result":  "ok posted combo (attached=True set=True)",
+                      "t_ms":  4629
+                  },
+                  {
+                      "step":  "wait:1200",
+                      "result":  "skipped: process exited",
+                      "t_ms":  4629
+                  }
+              ],
+    "exited_on_its_own":  true,
+    "exit_code":  0,
+    "stopped_by_script":  false,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p0-quit"
+}

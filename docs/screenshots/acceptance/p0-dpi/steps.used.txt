@@ -1,0 +1,4 @@
+# Phase 0: 96 DPI baseline (125/150/200% is a manual check per DECISIONS O-2)
+wait:1200
+dpi
+shot:dpi-96

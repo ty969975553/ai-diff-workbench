@@ -1128,12 +1128,17 @@ impl Workbench {
     fn render_center(&self, palette: UiPalette, cx: &mut Context<Self>) -> AnyElement {
         match &self.workspace {
             Workspace::Welcome => self.render_welcome(palette, cx),
-            Workspace::Compare(_) | Workspace::Repo(_) | Workspace::Session(_) => div()
-                .size_full()
-                .min_w(px(0.0))
-                .min_h(px(0.0))
-                .child(self.diff_view.clone())
-                .into_any_element(),
+            Workspace::Compare(_) | Workspace::Repo(_) | Workspace::Session(_) => {
+                if self.current.is_some() {
+                    crate::frame_stats::note_diff_rendered();
+                }
+                div()
+                    .size_full()
+                    .min_w(px(0.0))
+                    .min_h(px(0.0))
+                    .child(self.diff_view.clone())
+                    .into_any_element()
+            }
         }
     }
 }

@@ -1,0 +1,3 @@
+# Encoding fixture scenario: wait for diff load and capture the status bar labels
+wait:1200
+shot:screen

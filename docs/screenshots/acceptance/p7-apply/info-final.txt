@@ -1,0 +1,12 @@
+exit=0
+session id=01a27b28-702b-75da-b8b6-c11f22eeba84 title="应用落地验收" status=Active
+versions=2
+version: label=A id=01a27b28-8a5e-756a-94f8-e01dd3c20cd9 status=Active description="版本 A 基准" snapshot_ref=1abfb4b3b82735083f418cc59fb5309e81d2f265
+version: label=A2 id=01a27b28-a13a-75d0-ae7d-065cef66acbf status=Applied description="基于版本 A 物化目录导入的修改" snapshot_ref=df4cd863e0fa1894a2c56efa5fe9bfbaff16b7d6
+annotations=0
+relations=0
+approval: state=Approved { version_id: VersionId(01a27b28-a13a-75d0-ae7d-065cef66acbf), by: Human { name: "Acceptance Bot" }, at: Timestamp(1797362613309) } approved_version=Some(VersionId(01a27b28-a13a-75d0-ae7d-065cef66acbf))
+apply_history=3
+apply: id=1 version=01a27b28-a13a-75d0-ae7d-065cef66acbf mode=Entire state=undone tx_id=apply-1a27b29402a-18f183ca2f55b018-567c
+apply: id=2 version=01a27b28-a13a-75d0-ae7d-065cef66acbf mode=Files state=undone tx_id=apply-1a27b29e3f3-18f183d3f2886310-cd6c
+apply: id=3 version=01a27b28-a13a-75d0-ae7d-065cef66acbf mode=Hunks state=undone tx_id=apply-1a27b2a936e-18f183de68221378-d610

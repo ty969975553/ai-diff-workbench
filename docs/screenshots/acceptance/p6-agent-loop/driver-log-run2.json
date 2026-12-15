@@ -1,0 +1,169 @@
+{
+    "pid":  28408,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  0.87,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:2500",
+                      "result":  "ok",
+                      "t_ms":  5408
+                  },
+                  {
+                      "step":  "click:0.737,0.02113",
+                      "result":  "ok at client 1031,19",
+                      "t_ms":  5685
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  6598
+                  },
+                  {
+                      "step":  "click:0.0658,0.0934",
+                      "result":  "ok at client 92,84",
+                      "t_ms":  6846
+                  },
+                  {
+                      "step":  "wait:3200",
+                      "result":  "ok",
+                      "t_ms":  10062
+                  },
+                  {
+                      "step":  "click:0.0944,0.2592",
+                      "result":  "ok at client 132,233",
+                      "t_ms":  10313
+                  },
+                  {
+                      "step":  "wait:1800",
+                      "result":  "ok",
+                      "t_ms":  12129
+                  },
+                  {
+                      "step":  "move:0.5718,0.24583",
+                      "result":  "ok at client 800,221",
+                      "t_ms":  12284
+                  },
+                  {
+                      "step":  "wait:500",
+                      "result":  "ok",
+                      "t_ms":  12794
+                  },
+                  {
+                      "step":  "click:0.4850,0.24583",
+                      "result":  "ok at client 679,221",
+                      "t_ms":  13042
+                  },
+                  {
+                      "step":  "wait:1400",
+                      "result":  "ok",
+                      "t_ms":  14452
+                  },
+                  {
+                      "step":  "click:0.8377,0.6296",
+                      "result":  "ok at client 1172,566",
+                      "t_ms":  14696
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  15102
+                  },
+                  {
+                      "step":  "postchar:请为 compute 增加边界说明并保留乘法实现。",
+                      "result":  "ok 25 UTF-16 units",
+                      "t_ms":  15710
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  16112
+                  },
+                  {
+                      "step":  "click:0.9693,0.5862",
+                      "result":  "ok at client 1356,527",
+                      "t_ms":  16358
+                  },
+                  {
+                      "step":  "wait:2600",
+                      "result":  "ok",
+                      "t_ms":  18975
+                  },
+                  {
+                      "step":  "shot:03-created-a",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p6-agent-loop\\03-created-a.png",
+                      "t_ms":  19027
+                  },
+                  {
+                      "step":  "move:0.5718,0.36819",
+                      "result":  "ok at client 800,331",
+                      "t_ms":  19191
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  19596
+                  },
+                  {
+                      "step":  "click:0.4850,0.36819",
+                      "result":  "ok at client 679,331",
+                      "t_ms":  19848
+                  },
+                  {
+                      "step":  "wait:1400",
+                      "result":  "ok",
+                      "t_ms":  21253
+                  },
+                  {
+                      "step":  "wheel:0.85,0.65,-40",
+                      "result":  "ok -40 notches at client 1189,584",
+                      "t_ms":  22671
+                  },
+                  {
+                      "step":  "wait:1000",
+                      "result":  "ok",
+                      "t_ms":  23677
+                  },
+                  {
+                      "step":  "click:0.8377,0.918",
+                      "result":  "ok at client 1172,825",
+                      "t_ms":  23924
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  24325
+                  },
+                  {
+                      "step":  "postchar:这里请改为 n * 4 并补充边界测试。",
+                      "result":  "ok 20 UTF-16 units",
+                      "t_ms":  24895
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  25297
+                  },
+                  {
+                      "step":  "click:0.9685,0.8821",
+                      "result":  "ok at client 1355,793",
+                      "t_ms":  25549
+                  },
+                  {
+                      "step":  "wait:2600",
+                      "result":  "ok",
+                      "t_ms":  28150
+                  },
+                  {
+                      "step":  "shot:04-created-b",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p6-agent-loop\\04-created-b.png",
+                      "t_ms":  28185
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p6-agent-loop"
+}

@@ -5,6 +5,17 @@
 
 ## 2026-12-15
 
+### 统一测试第 1 轮（3a）：测试与找缺陷
+
+12 个 agent，约 3.4 小时，只记录缺陷不修复。测试资产与报告：
+
+- **spec §16 测试矩阵**（[报告](reports/spec16-matrix.md)，`crates/service/tests/spec16_matrix.rs`）：23 项全部用真实 Git 仓库自动化，22 项通过；第 9 项「文件重命名」发现缺陷 MX-01（版本 / 工作区对比把重命名报成新增 + 删除），该测试暂以 `#[ignore]` 标注缺陷编号。AI 固定案例集 3/3 通过。10 万行文件解码 + Diff 0.25–0.33 s。
+- **性能**（[报告](reports/performance.md)，新增 `RW_FRAME_STATS=1` 帧时间统计、`cargo run -p rw-diff-engine --release --example bench`、`cargo run -p rw-service --release --example bench_service`）：1 万行 Diff 滚动 p95 帧时间 17.0–17.4 ms，10 万行虚拟化滚动 p95 16.9–17.2 ms（约 58–60 fps），后台计算期间无超过 100 ms 的帧，满足 spec §14；发现 5 个性能缺陷（整文件语法高亮、缺少 Diff / 高亮缓存、创建会话 5.6 s / 8.3 s 偏慢等）。
+- **真实输入 UI 验收**（[报告](reports/acceptance-ui.md)，`tools/acceptance.ps1`，证据在 `docs/screenshots/acceptance/`）：33 个场景覆盖 Phase 0–7，自动断言全部通过，发现 7 个界面缺陷（比较 / 仓库模式右侧占位不能隐藏、窄窗口布局不可用、版本对比预设重复等）。测试期间工作站锁屏，真实 SendInput、剪贴板读取、原生文件对话框改用等价方式验证，列为人工验收项。
+- **四维对抗复核**（安全、模型合规、算法正确性、运行时与质量）：48 条发现经独立复核者确认（1 条被驳回）。
+- **缺陷汇总**：去重后 54 条（blocker 5、major 33、minor 16），按修复归属分 6 组，见 [缺陷清单](reports/defects-r3a.md)。5 个 blocker：Hunk 级 Apply 破坏换行 / 结尾换行；Apply 预检与提交之间的外部修改会被静默覆盖；快照路径未检查 Windows 大小写冲突与保留名；多轮版本批注重定位遗漏；Original 侧批注按版本快照重定位导致绑错行。
+- **门禁**：`tools/check.ps1 -SkipRelease` 全部通过。
+
 ### 框架第 2b 轮完成：全部功能接入主程序（框架阶段结束）
 
 三个集成步骤依次完成并各自提交：`fc8d7c9`、`c7c0eb3`、`72d0790`。最后一步运行完整门禁 `tools/check.ps1`（含 release 构建）：fmt、clippy `-D warnings`、全部测试、release 构建、禁用依赖扫描、架构依赖规则全部通过。

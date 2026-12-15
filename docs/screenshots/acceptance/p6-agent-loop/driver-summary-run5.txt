@@ -1,0 +1,121 @@
+{
+    "pid":  30120,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  0.87,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:2500",
+                      "result":  "ok",
+                      "t_ms":  5406
+                  },
+                  {
+                      "step":  "click:0.737,0.02113",
+                      "result":  "ok at client 1031,19",
+                      "t_ms":  5684
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  6588
+                  },
+                  {
+                      "step":  "click:0.0658,0.0934",
+                      "result":  "ok at client 92,84",
+                      "t_ms":  6835
+                  },
+                  {
+                      "step":  "wait:3400",
+                      "result":  "ok",
+                      "t_ms":  10249
+                  },
+                  {
+                      "step":  "click:0.08435,0.09232",
+                      "result":  "ok at client 118,83",
+                      "t_ms":  10497
+                  },
+                  {
+                      "step":  "wait:1600",
+                      "result":  "ok",
+                      "t_ms":  12105
+                  },
+                  {
+                      "step":  "shot:09-export-config",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p6-agent-loop\\09-export-config.png",
+                      "t_ms":  12164
+                  },
+                  {
+                      "step":  "postkey:enter",
+                      "result":  "ok vk=0x0D",
+                      "t_ms":  12381
+                  },
+                  {
+                      "step":  "wait:4500",
+                      "result":  "ok",
+                      "t_ms":  16890
+                  },
+                  {
+                      "step":  "shot:10-export-confirm",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p6-agent-loop\\10-export-confirm.png",
+                      "t_ms":  16944
+                  },
+                  {
+                      "step":  "postkey:enter",
+                      "result":  "ok vk=0x0D",
+                      "t_ms":  17140
+                  },
+                  {
+                      "step":  "wait:4800",
+                      "result":  "ok",
+                      "t_ms":  21952
+                  },
+                  {
+                      "step":  "shot:11-export-done",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p6-agent-loop\\11-export-done.png",
+                      "t_ms":  21988
+                  },
+                  {
+                      "step":  "wait:800",
+                      "result":  "ok",
+                      "t_ms":  22805
+                  },
+                  {
+                      "step":  "click:0.2244,0.8343",
+                      "result":  "ok at client 314,750",
+                      "t_ms":  23053
+                  },
+                  {
+                      "step":  "wait:800",
+                      "result":  "ok",
+                      "t_ms":  23871
+                  },
+                  {
+                      "step":  "shot:12-prompt-copied",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p6-agent-loop\\12-prompt-copied.png",
+                      "t_ms":  23922
+                  },
+                  {
+                      "step":  "click:0.7913,0.8343",
+                      "result":  "ok at client 1107,750",
+                      "t_ms":  24167
+                  },
+                  {
+                      "step":  "wait:1200",
+                      "result":  "ok",
+                      "t_ms":  25377
+                  },
+                  {
+                      "step":  "shot:13-export-closed",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p6-agent-loop\\13-export-closed.png",
+                      "t_ms":  25424
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p6-agent-loop"
+}
+
+driver_exit=0

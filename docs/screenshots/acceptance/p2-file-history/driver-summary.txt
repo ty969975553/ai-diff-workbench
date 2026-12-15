@@ -1,0 +1,61 @@
+{
+    "pid":  56272,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.1,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:1500",
+                      "result":  "ok",
+                      "t_ms":  4650
+                  },
+                  {
+                      "step":  "click:0.10,0.238",
+                      "result":  "ok at client 140,214",
+                      "t_ms":  4930
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  5844
+                  },
+                  {
+                      "step":  "click:0.78,0.021",
+                      "result":  "ok at client 1091,19",
+                      "t_ms":  6093
+                  },
+                  {
+                      "step":  "wait:1200",
+                      "result":  "ok",
+                      "t_ms":  7293
+                  },
+                  {
+                      "step":  "shot:file-history",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-file-history\\file-history.png",
+                      "t_ms":  7339
+                  },
+                  {
+                      "step":  "click:0.071,0.130",
+                      "result":  "ok at client 99,117",
+                      "t_ms":  7605
+                  },
+                  {
+                      "step":  "wait:1400",
+                      "result":  "ok",
+                      "t_ms":  9019
+                  },
+                  {
+                      "step":  "shot:file-history-commit-diff",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-file-history\\file-history-commit-diff.png",
+                      "t_ms":  9069
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-file-history"
+}
+
+driver_exit=0

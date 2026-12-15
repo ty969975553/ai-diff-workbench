@@ -1,0 +1,19 @@
+# Phase 1: hunk navigation F7 / Alt+Down / Alt+Up / Shift+F7
+wait:1200
+click:0.30,0.30
+wait:400
+postkey:f7
+wait:600
+shot:f7-hunk1
+postkey:f7
+wait:600
+shot:f7-hunk2
+postcombo:alt+down
+wait:600
+shot:altdown-hunk3
+postcombo:alt+up
+wait:600
+shot:altup-hunk2
+postcombo:shift+f7
+wait:600
+shot:shiftf7-hunk1

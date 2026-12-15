@@ -1,0 +1,101 @@
+{
+    "pid":  55800,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.13,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:1500",
+                      "result":  "ok",
+                      "t_ms":  4687
+                  },
+                  {
+                      "step":  "shot:changes-overview",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-repo-changes\\changes-overview.png",
+                      "t_ms":  4741
+                  },
+                  {
+                      "step":  "click:0.10,0.154",
+                      "result":  "ok at client 140,138",
+                      "t_ms":  5031
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  5938
+                  },
+                  {
+                      "step":  "shot:renamed-file",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-repo-changes\\renamed-file.png",
+                      "t_ms":  5987
+                  },
+                  {
+                      "step":  "click:0.10,0.181",
+                      "result":  "ok at client 140,163",
+                      "t_ms":  6232
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  7136
+                  },
+                  {
+                      "step":  "shot:added-file",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-repo-changes\\added-file.png",
+                      "t_ms":  7172
+                  },
+                  {
+                      "step":  "click:0.10,0.264",
+                      "result":  "ok at client 140,237",
+                      "t_ms":  7416
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  8332
+                  },
+                  {
+                      "step":  "shot:deleted-file",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-repo-changes\\deleted-file.png",
+                      "t_ms":  8371
+                  },
+                  {
+                      "step":  "click:0.10,0.320",
+                      "result":  "ok at client 140,288",
+                      "t_ms":  8630
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  9532
+                  },
+                  {
+                      "step":  "shot:untracked-file",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-repo-changes\\untracked-file.png",
+                      "t_ms":  9570
+                  },
+                  {
+                      "step":  "click:0.10,0.238",
+                      "result":  "ok at client 140,214",
+                      "t_ms":  9828
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  10734
+                  },
+                  {
+                      "step":  "shot:main-unstaged",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-repo-changes\\main-unstaged.png",
+                      "t_ms":  10769
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-repo-changes"
+}
+
+driver_exit=0

@@ -1,0 +1,36 @@
+2026-12-15T19:16:07.456335Z  INFO workbench: review-workbench starting: pid=16848 version=0.0.1 data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p4-annotations-stale-b4efecdb\data human=Acceptance Bot
+2026-12-15T19:16:07.456832Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\Temp\rw-p37-p4-annotations-stale-b4efecdb\data\logs\workbench.log
+2026-12-15T19:16:07.460535Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
+2026-12-15T19:16:07.568768Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
+2026-12-15T19:16:07.783145Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
+2026-12-15T19:16:08.012316Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
+2026-12-15T19:16:08.052931Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
+2026-12-15T19:16:08.053178Z  INFO workbench: workbench initialized: mode=repo path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p4-annotations-stale-b4efecdb\repo data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p4-annotations-stale-b4efecdb\data human=Acceptance Bot
+2026-12-15T19:16:08.059904Z  INFO workbench: first frame rendered: elapsed_ms=603.6 scale_factor=1.00
+2026-12-15T19:16:08.122598Z  INFO workbench: service ready: data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p4-annotations-stale-b4efecdb\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
+2026-12-15T19:16:08.123157Z  INFO workbench: repo open started: gen=1 path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p4-annotations-stale-b4efecdb\repo
+2026-12-15T19:16:08.154394Z  INFO workbench: repo opened: project=repo changes=0 commits=2 head=main
+2026-12-15T19:16:12.896459Z  INFO workbench: repo sessions loaded: count=1
+2026-12-15T19:16:14.058416Z  INFO workbench: session open started: gen=2 session=01a27b21-20a4-7607-a815-4db5d749b2ba
+2026-12-15T19:16:14.068915Z  INFO workbench: session opened: id=01a27b21-20a4-7607-a815-4db5d749b2ba title="批注持久化验收" repo=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p4-annotations-stale-b4efecdb\repo versions=2
+2026-12-15T19:16:14.069222Z  INFO workbench: review snapshot load started: gen=2 session=01a27b21-20a4-7607-a815-4db5d749b2ba epoch=2
+2026-12-15T19:16:14.069384Z  INFO workbench: session compare started: gen=2 session=01a27b21-20a4-7607-a815-4db5d749b2ba comparison=Original ↔ 版本 A2
+2026-12-15T19:16:14.069910Z  INFO workbench: review snapshot loaded: session=01a27b21-20a4-7607-a815-4db5d749b2ba annotations=2 relations=0
+2026-12-15T19:16:14.083467Z  INFO workbench: session compare loaded: session=01a27b21-20a4-7607-a815-4db5d749b2ba comparison=Original ↔ 版本 A2 changed=1 selected=Some("src/main.rs")
+2026-12-15T19:16:14.083829Z  INFO workbench: session diff started: gen=4 session=01a27b21-20a4-7607-a815-4db5d749b2ba left=Original right=Version(VersionId(01a27b21-51de-7158-a093-c5217a240584)) path=src/main.rs kind=Modified keep_scroll=false
+2026-12-15T19:16:14.128157Z  INFO workbench: diff loaded: path=src/main.rs left=Original right=版本 A2 status=Modified binary=false stats="+0 -0 ~4 · 2 Hunk" left_meta="UTF-8 LF" right_meta="UTF-8 LF" eol_note=false
+2026-12-15T19:16:17.577180Z  INFO workbench: ingesting version directory: version=A2
+2026-12-15T19:16:17.577857Z  INFO workbench: version job started: gen=2 task=回收目录修改 session=01a27b21-20a4-7607-a815-4db5d749b2ba
+2026-12-15T19:16:17.610846Z  INFO workbench: version created: session=01a27b21-20a4-7607-a815-4db5d749b2ba label=A3 description="基于版本 A2 物化目录导入的修改"
+2026-12-15T19:16:17.611256Z  INFO workbench: versions reloaded: session=01a27b21-20a4-7607-a815-4db5d749b2ba count=3
+2026-12-15T19:16:17.611439Z  INFO workbench: annotation relocation started: gen=2 session=01a27b21-20a4-7607-a815-4db5d749b2ba from=A2 to=A3
+2026-12-15T19:16:17.611682Z  INFO workbench: session compare started: gen=3 session=01a27b21-20a4-7607-a815-4db5d749b2ba comparison=版本 A2 ↔ 版本 A3
+2026-12-15T19:16:17.614120Z  INFO workbench: session compare loaded: session=01a27b21-20a4-7607-a815-4db5d749b2ba comparison=版本 A2 ↔ 版本 A3 changed=1 selected=Some("src/main.rs")
+2026-12-15T19:16:17.614393Z  INFO workbench: session diff started: gen=5 session=01a27b21-20a4-7607-a815-4db5d749b2ba left=Version(VersionId(01a27b21-51de-7158-a093-c5217a240584)) right=Version(VersionId(01a27b22-5641-730c-934e-eaa36bb2661c)) path=src/main.rs kind=Modified keep_scroll=true
+2026-12-15T19:16:17.627002Z  INFO workbench: annotation relocation outcome: id=01a27b21-a7e6-706e-be25-5e136adc6ee0 relocation=Stale { reason: ContentNotFound, suggestion: Some(Suggestion { start_line: 8, end_line: 8, similarity: 0.75 }) }
+2026-12-15T19:16:17.627346Z  INFO workbench: annotation relocation outcome: id=01a27b21-cd32-7609-a358-6267b19209a1 relocation=Exact { start: 3, end: 4 }
+2026-12-15T19:16:17.627533Z  INFO workbench: annotation relocation completed: session=01a27b21-20a4-7607-a815-4db5d749b2ba from=A2 to=A3 exact=1 moved=0 ambiguous=0 stale=1
+2026-12-15T19:16:17.627698Z  INFO workbench: review snapshot load started: gen=3 session=01a27b21-20a4-7607-a815-4db5d749b2ba epoch=2
+2026-12-15T19:16:17.627927Z  INFO workbench: diff loaded: path=src/main.rs left=版本 A2 right=版本 A3 status=Modified binary=false stats="+0 -0 ~1 · 1 Hunk" left_meta="UTF-8 LF" right_meta="UTF-8 LF" eol_note=false
+2026-12-15T19:16:17.628303Z  INFO workbench: review snapshot loaded: session=01a27b21-20a4-7607-a815-4db5d749b2ba annotations=2 relations=0
+2026-12-15T19:16:22.403404Z  INFO workbench: annotation selected in panel: id=01a27b21-a7e6-706e-be25-5e136adc6ee0

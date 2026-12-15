@@ -1,0 +1,6 @@
+wait:2500
+click:0.737,0.02113
+wait:900
+click:0.0658,0.0934
+wait:3600
+shot:15-after-agent-import

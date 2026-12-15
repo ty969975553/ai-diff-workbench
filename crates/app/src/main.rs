@@ -21,6 +21,7 @@ mod cli;
 mod demo_seed;
 mod dialog_ui;
 mod diff_job;
+mod frame_stats;
 mod input_bar;
 mod logging;
 mod palette_actions;
@@ -49,6 +50,7 @@ use gpui::{AppContext as _, QuitMode, TitlebarOptions, WindowBounds, WindowOptio
 use gpui_kit::TaskExt as _;
 
 fn main() {
+    frame_stats::mark_launch();
     let args: Vec<String> = std::env::args().skip(1).collect();
     match cli::parse_args(args) {
         Ok(cli::CliAction::Help) => {
@@ -129,6 +131,7 @@ fn run_app(options: cli::CliOptions) {
                         window.scale_factor()
                     );
                 });
+                frame_stats::start_frame_loop(window);
                 view
             })
             .detach_and_log_err(cx);

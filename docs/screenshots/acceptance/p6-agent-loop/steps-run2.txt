@@ -1,0 +1,31 @@
+wait:2500
+click:0.737,0.02113
+wait:900
+click:0.0658,0.0934
+wait:3200
+click:0.0944,0.2592
+wait:1800
+move:0.5718,0.24583
+wait:500
+click:0.4850,0.24583
+wait:1400
+click:0.8377,0.6296
+wait:400
+postchar:请为 compute 增加边界说明并保留乘法实现。
+wait:400
+click:0.9693,0.5862
+wait:2600
+shot:03-created-a
+move:0.5718,0.36819
+wait:400
+click:0.4850,0.36819
+wait:1400
+wheel:0.85,0.65,-40
+wait:1000
+click:0.8377,0.918
+wait:400
+postchar:这里请改为 n * 4 并补充边界测试。
+wait:400
+click:0.9685,0.8821
+wait:2600
+shot:04-created-b

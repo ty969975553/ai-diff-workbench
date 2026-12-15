@@ -1,0 +1,7 @@
+# Environment evidence: SendInput steps (unmapped) on this desktop
+wait:1200
+realwheel:0.25,0.5,-6
+key:ctrl+f
+type:abc
+key:ctrl+q
+wait:500

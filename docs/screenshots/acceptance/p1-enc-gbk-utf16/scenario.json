@@ -1,0 +1,25 @@
+{
+    "name":  "p1-enc-gbk-utf16",
+    "timestamp":  "2026-12-16T01:39:39",
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "args":  "\"{FIXDIR}\\gbk_chinese.txt\" \"{FIXDIR}\\utf16le_bom.txt\"",
+    "steps_file":  "p1-enc-gbk-utf16.txt",
+    "input_mode":  "posted",
+    "mapped_steps":  [
+
+                     ],
+    "attempts":  1,
+    "duration_s":  6,
+    "passed":  true,
+    "info_only":  false,
+    "env_limited":  false,
+    "failures":  [
+
+                 ],
+    "notes":  [
+
+              ],
+    "helper_done":  false,
+    "helper_exit":  null,
+    "clipboard_error":  null
+}

@@ -1,0 +1,32 @@
+{
+    "name":  "p1-goto-100k",
+    "timestamp":  "2026-12-16T01:38:55",
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "args":  "\"{FIXDIR}\\before.rs\" \"{FIXDIR}\\after.rs\"",
+    "steps_file":  "p1-goto-100k.txt",
+    "input_mode":  "posted",
+    "mapped_steps":  [
+                         "realwheel:0.45,0.5,-20",
+                         "key:ctrl+g",
+                         "type:98765",
+                         "key:enter",
+                         "key:ctrl+g",
+                         "type:100001",
+                         "key:enter",
+                         "key:escape"
+                     ],
+    "attempts":  1,
+    "duration_s":  15.7,
+    "passed":  true,
+    "info_only":  false,
+    "env_limited":  false,
+    "failures":  [
+
+                 ],
+    "notes":  [
+
+              ],
+    "helper_done":  false,
+    "helper_exit":  null,
+    "clipboard_error":  null
+}

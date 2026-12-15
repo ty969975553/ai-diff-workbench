@@ -1,0 +1,29 @@
+{
+    "name":  "p1-hunk-nav",
+    "timestamp":  "2026-12-16T01:38:28",
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "args":  "--samples",
+    "steps_file":  "p1-hunk-nav.txt",
+    "input_mode":  "posted",
+    "mapped_steps":  [
+                         "key:f7",
+                         "key:f7",
+                         "key:alt+down",
+                         "key:alt+up",
+                         "key:shift+f7"
+                     ],
+    "attempts":  1,
+    "duration_s":  11.2,
+    "passed":  true,
+    "info_only":  false,
+    "env_limited":  false,
+    "failures":  [
+
+                 ],
+    "notes":  [
+
+              ],
+    "helper_done":  false,
+    "helper_exit":  null,
+    "clipboard_error":  null
+}

@@ -1,0 +1,16 @@
+# 100k-line diff: continuous posted WM_MOUSEWHEEL scrolling (8 x 60-notch bursts, ~14 s).
+# Used because this agent session is locked (LockApp/LogonUI owns the foreground window), so
+# ui-driver's foreground-guarded realwheel steps are skipped; see steps-scroll-100k.txt for the
+# realwheel variant to run on an unlocked desktop.
+wait:6000
+shot:100k-before
+wheel:0.45,0.5,-60
+wheel:0.45,0.5,-60
+wheel:0.45,0.5,-60
+wheel:0.45,0.5,-60
+wheel:0.45,0.5,-60
+wheel:0.45,0.5,-60
+wheel:0.45,0.5,-60
+wheel:0.45,0.5,-60
+wait:800
+shot:100k-after

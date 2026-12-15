@@ -1,0 +1,21 @@
+wait:2500
+click:0.737,0.02113
+wait:900
+click:0.0701,0.0612
+wait:700
+postchar:AI 技术评估验收
+wait:300
+postkey:enter
+wait:5000
+click:0.6680,0.06007
+wait:700
+postchar:版本 A 基准
+wait:300
+postkey:enter
+wait:2600
+click:0.9082,0.06007
+wait:2600
+shot:01-a-dir-opened
+click:0.9625,0.06007
+wait:3500
+shot:02-ingested-a2

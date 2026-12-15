@@ -1,0 +1,46 @@
+wait:2500
+shot:01-repo-opened
+click:0.737,0.02113
+wait:900
+shot:02-picker-open
+click:0.0701,0.0612
+wait:700
+shot:03-new-session-form
+postchar:验收会话：版本隔离
+wait:400
+shot:04-title-typed
+postkey:enter
+wait:5000
+shot:05-session-created
+click:0.6680,0.06007
+wait:700
+shot:06-version-form
+postchar:版本 A 基准
+wait:300
+postkey:enter
+wait:2600
+shot:07-version-a-created
+click:0.6680,0.06007
+wait:700
+postchar:方案 B：另辟蹊径
+wait:300
+postkey:enter
+wait:2600
+shot:08-version-b-created
+click:0.2580,0.02113
+wait:1600
+shot:09-version-a-selected
+click:0.9082,0.06007
+wait:2600
+shot:10-a-dir-opened-edited
+click:0.9625,0.06007
+wait:3500
+shot:11-after-ingest-a2
+click:0.7430,0.06007
+wait:700
+shot:12-a3-form
+postchar:版本 A3：继续迭代
+wait:300
+postkey:enter
+wait:2800
+shot:13-version-a3-created

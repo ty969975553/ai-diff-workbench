@@ -1,0 +1,25 @@
+{
+    "name":  "p1-hover-copy",
+    "timestamp":  "2026-12-16T01:39:05",
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "args":  "--samples",
+    "steps_file":  "p1-hover-copy.txt",
+    "input_mode":  "posted",
+    "mapped_steps":  [
+
+                     ],
+    "attempts":  1,
+    "duration_s":  9.1,
+    "passed":  true,
+    "info_only":  false,
+    "env_limited":  true,
+    "failures":  [
+
+                 ],
+    "notes":  [
+                  "clipboard unavailable in this session (OpenClipboard failed: Requested Clipboard operation did not succeed.); copy handler was invoked (app logged \u0027Failed to open clipboard\u0027) but clipboard content needs manual verification"
+              ],
+    "helper_done":  false,
+    "helper_exit":  null,
+    "clipboard_error":  "Requested Clipboard operation did not succeed."
+}

@@ -1,0 +1,66 @@
+{
+    "pid":  33116,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.1,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:1500",
+                      "result":  "ok",
+                      "t_ms":  4653
+                  },
+                  {
+                      "step":  "click:0.052,0.062",
+                      "result":  "ok at client 73,56",
+                      "t_ms":  4934
+                  },
+                  {
+                      "step":  "wait:800",
+                      "result":  "ok",
+                      "t_ms":  5744
+                  },
+                  {
+                      "step":  "shot:history-list",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-history-commit-changes\\history-list.png",
+                      "t_ms":  5800
+                  },
+                  {
+                      "step":  "click:0.071,0.240",
+                      "result":  "ok at client 99,216",
+                      "t_ms":  6052
+                  },
+                  {
+                      "step":  "wait:1100",
+                      "result":  "ok",
+                      "t_ms":  7169
+                  },
+                  {
+                      "step":  "shot:commit-c2-changes",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-history-commit-changes\\commit-c2-changes.png",
+                      "t_ms":  7205
+                  },
+                  {
+                      "step":  "click:0.10,0.210",
+                      "result":  "ok at client 140,189",
+                      "t_ms":  7447
+                  },
+                  {
+                      "step":  "wait:1100",
+                      "result":  "ok",
+                      "t_ms":  8549
+                  },
+                  {
+                      "step":  "shot:commit-c2-file-diff",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-history-commit-changes\\commit-c2-file-diff.png",
+                      "t_ms":  8590
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-history-commit-changes"
+}
+
+driver_exit=0

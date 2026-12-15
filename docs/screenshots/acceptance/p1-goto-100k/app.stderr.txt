@@ -1,0 +1,17 @@
+2026-12-15T17:38:43.693143Z  INFO workbench: review-workbench starting: pid=32280 version=0.0.1 data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-goto-100k-26d35fe4\data human=tengyang
+2026-12-15T17:38:43.696174Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-goto-100k-26d35fe4\data\logs\workbench.log
+2026-12-15T17:38:43.700504Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
+2026-12-15T17:38:43.775130Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
+2026-12-15T17:38:43.997917Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
+2026-12-15T17:38:44.236323Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
+2026-12-15T17:38:44.277813Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
+2026-12-15T17:38:44.278043Z  INFO workbench: workbench initialized: mode=compare left=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-goto-100k-26d35fe4\fixture\before.rs right=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-goto-100k-26d35fe4\fixture\after.rs data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-goto-100k-26d35fe4\data human=tengyang
+2026-12-15T17:38:44.278210Z  INFO workbench: compare started: gen=1 left=file:C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-goto-100k-26d35fe4\fixture\before.rs right=file:C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-goto-100k-26d35fe4\fixture\after.rs
+2026-12-15T17:38:44.285938Z  INFO workbench: first frame rendered: elapsed_ms=592.8 scale_factor=1.00
+2026-12-15T17:38:44.358565Z  INFO workbench: service ready: data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-goto-100k-26d35fe4\data human=tengyang recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
+2026-12-15T17:38:44.456634Z  INFO workbench: diff loaded: path=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p1-goto-100k-26d35fe4\fixture\after.rs left=before.rs right=after.rs status=Modified binary=false stats="+0 -0 ~1200 · 1200 Hunk" left_meta="UTF-8 LF" right_meta="UTF-8 LF" eol_note=false
+2026-12-15T17:38:50.611566Z  INFO workbench: input bar opened: mode=go-to-line
+2026-12-15T17:38:51.757695Z  INFO workbench: go-to-line: line=98765 side=right
+2026-12-15T17:38:53.011157Z  INFO workbench: input bar opened: mode=go-to-line
+2026-12-15T17:38:54.158401Z  INFO workbench: go-to-line rejected: line=100001 max=100000
+2026-12-15T17:38:55.211467Z  INFO workbench: input bar closed

@@ -1,0 +1,100 @@
+2026-12-15T19:13:40.981510Z  INFO workbench: review-workbench starting: pid=38296 version=0.0.1 data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\data human=Acceptance Bot
+2026-12-15T19:13:40.984794Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\data\logs\workbench.log
+2026-12-15T19:13:40.990208Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
+2026-12-15T19:13:41.132162Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
+2026-12-15T19:13:41.352497Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
+2026-12-15T19:13:41.604827Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
+2026-12-15T19:13:41.644941Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
+2026-12-15T19:13:41.645176Z  INFO workbench: workbench initialized: mode=repo path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\repo data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\data human=Acceptance Bot
+2026-12-15T19:13:41.660726Z  INFO workbench: first frame rendered: elapsed_ms=679.2 scale_factor=1.00
+2026-12-15T19:13:41.719332Z  INFO workbench: service ready: data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
+2026-12-15T19:13:41.719630Z  INFO workbench: repo open started: gen=1 path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\repo
+2026-12-15T19:13:41.750749Z  INFO workbench: repo opened: project=repo changes=0 commits=2 head=main
+2026-12-15T19:13:46.497617Z  INFO workbench: repo sessions loaded: count=0
+2026-12-15T19:13:47.705162Z  INFO workbench: new session form opened
+2026-12-15T19:13:49.432739Z  INFO workbench: session create started: gen=2 repo=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\repo title="验收会话：版本隔离"
+2026-12-15T19:13:49.547382Z  INFO workbench: session created: id=01a27b20-13c3-73d8-9b6a-f1b245821768 title="验收会话：版本隔离"
+2026-12-15T19:13:49.548110Z  INFO workbench: session open started: gen=2 session=01a27b20-13c3-73d8-9b6a-f1b245821768
+2026-12-15T19:13:49.559091Z  INFO workbench: session opened: id=01a27b20-13c3-73d8-9b6a-f1b245821768 title="验收会话：版本隔离" repo=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\repo versions=0
+2026-12-15T19:13:49.559332Z  INFO workbench: review snapshot load started: gen=2 session=01a27b20-13c3-73d8-9b6a-f1b245821768 epoch=2
+2026-12-15T19:13:49.559477Z  INFO workbench: session compare started: gen=2 session=01a27b20-13c3-73d8-9b6a-f1b245821768 comparison=Original ↔ 当前工作区
+2026-12-15T19:13:49.559881Z  INFO workbench: review snapshot loaded: session=01a27b20-13c3-73d8-9b6a-f1b245821768 annotations=0 relations=0
+2026-12-15T19:13:49.598832Z  INFO workbench: session compare loaded: session=01a27b20-13c3-73d8-9b6a-f1b245821768 comparison=Original ↔ 当前工作区 changed=0 selected=None
+2026-12-15T19:13:54.766010Z  INFO workbench: new version form opened: parent=Original
+2026-12-15T19:13:56.267298Z  INFO workbench: version job started: gen=2 task=新建版本 session=01a27b20-13c3-73d8-9b6a-f1b245821768
+2026-12-15T19:13:56.280730Z  INFO workbench: version created: session=01a27b20-13c3-73d8-9b6a-f1b245821768 label=A description="版本 A 基准"
+2026-12-15T19:13:56.281106Z  INFO workbench: versions reloaded: session=01a27b20-13c3-73d8-9b6a-f1b245821768 count=1
+2026-12-15T19:13:56.281317Z  INFO workbench: session compare started: gen=3 session=01a27b20-13c3-73d8-9b6a-f1b245821768 comparison=Original ↔ 版本 A
+2026-12-15T19:13:56.283864Z  INFO workbench: session compare loaded: session=01a27b20-13c3-73d8-9b6a-f1b245821768 comparison=Original ↔ 版本 A changed=0 selected=None
+2026-12-15T19:13:59.203135Z  INFO workbench: new version form opened: parent=Original
+2026-12-15T19:14:00.730953Z  INFO workbench: version job started: gen=3 task=新建版本 session=01a27b20-13c3-73d8-9b6a-f1b245821768
+2026-12-15T19:14:00.743301Z  INFO workbench: version created: session=01a27b20-13c3-73d8-9b6a-f1b245821768 label=B description="方案 B：另辟蹊径"
+2026-12-15T19:14:00.743634Z  INFO workbench: versions reloaded: session=01a27b20-13c3-73d8-9b6a-f1b245821768 count=2
+2026-12-15T19:14:00.743814Z  INFO workbench: session compare started: gen=4 session=01a27b20-13c3-73d8-9b6a-f1b245821768 comparison=Original ↔ 版本 B
+2026-12-15T19:14:00.746268Z  INFO workbench: session compare loaded: session=01a27b20-13c3-73d8-9b6a-f1b245821768 comparison=Original ↔ 版本 B changed=0 selected=None
+2026-12-15T19:14:03.677947Z  INFO workbench: version chip selected: 版本 A
+2026-12-15T19:14:03.678175Z  INFO workbench: session compare started: gen=5 session=01a27b20-13c3-73d8-9b6a-f1b245821768 comparison=Original ↔ 版本 A
+2026-12-15T19:14:03.680538Z  INFO workbench: session compare loaded: session=01a27b20-13c3-73d8-9b6a-f1b245821768 comparison=Original ↔ 版本 A changed=0 selected=None
+2026-12-15T19:14:05.583593Z  INFO workbench: opening version directory: version=A
+2026-12-15T19:14:05.583967Z  INFO workbench: version job started: gen=4 task=读取版本目录 session=01a27b20-13c3-73d8-9b6a-f1b245821768
+2026-12-15T19:14:05.584362Z ERROR gpui_platform_windows::clipboard: Failed to open clipboard: 拒绝访问。 (0x80070005)
+2026-12-15T19:14:05.603879Z  INFO workbench: version directory opened: path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\data\versions\01a27b20-13c3-73d8-9b6a-f1b245821768\A
+2026-12-15T19:14:08.473934Z  INFO workbench: ingesting version directory: version=A
+2026-12-15T19:14:08.474275Z  INFO workbench: version job started: gen=5 task=回收目录修改 session=01a27b20-13c3-73d8-9b6a-f1b245821768
+2026-12-15T19:14:08.506054Z  INFO workbench: version created: session=01a27b20-13c3-73d8-9b6a-f1b245821768 label=A2 description="基于版本 A 物化目录导入的修改"
+2026-12-15T19:14:08.506403Z  INFO workbench: versions reloaded: session=01a27b20-13c3-73d8-9b6a-f1b245821768 count=3
+2026-12-15T19:14:08.506558Z  INFO workbench: annotation relocation started: gen=2 session=01a27b20-13c3-73d8-9b6a-f1b245821768 from=A to=A2
+2026-12-15T19:14:08.506735Z  INFO workbench: session compare started: gen=6 session=01a27b20-13c3-73d8-9b6a-f1b245821768 comparison=版本 A ↔ 版本 A2
+2026-12-15T19:14:08.507058Z  INFO workbench: annotation relocation completed: session=01a27b20-13c3-73d8-9b6a-f1b245821768 from=A to=A2 exact=0 moved=0 ambiguous=0 stale=0
+2026-12-15T19:14:08.507238Z  INFO workbench: review snapshot load started: gen=3 session=01a27b20-13c3-73d8-9b6a-f1b245821768 epoch=2
+2026-12-15T19:14:08.507553Z  INFO workbench: review snapshot loaded: session=01a27b20-13c3-73d8-9b6a-f1b245821768 annotations=0 relations=0
+2026-12-15T19:14:08.511471Z  INFO workbench: session compare loaded: session=01a27b20-13c3-73d8-9b6a-f1b245821768 comparison=版本 A ↔ 版本 A2 changed=2 selected=Some("src/added.txt")
+2026-12-15T19:14:08.511712Z  INFO workbench: session diff started: gen=8 session=01a27b20-13c3-73d8-9b6a-f1b245821768 left=Version(VersionId(01a27b20-2e2b-751f-b518-94ca2df6f4de)) right=Version(VersionId(01a27b20-5df2-75c4-a1d8-043aca9647b0)) path=src/added.txt kind=Added keep_scroll=false
+2026-12-15T19:14:08.517483Z  INFO workbench: diff loaded: path=src/added.txt left=版本 A right=版本 A2 status=Added binary=false stats="+1 -0 ~0 · 1 Hunk" left_meta="UTF-8 无换行" right_meta="UTF-8 LF" eol_note=false
+2026-12-15T19:14:12.271377Z  INFO workbench: new version form opened: parent=版本 A2
+2026-12-15T19:14:13.841049Z  INFO workbench: version job started: gen=6 task=新建版本 session=01a27b20-13c3-73d8-9b6a-f1b245821768
+2026-12-15T19:14:13.854597Z  INFO workbench: version created: session=01a27b20-13c3-73d8-9b6a-f1b245821768 label=A3 description="版本 A3：继续迭代"
+2026-12-15T19:14:13.854962Z  INFO workbench: versions reloaded: session=01a27b20-13c3-73d8-9b6a-f1b245821768 count=4
+2026-12-15T19:14:13.855177Z  INFO workbench: annotation relocation started: gen=3 session=01a27b20-13c3-73d8-9b6a-f1b245821768 from=A2 to=A3
+2026-12-15T19:14:13.855429Z  INFO workbench: session compare started: gen=7 session=01a27b20-13c3-73d8-9b6a-f1b245821768 comparison=版本 A2 ↔ 版本 A3
+2026-12-15T19:14:13.855820Z  INFO workbench: annotation relocation completed: session=01a27b20-13c3-73d8-9b6a-f1b245821768 from=A2 to=A3 exact=0 moved=0 ambiguous=0 stale=0
+2026-12-15T19:14:13.855972Z  INFO workbench: review snapshot load started: gen=4 session=01a27b20-13c3-73d8-9b6a-f1b245821768 epoch=2
+2026-12-15T19:14:13.856244Z  INFO workbench: review snapshot loaded: session=01a27b20-13c3-73d8-9b6a-f1b245821768 annotations=0 relations=0
+2026-12-15T19:14:13.860265Z  INFO workbench: session compare loaded: session=01a27b20-13c3-73d8-9b6a-f1b245821768 comparison=版本 A2 ↔ 版本 A3 changed=0 selected=None
+2026-12-15T19:14:18.868287Z  INFO workbench: review-workbench starting: pid=31508 version=0.0.1 data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\data human=Acceptance Bot
+2026-12-15T19:14:18.868740Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\data\logs\workbench.log
+2026-12-15T19:14:18.872610Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
+2026-12-15T19:14:18.962191Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
+2026-12-15T19:14:19.171711Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
+2026-12-15T19:14:19.409310Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
+2026-12-15T19:14:19.448149Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
+2026-12-15T19:14:19.448403Z  INFO workbench: workbench initialized: mode=repo path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\repo data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\data human=Acceptance Bot
+2026-12-15T19:14:19.460556Z  INFO workbench: first frame rendered: elapsed_ms=592.3 scale_factor=1.00
+2026-12-15T19:14:19.524576Z  INFO workbench: service ready: data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
+2026-12-15T19:14:19.524947Z  INFO workbench: repo open started: gen=1 path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\repo
+2026-12-15T19:14:19.557576Z  INFO workbench: repo opened: project=repo changes=0 commits=2 head=main
+2026-12-15T19:14:24.128577Z  INFO workbench: repo sessions loaded: count=1
+2026-12-15T19:14:25.337191Z  INFO workbench: session open started: gen=2 session=01a27b20-13c3-73d8-9b6a-f1b245821768
+2026-12-15T19:14:25.348742Z  INFO workbench: session opened: id=01a27b20-13c3-73d8-9b6a-f1b245821768 title="验收会话：版本隔离" repo=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\repo versions=4
+2026-12-15T19:14:25.348967Z  INFO workbench: review snapshot load started: gen=2 session=01a27b20-13c3-73d8-9b6a-f1b245821768 epoch=2
+2026-12-15T19:14:25.349222Z  INFO workbench: session compare started: gen=2 session=01a27b20-13c3-73d8-9b6a-f1b245821768 comparison=Original ↔ 版本 A3
+2026-12-15T19:14:25.349709Z  INFO workbench: review snapshot loaded: session=01a27b20-13c3-73d8-9b6a-f1b245821768 annotations=0 relations=0
+2026-12-15T19:14:25.354822Z  INFO workbench: session compare loaded: session=01a27b20-13c3-73d8-9b6a-f1b245821768 comparison=Original ↔ 版本 A3 changed=2 selected=Some("src/added.txt")
+2026-12-15T19:14:25.355007Z  INFO workbench: session diff started: gen=4 session=01a27b20-13c3-73d8-9b6a-f1b245821768 left=Original right=Version(VersionId(01a27b20-72d1-7692-8528-30f1efa5e7ad)) path=src/added.txt kind=Added keep_scroll=false
+2026-12-15T19:14:25.364651Z  INFO workbench: diff loaded: path=src/added.txt left=Original right=版本 A3 status=Added binary=false stats="+1 -0 ~0 · 1 Hunk" left_meta="UTF-8 无换行" right_meta="UTF-8 LF" eol_note=false
+2026-12-15T19:14:28.838586Z  INFO workbench: comparison preset clicked: label=Original ↔ A2
+2026-12-15T19:14:28.838888Z  INFO workbench: session compare started: gen=3 session=01a27b20-13c3-73d8-9b6a-f1b245821768 comparison=Original ↔ 版本 A2
+2026-12-15T19:14:28.843317Z  INFO workbench: session compare loaded: session=01a27b20-13c3-73d8-9b6a-f1b245821768 comparison=Original ↔ 版本 A2 changed=2 selected=Some("src/added.txt")
+2026-12-15T19:14:28.843550Z  INFO workbench: session diff started: gen=5 session=01a27b20-13c3-73d8-9b6a-f1b245821768 left=Original right=Version(VersionId(01a27b20-5df2-75c4-a1d8-043aca9647b0)) path=src/added.txt kind=Added keep_scroll=true
+2026-12-15T19:14:28.846357Z  INFO workbench: diff loaded: path=src/added.txt left=Original right=版本 A2 status=Added binary=false stats="+1 -0 ~0 · 1 Hunk" left_meta="UTF-8 无换行" right_meta="UTF-8 LF" eol_note=false
+2026-12-15T19:14:30.960005Z  INFO workbench: comparison preset clicked: label=A ↔ B
+2026-12-15T19:14:30.960322Z  INFO workbench: session compare started: gen=4 session=01a27b20-13c3-73d8-9b6a-f1b245821768 comparison=版本 A2 ↔ 版本 B
+2026-12-15T19:14:30.962816Z  INFO workbench: session compare loaded: session=01a27b20-13c3-73d8-9b6a-f1b245821768 comparison=版本 A2 ↔ 版本 B changed=2 selected=Some("src/added.txt")
+2026-12-15T19:14:30.963074Z  INFO workbench: session diff started: gen=6 session=01a27b20-13c3-73d8-9b6a-f1b245821768 left=Version(VersionId(01a27b20-5df2-75c4-a1d8-043aca9647b0)) right=Version(VersionId(01a27b20-3f9b-71d5-8f23-941cd82999ff)) path=src/added.txt kind=Deleted keep_scroll=true
+2026-12-15T19:14:30.965777Z  INFO workbench: diff loaded: path=src/added.txt left=版本 A2 right=版本 B status=Deleted binary=false stats="+0 -1 ~0 · 1 Hunk" left_meta="UTF-8 LF" right_meta="UTF-8 无换行" eol_note=false
+2026-12-15T19:14:33.066500Z  INFO workbench: comparison preset clicked: label=A2 ↔ A3
+2026-12-15T19:14:33.066868Z  INFO workbench: session compare started: gen=5 session=01a27b20-13c3-73d8-9b6a-f1b245821768 comparison=版本 A2 ↔ 版本 A3
+2026-12-15T19:14:33.069517Z  INFO workbench: session compare loaded: session=01a27b20-13c3-73d8-9b6a-f1b245821768 comparison=版本 A2 ↔ 版本 A3 changed=0 selected=None
+2026-12-15T19:14:35.179760Z  INFO workbench: comparison preset clicked: label=A ↔ A
+2026-12-15T19:14:35.180121Z  INFO workbench: session compare started: gen=6 session=01a27b20-13c3-73d8-9b6a-f1b245821768 comparison=版本 A2 ↔ 版本 A3
+2026-12-15T19:14:35.182651Z  INFO workbench: session compare loaded: session=01a27b20-13c3-73d8-9b6a-f1b245821768 comparison=版本 A2 ↔ 版本 A3 changed=0 selected=None

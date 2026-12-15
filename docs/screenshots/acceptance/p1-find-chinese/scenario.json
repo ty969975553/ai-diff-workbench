@@ -1,0 +1,31 @@
+{
+    "name":  "p1-find-chinese",
+    "timestamp":  "2026-12-16T01:38:40",
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "args":  "--samples",
+    "steps_file":  "p1-find-chinese.txt",
+    "input_mode":  "posted",
+    "mapped_steps":  [
+                         "key:ctrl+f",
+                         "type:中文注释",
+                         "key:enter",
+                         "key:f3",
+                         "key:f3",
+                         "key:shift+f3",
+                         "key:escape"
+                     ],
+    "attempts":  1,
+    "duration_s":  12.1,
+    "passed":  true,
+    "info_only":  false,
+    "env_limited":  false,
+    "failures":  [
+
+                 ],
+    "notes":  [
+
+              ],
+    "helper_done":  false,
+    "helper_exit":  null,
+    "clipboard_error":  null
+}

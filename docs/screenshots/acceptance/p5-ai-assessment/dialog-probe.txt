@@ -1,0 +1,8 @@
+pid=26496
+window_count=6
+window: class=Zed::Window title=AI Code Review Workbench visible=True enabled=False
+window: class=WorkerW title= visible=False enabled=True
+window: class=Zed::PlatformWindow title= visible=False enabled=True
+window: class=MSCTFIME UI title=MSCTFIME UI visible=False enabled=False
+window: class=IME title=Default IME visible=False enabled=False
+window: class=IME title=Default IME visible=False enabled=False

@@ -1,0 +1,23 @@
+# Phase 1: 100k-line pair: scroll, Ctrl+G near the end (98765), then out-of-range (100001)
+wait:2500
+shot:loaded-top
+wheel:0.45,0.5,-20
+wait:700
+shot:after-scroll
+postcombo:ctrl+g
+wait:300
+postchar:98765
+wait:300
+postkey:enter
+wait:1000
+shot:goto-98765
+postcombo:ctrl+g
+wait:300
+postchar:100001
+wait:300
+postkey:enter
+wait:800
+shot:goto-invalid
+postkey:escape
+wait:400
+shot:after-escape

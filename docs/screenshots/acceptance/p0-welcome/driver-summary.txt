@@ -1,0 +1,51 @@
+{
+    "pid":  44908,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.12,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:800",
+                      "result":  "ok",
+                      "t_ms":  3483
+                  },
+                  {
+                      "step":  "shot:welcome",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p0-welcome\\welcome.png",
+                      "t_ms":  3532
+                  },
+                  {
+                      "step":  "dpi",
+                      "result":  "awareness=PerMonitorAware (PerMonitorV2); window_dpi=96; scale=1.00",
+                      "t_ms":  3534
+                  },
+                  {
+                      "step":  "modules",
+                      "result":  "loaded: d3d11.dll, dcomp.dll, dwrite.dll, dxgi.dll, nvwgf2umx.dll",
+                      "t_ms":  3594
+                  },
+                  {
+                      "step":  "click:0.644,0.535",
+                      "result":  "ok at client 901,481",
+                      "t_ms":  3887
+                  },
+                  {
+                      "step":  "wait:2500",
+                      "result":  "ok",
+                      "t_ms":  6394
+                  },
+                  {
+                      "step":  "shot:samples-opened",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p0-welcome\\samples-opened.png",
+                      "t_ms":  6428
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p0-welcome"
+}
+
+driver_exit=0

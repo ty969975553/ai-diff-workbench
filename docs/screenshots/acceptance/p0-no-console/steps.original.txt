@@ -1,0 +1,3 @@
+# Phase 0: release exe startup (PE subsystem + window/console probe are done by the runner)
+wait:1000
+shot:release-startup

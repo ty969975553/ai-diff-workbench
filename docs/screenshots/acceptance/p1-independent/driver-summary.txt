@@ -1,0 +1,66 @@
+{
+    "pid":  4780,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.07,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:1200",
+                      "result":  "ok",
+                      "t_ms":  4304
+                  },
+                  {
+                      "step":  "click:0.387,0.063",
+                      "result":  "ok at client 541,57",
+                      "t_ms":  4597
+                  },
+                  {
+                      "step":  "wait:600",
+                      "result":  "ok",
+                      "t_ms":  5204
+                  },
+                  {
+                      "step":  "shot:independent-start",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-independent\\independent-start.png",
+                      "t_ms":  5253
+                  },
+                  {
+                      "step":  "wheel:0.25,0.5,-10",
+                      "result":  "ok -10 notches at client 350,450",
+                      "t_ms":  5751
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  6466
+                  },
+                  {
+                      "step":  "shot:left-wheel-only",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-independent\\left-wheel-only.png",
+                      "t_ms":  6521
+                  },
+                  {
+                      "step":  "wheel:0.56,0.5,-6",
+                      "result":  "ok -6 notches at client 783,450",
+                      "t_ms":  6870
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  7574
+                  },
+                  {
+                      "step":  "shot:right-wheel-after",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-independent\\right-wheel-after.png",
+                      "t_ms":  7615
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-independent"
+}
+
+driver_exit=0

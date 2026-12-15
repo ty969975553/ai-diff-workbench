@@ -1,0 +1,24 @@
+2026-12-15T17:42:26.611956Z  INFO workbench: review-workbench starting: pid=29468 version=0.0.1 data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p2-commit-compare-42c802f6\data human=Acceptance Bot
+2026-12-15T17:42:26.614941Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\Temp\rw-accept-p2-commit-compare-42c802f6\data\logs\workbench.log
+2026-12-15T17:42:26.619859Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
+2026-12-15T17:42:26.693824Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
+2026-12-15T17:42:26.921081Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
+2026-12-15T17:42:27.163399Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
+2026-12-15T17:42:27.205006Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
+2026-12-15T17:42:27.205207Z  INFO workbench: workbench initialized: mode=repo path=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p2-commit-compare-42c802f6\repo data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p2-commit-compare-42c802f6\data human=Acceptance Bot
+2026-12-15T17:42:27.210966Z  INFO workbench: first frame rendered: elapsed_ms=599.0 scale_factor=1.00
+2026-12-15T17:42:27.282038Z  INFO workbench: service ready: data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p2-commit-compare-42c802f6\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
+2026-12-15T17:42:27.282360Z  INFO workbench: repo open started: gen=1 path=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p2-commit-compare-42c802f6\repo
+2026-12-15T17:42:27.360789Z  INFO workbench: repo opened: project=repo changes=6 commits=4 head=main
+2026-12-15T17:42:27.361042Z  INFO workbench: repo diff started: gen=2 target=head-index:README.md
+2026-12-15T17:42:27.461840Z  INFO workbench: diff loaded: path=README.md left=HEAD right=暂存区 status=Modified binary=false stats="+1 -0 ~2 · 1 Hunk" left_meta="UTF-8 LF" right_meta="UTF-8 LF" eol_note=false
+2026-12-15T17:42:32.069908Z  INFO workbench: commit pick: slot=A commit=73c0e1e selected=Some("73c0e1e")
+2026-12-15T17:42:32.833355Z  INFO workbench: commit pick: slot=B commit=139bf5a selected=Some("139bf5a")
+2026-12-15T17:42:33.936532Z  INFO workbench: compare scope changed: scope=提交 A ↔ 提交 B
+2026-12-15T17:42:33.936880Z  INFO workbench: compare commits started: a=73c0e1ed89eb35078319dce8dbf0441cfeb1767b b=139bf5ab8aae22a4c8ee25abd0acab686c985d20
+2026-12-15T17:42:35.550168Z  INFO workbench: compare file selected: a=73c0e1e b=139bf5a path=src/new_name.txt kind=Renamed
+2026-12-15T17:42:35.550467Z  INFO workbench: repo diff started: gen=3 target=compare-file:src/new_name.txt
+2026-12-15T17:42:35.563561Z  INFO workbench: diff loaded: path=src/new_name.txt left=73c0e1e right=139bf5a status=Renamed binary=false stats="+0 -0 ~0 · 0 Hunk" left_meta="UTF-8 LF" right_meta="UTF-8 LF" eol_note=false
+2026-12-15T17:42:36.950134Z  INFO workbench: compare file selected: a=73c0e1e b=139bf5a path=docs/notes.md kind=Deleted
+2026-12-15T17:42:36.950380Z  INFO workbench: repo diff started: gen=4 target=compare-file:docs/notes.md
+2026-12-15T17:42:36.956783Z  INFO workbench: diff loaded: path=docs/notes.md left=73c0e1e right=139bf5a status=Deleted binary=false stats="+0 -3 ~0 · 1 Hunk" left_meta="UTF-8 LF" right_meta="UTF-8 无换行" eol_note=false

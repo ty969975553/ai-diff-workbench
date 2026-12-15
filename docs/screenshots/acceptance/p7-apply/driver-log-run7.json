@@ -1,0 +1,89 @@
+{
+    "pid":  28500,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  0.88,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:2500",
+                      "result":  "ok",
+                      "t_ms":  5412
+                  },
+                  {
+                      "step":  "click:0.737,0.02113",
+                      "result":  "ok at client 1031,19",
+                      "t_ms":  5690
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  6591
+                  },
+                  {
+                      "step":  "click:0.0658,0.0934",
+                      "result":  "ok at client 92,84",
+                      "t_ms":  6840
+                  },
+                  {
+                      "step":  "wait:3400",
+                      "result":  "ok",
+                      "t_ms":  10246
+                  },
+                  {
+                      "step":  "click:0.3127,0.09232",
+                      "result":  "ok at client 437,83",
+                      "t_ms":  10495
+                  },
+                  {
+                      "step":  "wait:2400",
+                      "result":  "ok",
+                      "t_ms":  12909
+                  },
+                  {
+                      "step":  "shot:29-history-three-rows",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\29-history-three-rows.png",
+                      "t_ms":  12966
+                  },
+                  {
+                      "step":  "click:0.7934,0.5662",
+                      "result":  "ok at client 1110,509",
+                      "t_ms":  13217
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  14120
+                  },
+                  {
+                      "step":  "shot:30-history-three-confirm",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\30-history-three-confirm.png",
+                      "t_ms":  14158
+                  },
+                  {
+                      "step":  "click:0.7498,0.5662",
+                      "result":  "ok at client 1049,509",
+                      "t_ms":  14402
+                  },
+                  {
+                      "step":  "wait:2600",
+                      "result":  "ok",
+                      "t_ms":  17016
+                  },
+                  {
+                      "step":  "shot:31-history-three-undone",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\31-history-three-undone.png",
+                      "t_ms":  17057
+                  },
+                  {
+                      "step":  "wait:400",
+                      "result":  "ok",
+                      "t_ms":  17467
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply"
+}

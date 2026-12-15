@@ -1,0 +1,51 @@
+{
+    "schema":  "rw.agent-result/v1",
+    "package_id":  "pkg-01a27b27-68db-71d3-bdd2-e301e838b32d",
+    "session_id":  "01a27b25-ec19-738b-a932-5cd5dda5df4c",
+    "source_version":  "01a27b26-1d10-768e-8004-51292d783eae",
+    "new_version":  "01a27b27-564b-72b5-ad3e-5fa88d59bb02",
+    "agent":  {
+                  "name":  "p6-sim-agent",
+                  "run_id":  "run-1"
+              },
+    "changes":  [
+                    {
+                        "annotation_id":  "01a27b26-7151-735c-a23d-03377f935fba",
+                        "status":  "modified",
+                        "description":  "已按人工确认补充 compute 的边界注释调整。",
+                        "files":  [
+                                      "src/main.rs"
+                                  ]
+                    },
+                    {
+                        "annotation_id":  "01a27b26-9538-7324-90ef-dee8df2152c2",
+                        "status":  "skipped",
+                        "description":  "人工已接受 AI 驳回，本次跳过该修改。"
+                    }
+                ],
+    "modified_files":  [
+                           "src/main.rs"
+                       ],
+    "deleted_files":  [
+
+                      ],
+    "tests":  [
+                  {
+                      "command":  "cargo test --quiet",
+                      "exit_code":  0,
+                      "output_summary":  "5 passed; 0 failed",
+                      "status":  "passed"
+                  },
+                  {
+                      "command":  "cargo test -- --ignored",
+                      "output_summary":  "not executed by agent"
+                  }
+              ],
+    "unresolved_items":  [
+                             {
+                                 "annotation_id":  "01a27b26-9538-7324-90ef-dee8df2152c2",
+                                 "reason":  "人工已接受 AI 驳回，本次跳过该修改。"
+                             }
+                         ],
+    "notes":  "Agent 模拟：按人工确认实现注释调整并补充边界测试记录"
+}

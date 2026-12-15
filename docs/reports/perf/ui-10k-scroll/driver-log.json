@@ -1,0 +1,99 @@
+{
+    "pid":  47280,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.33,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:10000",
+                      "result":  "ok",
+                      "t_ms":  11881
+                  },
+                  {
+                      "step":  "shot:10k-before-scroll",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\reports\\perf\\ui-10k-scroll\\10k-before-scroll.png",
+                      "t_ms":  11947
+                  },
+                  {
+                      "step":  "realwheel:0.45,0.5,-50",
+                      "result":  "skipped: target could not be brought to the foreground",
+                      "t_ms":  13387
+                  },
+                  {
+                      "step":  "realwheel:0.45,0.5,-50",
+                      "result":  "skipped: target could not be brought to the foreground",
+                      "t_ms":  14775
+                  },
+                  {
+                      "step":  "realwheel:0.45,0.5,-50",
+                      "result":  "skipped: target could not be brought to the foreground",
+                      "t_ms":  16163
+                  },
+                  {
+                      "step":  "realwheel:0.45,0.5,-50",
+                      "result":  "skipped: target could not be brought to the foreground",
+                      "t_ms":  17552
+                  },
+                  {
+                      "step":  "realwheel:0.45,0.5,-50",
+                      "result":  "skipped: target could not be brought to the foreground",
+                      "t_ms":  18939
+                  },
+                  {
+                      "step":  "realwheel:0.45,0.5,-50",
+                      "result":  "skipped: target could not be brought to the foreground",
+                      "t_ms":  20322
+                  },
+                  {
+                      "step":  "shot:10k-after-realwheel",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\reports\\perf\\ui-10k-scroll\\10k-after-realwheel.png",
+                      "t_ms":  20378
+                  },
+                  {
+                      "step":  "wheel:0.45,0.5,-50",
+                      "result":  "ok -50 notches at client 630,450",
+                      "t_ms":  22095
+                  },
+                  {
+                      "step":  "wheel:0.45,0.5,-50",
+                      "result":  "ok -50 notches at client 630,450",
+                      "t_ms":  23777
+                  },
+                  {
+                      "step":  "wheel:0.45,0.5,-50",
+                      "result":  "ok -50 notches at client 630,450",
+                      "t_ms":  25480
+                  },
+                  {
+                      "step":  "wheel:0.45,0.5,-50",
+                      "result":  "ok -50 notches at client 630,450",
+                      "t_ms":  27178
+                  },
+                  {
+                      "step":  "wheel:0.45,0.5,-50",
+                      "result":  "ok -50 notches at client 630,450",
+                      "t_ms":  28879
+                  },
+                  {
+                      "step":  "wheel:0.45,0.5,-50",
+                      "result":  "ok -50 notches at client 630,450",
+                      "t_ms":  30624
+                  },
+                  {
+                      "step":  "wait:600",
+                      "result":  "ok",
+                      "t_ms":  31231
+                  },
+                  {
+                      "step":  "shot:10k-after-posted",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\reports\\perf\\ui-10k-scroll\\10k-after-posted.png",
+                      "t_ms":  31272
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\reports\\perf\\ui-10k-scroll"
+}

@@ -1,0 +1,11 @@
+# Phase 2: history list (4 commits), select commit c2, open src/main.rs in that commit
+wait:1500
+click:0.052,0.062
+wait:800
+shot:history-list
+click:0.071,0.240
+wait:1100
+shot:commit-c2-changes
+click:0.10,0.210
+wait:1100
+shot:commit-c2-file-diff

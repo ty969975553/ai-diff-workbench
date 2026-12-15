@@ -1,0 +1,59 @@
+{
+    "pid":  52212,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.09,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:1500",
+                      "result":  "ok",
+                      "t_ms":  4629
+                  },
+                  {
+                      "step":  "click:0.10,0.238",
+                      "result":  "ok at client 140,214",
+                      "t_ms":  4924
+                  },
+                  {
+                      "step":  "wait:2500",
+                      "result":  "ok",
+                      "t_ms":  7432
+                  },
+                  {
+                      "step":  "shot:before-f5",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-f5-refresh\\before-f5.png",
+                      "t_ms":  7478
+                  },
+                  {
+                      "step":  "wait:1200",
+                      "result":  "ok",
+                      "t_ms":  8690
+                  },
+                  {
+                      "step":  "shot:still-before-f5",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-f5-refresh\\still-before-f5.png",
+                      "t_ms":  8726
+                  },
+                  {
+                      "step":  "postkey:f5",
+                      "result":  "ok vk=0x74",
+                      "t_ms":  8939
+                  },
+                  {
+                      "step":  "wait:3000",
+                      "result":  "ok",
+                      "t_ms":  11949
+                  },
+                  {
+                      "step":  "shot:after-f5",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-f5-refresh\\after-f5.png",
+                      "t_ms":  12024
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-f5-refresh"
+}

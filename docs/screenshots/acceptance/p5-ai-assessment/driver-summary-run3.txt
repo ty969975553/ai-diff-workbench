@@ -1,0 +1,86 @@
+{
+    "pid":  36876,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.12,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:2500",
+                      "result":  "ok",
+                      "t_ms":  5651
+                  },
+                  {
+                      "step":  "click:0.737,0.02113",
+                      "result":  "ok at client 1031,19",
+                      "t_ms":  5929
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  6847
+                  },
+                  {
+                      "step":  "click:0.0658,0.0934",
+                      "result":  "ok at client 92,84",
+                      "t_ms":  7098
+                  },
+                  {
+                      "step":  "wait:3400",
+                      "result":  "ok",
+                      "t_ms":  10515
+                  },
+                  {
+                      "step":  "shot:17-assessments-loaded",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\17-assessments-loaded.png",
+                      "t_ms":  10575
+                  },
+                  {
+                      "step":  "click:0.7806,0.3610",
+                      "result":  "ok at client 1092,325",
+                      "t_ms":  10823
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  11535
+                  },
+                  {
+                      "step":  "wheel:0.85,0.65,-7",
+                      "result":  "ok -7 notches at client 1189,584",
+                      "t_ms":  11939
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  12841
+                  },
+                  {
+                      "step":  "shot:18-verdict-accepted",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\18-verdict-accepted.png",
+                      "t_ms":  12886
+                  },
+                  {
+                      "step":  "click:0.7262,0.7353",
+                      "result":  "ok at client 1016,661",
+                      "t_ms":  13136
+                  },
+                  {
+                      "step":  "wait:1800",
+                      "result":  "ok",
+                      "t_ms":  14943
+                  },
+                  {
+                      "step":  "shot:19-decision-agreed",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\19-decision-agreed.png",
+                      "t_ms":  14983
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment"
+}
+
+driver_exit=0

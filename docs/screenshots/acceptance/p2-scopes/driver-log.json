@@ -1,0 +1,79 @@
+{
+    "pid":  47972,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.1,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:1500",
+                      "result":  "ok",
+                      "t_ms":  4646
+                  },
+                  {
+                      "step":  "click:0.10,0.238",
+                      "result":  "ok at client 140,214",
+                      "t_ms":  4928
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  5842
+                  },
+                  {
+                      "step":  "shot:index-worktree",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-scopes\\index-worktree.png",
+                      "t_ms":  5905
+                  },
+                  {
+                      "step":  "click:0.166,0.021",
+                      "result":  "ok at client 232,19",
+                      "t_ms":  6156
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  7064
+                  },
+                  {
+                      "step":  "shot:head-worktree",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-scopes\\head-worktree.png",
+                      "t_ms":  7109
+                  },
+                  {
+                      "step":  "click:0.237,0.021",
+                      "result":  "ok at client 332,19",
+                      "t_ms":  7362
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  8268
+                  },
+                  {
+                      "step":  "shot:head-index",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-scopes\\head-index.png",
+                      "t_ms":  8311
+                  },
+                  {
+                      "step":  "click:0.306,0.021",
+                      "result":  "ok at client 428,19",
+                      "t_ms":  8563
+                  },
+                  {
+                      "step":  "wait:900",
+                      "result":  "ok",
+                      "t_ms":  9466
+                  },
+                  {
+                      "step":  "shot:index-worktree-back",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-scopes\\index-worktree-back.png",
+                      "t_ms":  9509
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-scopes"
+}

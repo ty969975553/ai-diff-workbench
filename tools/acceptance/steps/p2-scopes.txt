@@ -1,0 +1,14 @@
+# Phase 2: HEAD<->worktree / HEAD<->index / index<->worktree scope switching on src/main.rs
+wait:1500
+click:0.10,0.238
+wait:900
+shot:index-worktree
+click:0.166,0.021
+wait:900
+shot:head-worktree
+click:0.237,0.021
+wait:900
+shot:head-index
+click:0.306,0.021
+wait:900
+shot:index-worktree-back

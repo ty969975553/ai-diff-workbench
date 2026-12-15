@@ -1,0 +1,99 @@
+{
+    "pid":  29468,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  1.09,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:1500",
+                      "result":  "ok",
+                      "t_ms":  4641
+                  },
+                  {
+                      "step":  "click:0.052,0.062",
+                      "result":  "ok at client 73,56",
+                      "t_ms":  4917
+                  },
+                  {
+                      "step":  "wait:800",
+                      "result":  "ok",
+                      "t_ms":  5732
+                  },
+                  {
+                      "step":  "click:0.18,0.279",
+                      "result":  "ok at client 252,251",
+                      "t_ms":  5982
+                  },
+                  {
+                      "step":  "wait:500",
+                      "result":  "ok",
+                      "t_ms":  6496
+                  },
+                  {
+                      "step":  "click:0.199,0.138",
+                      "result":  "ok at client 278,124",
+                      "t_ms":  6743
+                  },
+                  {
+                      "step":  "wait:800",
+                      "result":  "ok",
+                      "t_ms":  7551
+                  },
+                  {
+                      "step":  "shot:picks-set",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-commit-compare\\picks-set.png",
+                      "t_ms":  7599
+                  },
+                  {
+                      "step":  "click:0.391,0.021",
+                      "result":  "ok at client 547,19",
+                      "t_ms":  7848
+                  },
+                  {
+                      "step":  "wait:1300",
+                      "result":  "ok",
+                      "t_ms":  9166
+                  },
+                  {
+                      "step":  "shot:commit-pair-list",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-commit-compare\\commit-pair-list.png",
+                      "t_ms":  9209
+                  },
+                  {
+                      "step":  "click:0.10,0.244",
+                      "result":  "ok at client 140,219",
+                      "t_ms":  9461
+                  },
+                  {
+                      "step":  "wait:1100",
+                      "result":  "ok",
+                      "t_ms":  10566
+                  },
+                  {
+                      "step":  "shot:renamed-identical",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-commit-compare\\renamed-identical.png",
+                      "t_ms":  10609
+                  },
+                  {
+                      "step":  "click:0.10,0.137",
+                      "result":  "ok at client 140,123",
+                      "t_ms":  10874
+                  },
+                  {
+                      "step":  "wait:1100",
+                      "result":  "ok",
+                      "t_ms":  11980
+                  },
+                  {
+                      "step":  "shot:deleted-file-diff",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-commit-compare\\deleted-file-diff.png",
+                      "t_ms":  12037
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-commit-compare"
+}

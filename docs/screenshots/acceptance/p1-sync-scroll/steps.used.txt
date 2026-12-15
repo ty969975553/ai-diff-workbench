@@ -1,0 +1,9 @@
+# Phase 1: default synchronized side-by-side scrolling with real wheel on left then right pane
+wait:1200
+shot:before-scroll
+wheel:0.25,0.5,-10
+wait:700
+shot:after-left-wheel
+wheel:0.56,0.5,-10
+wait:700
+shot:after-right-wheel

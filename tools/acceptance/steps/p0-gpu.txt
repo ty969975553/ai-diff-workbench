@@ -1,0 +1,4 @@
+# Phase 0: loaded graphics modules + GPU / Direct3D log lines + status bar GPU name
+wait:1200
+modules
+shot:gpu-status

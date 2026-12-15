@@ -1,0 +1,12 @@
+# (g) long line horizontal scroll with --demo-lines 100000
+wait:1500
+key:ctrl+g
+wait:300
+type:1000
+wait:200
+key:enter
+wait:500
+shot:long-line-start
+hwheel:0.25,0.5,118
+wait:500
+shot:long-line-shifted

@@ -1,0 +1,28 @@
+== line diff ==
+machine: windows threads=16 (process RSS/peak: 4.5/4.5 MiB)
+
+-- 10000 lines, 451 changed (~4.5%), old 276 KiB / new 279 KiB --
+  raw core diff (line tokens incl. \n + postprocess_lines/indent):
+    gix-imara-diff Histogram:     1.05 ms  (435 hunks)
+    gix-imara-diff Myers:         1.40 ms  (435 hunks)
+    imara-diff 0.2 Histogram:     1.38 ms  (435 hunks)
+  our engine, no inline (split+intern+diff+postprocess+context+alignment+hunk ids):
+    exact:                  5.32 ms  (328 hunks, 3212 lines)
+    ignore_whitespace:      7.61 ms  (+42.9% vs exact, 328 hunks)
+  our engine, full default options (Word inline, similarity pairing):
+    full:                   6.23 ms  (328 hunks, 3212 hunk lines, 2785 sbs rows, 427 modified rows, 641 lines with inline hits)
+  whitespace-only stress (trailing spaces on every line): exact hunks=1, ignore_whitespace hunks=0
+
+-- 100000 lines, 4727 changed (~4.7%), old 2798 KiB / new 2821 KiB --
+  raw core diff (line tokens incl. \n + postprocess_lines/indent):
+    gix-imara-diff Histogram:    13.31 ms  (4508 hunks)
+    gix-imara-diff Myers:        16.00 ms  (4508 hunks)
+    imara-diff 0.2 Histogram:    16.86 ms  (4508 hunks)
+  our engine, no inline (split+intern+diff+postprocess+context+alignment+hunk ids):
+    exact:                 57.67 ms  (3352 hunks, 33423 lines)
+    ignore_whitespace:     80.68 ms  (+39.9% vs exact, 3352 hunks)
+  our engine, full default options (Word inline, similarity pairing):
+    full:                  65.20 ms  (3352 hunks, 33423 hunk lines, 28898 sbs rows, 4525 modified rows, 6942 lines with inline hits)
+  whitespace-only stress (trailing spaces on every line): exact hunks=1, ignore_whitespace hunks=0
+
+process memory after line phase: RSS 6.1 MiB, peak 109.3 MiB

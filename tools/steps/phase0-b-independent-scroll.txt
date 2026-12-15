@@ -1,0 +1,9 @@
+# (b) independent scrolling: real wheel on LEFT pane, posted wheel on RIGHT pane
+wait:700
+shot:01-start
+realwheel:0.25,0.5,-8
+wait:350
+shot:02-left-scrolled
+wheel:0.75,0.5,-15
+wait:350
+shot:03-right-scrolled

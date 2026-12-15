@@ -1,0 +1,6 @@
+// 用户服务：处理登录与权限校验
+pub fn greet(name: &str) -> String {
+    // 返回问候语：这一行特意写得很长，用来验证最长行按字符而不是字节计数
+    let prefix = "你好，世界！";
+    format!("{prefix}, {name} 🚀")
+}

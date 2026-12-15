@@ -1,0 +1,54 @@
+{
+    "pid":  52784,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  0.67,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  3415
+                  },
+                  {
+                      "step":  "shot:01-start",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\independent-scroll\\01-start.png",
+                      "t_ms":  3473
+                  },
+                  {
+                      "step":  "realwheel:0.25,0.5,-8",
+                      "result":  "ok -8 notches at screen 930,708",
+                      "t_ms":  4095
+                  },
+                  {
+                      "step":  "wait:350",
+                      "result":  "ok",
+                      "t_ms":  4448
+                  },
+                  {
+                      "step":  "shot:02-left-scrolled",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\independent-scroll\\02-left-scrolled.png",
+                      "t_ms":  4486
+                  },
+                  {
+                      "step":  "wheel:0.75,0.5,-15",
+                      "result":  "ok -15 notches at client 1049,450",
+                      "t_ms":  5126
+                  },
+                  {
+                      "step":  "wait:350",
+                      "result":  "ok",
+                      "t_ms":  5482
+                  },
+                  {
+                      "step":  "shot:03-right-scrolled",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\independent-scroll\\03-right-scrolled.png",
+                      "t_ms":  5520
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\independent-scroll"
+}

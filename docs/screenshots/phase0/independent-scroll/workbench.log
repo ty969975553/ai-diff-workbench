@@ -1,0 +1,36 @@
+2026-12-15T12:37:06.944748Z  INFO workbench: review-workbench starting: pid=52784 version=0.0.1
+2026-12-15T12:37:06.948131Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\ReviewWorkbench\logs\workbench.log
+2026-12-15T12:37:06.952541Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
+2026-12-15T12:37:07.039206Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
+2026-12-15T12:37:07.258018Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
+2026-12-15T12:37:07.485766Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
+2026-12-15T12:37:07.534195Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
+2026-12-15T12:37:07.534407Z  INFO workbench: workbench initialized: mode=builtin-samples
+2026-12-15T12:37:07.534555Z  INFO workbench: load started: pane=LEFT gen=1 request=kind=sample name=original.rs name=original.rs
+2026-12-15T12:37:07.534678Z  INFO workbench: load started: pane=RIGHT gen=1 request=kind=sample name=modified.rs name=modified.rs
+2026-12-15T12:37:07.540835Z  INFO workbench: file loaded: pane=LEFT gen=1 request=kind=sample name=original.rs name=original.rs encoding=UTF-8 bom=false guessed=false eol=LF lines=4995 bytes=119071 load_ms=0.5
+2026-12-15T12:37:07.541110Z  INFO workbench: file loaded: pane=RIGHT gen=1 request=kind=sample name=modified.rs name=modified.rs encoding=UTF-8 bom=false guessed=false eol=LF lines=5101 bytes=123899 load_ms=0.5
+2026-12-15T12:37:07.546625Z  INFO workbench: first frame rendered: elapsed_ms=601.9 scale_factor=1.00
+2026-12-15T12:37:10.486953Z  INFO workbench: pane scrolled: pane=LEFT top_row=3 top_line=4 h_offset=0.0 horizontal=false
+2026-12-15T12:37:10.516606Z  INFO workbench: pane scrolled: pane=LEFT top_row=7 top_line=8 h_offset=0.0 horizontal=false
+2026-12-15T12:37:10.546606Z  INFO workbench: pane scrolled: pane=LEFT top_row=10 top_line=11 h_offset=0.0 horizontal=false
+2026-12-15T12:37:10.577291Z  INFO workbench: pane scrolled: pane=LEFT top_row=14 top_line=15 h_offset=0.0 horizontal=false
+2026-12-15T12:37:10.608246Z  INFO workbench: pane scrolled: pane=LEFT top_row=17 top_line=18 h_offset=0.0 horizontal=false
+2026-12-15T12:37:10.640129Z  INFO workbench: pane scrolled: pane=LEFT top_row=21 top_line=22 h_offset=0.0 horizontal=false
+2026-12-15T12:37:10.670663Z  INFO workbench: pane scrolled: pane=LEFT top_row=24 top_line=25 h_offset=0.0 horizontal=false
+2026-12-15T12:37:10.701729Z  INFO workbench: pane scrolled: pane=LEFT top_row=28 top_line=29 h_offset=0.0 horizontal=false
+2026-12-15T12:37:11.425614Z  INFO workbench: pane scrolled: pane=RIGHT top_row=3 top_line=4 h_offset=0.0 horizontal=false
+2026-12-15T12:37:11.455938Z  INFO workbench: pane scrolled: pane=RIGHT top_row=7 top_line=8 h_offset=0.0 horizontal=false
+2026-12-15T12:37:11.486685Z  INFO workbench: pane scrolled: pane=RIGHT top_row=10 top_line=11 h_offset=0.0 horizontal=false
+2026-12-15T12:37:11.503373Z  INFO workbench: pane scrolled: pane=RIGHT top_row=14 top_line=15 h_offset=0.0 horizontal=false
+2026-12-15T12:37:11.534842Z  INFO workbench: pane scrolled: pane=RIGHT top_row=17 top_line=18 h_offset=0.0 horizontal=false
+2026-12-15T12:37:11.565875Z  INFO workbench: pane scrolled: pane=RIGHT top_row=21 top_line=22 h_offset=0.0 horizontal=false
+2026-12-15T12:37:11.596632Z  INFO workbench: pane scrolled: pane=RIGHT top_row=24 top_line=25 h_offset=0.0 horizontal=false
+2026-12-15T12:37:11.627770Z  INFO workbench: pane scrolled: pane=RIGHT top_row=28 top_line=29 h_offset=0.0 horizontal=false
+2026-12-15T12:37:11.657243Z  INFO workbench: pane scrolled: pane=RIGHT top_row=31 top_line=32 h_offset=0.0 horizontal=false
+2026-12-15T12:37:11.688258Z  INFO workbench: pane scrolled: pane=RIGHT top_row=35 top_line=36 h_offset=0.0 horizontal=false
+2026-12-15T12:37:11.718961Z  INFO workbench: pane scrolled: pane=RIGHT top_row=39 top_line=40 h_offset=0.0 horizontal=false
+2026-12-15T12:37:11.748933Z  INFO workbench: pane scrolled: pane=RIGHT top_row=42 top_line=43 h_offset=0.0 horizontal=false
+2026-12-15T12:37:11.778915Z  INFO workbench: pane scrolled: pane=RIGHT top_row=46 top_line=47 h_offset=0.0 horizontal=false
+2026-12-15T12:37:11.810365Z  INFO workbench: pane scrolled: pane=RIGHT top_row=49 top_line=50 h_offset=0.0 horizontal=false
+2026-12-15T12:37:11.841011Z  INFO workbench: pane scrolled: pane=RIGHT top_row=53 top_line=54 h_offset=0.0 horizontal=false

@@ -1,0 +1,19 @@
+2026-12-15T12:37:24.486797Z  INFO workbench: review-workbench starting: pid=20856 version=0.0.1
+2026-12-15T12:37:24.489874Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\ReviewWorkbench\logs\workbench.log
+2026-12-15T12:37:24.494301Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
+2026-12-15T12:37:24.559077Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
+2026-12-15T12:37:24.771053Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
+2026-12-15T12:37:25.004147Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
+2026-12-15T12:37:25.053700Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
+2026-12-15T12:37:25.053902Z  INFO workbench: workbench initialized: mode=demo lines=100000
+2026-12-15T12:37:25.054044Z  INFO workbench: load started: pane=LEFT gen=1 request=kind=demo lines=100000 variant=original name=demo-original.txt
+2026-12-15T12:37:25.054179Z  INFO workbench: load started: pane=RIGHT gen=1 request=kind=demo lines=100000 variant=modified name=demo-modified.txt
+2026-12-15T12:37:25.063514Z  INFO workbench: first frame rendered: elapsed_ms=576.7 scale_factor=1.00
+2026-12-15T12:37:25.079814Z  INFO workbench: file loaded: pane=LEFT gen=1 request=kind=demo lines=100000 variant=original name=demo-original.txt encoding=UTF-8 bom=false guessed=false eol=LF lines=100000 bytes=4697821 load_ms=20.2
+2026-12-15T12:37:25.081375Z  INFO workbench: file loaded: pane=RIGHT gen=1 request=kind=demo lines=100000 variant=modified name=demo-modified.txt encoding=UTF-8 bom=false guessed=false eol=LF lines=100000 bytes=4861397 load_ms=21.7
+2026-12-15T12:37:28.679498Z  INFO workbench: input bar opened: mode=go-to-line pane=LEFT lines=100000
+2026-12-15T12:37:29.744876Z  INFO workbench: go-to-line: pane=LEFT line=54321 input="54321"
+2026-12-15T12:37:29.745090Z  INFO workbench: input bar closed: go-to-line applied; focus pane=LEFT
+2026-12-15T12:37:30.412794Z  INFO workbench: input bar opened: mode=go-to-line pane=LEFT lines=100000
+2026-12-15T12:37:31.420964Z  INFO workbench: go-to-line rejected: pane=LEFT input="999999" error=行号超出范围：999999（有效范围 1..=100000）
+2026-12-15T12:37:31.996183Z  INFO workbench: input bar closed: focus returned to pane=LEFT

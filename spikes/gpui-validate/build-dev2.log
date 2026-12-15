@@ -1,0 +1,7 @@
+   Compiling gpui-validate v0.1.0 (E:\codex_ws\ai-diff-rs\spikes\gpui-validate)
+    Finished `dev` profile [optimized + debuginfo] target(s) in 9.13s
+
+real	0m9.316s
+user	0m0.030s
+sys	0m0.046s
+EXIT=0

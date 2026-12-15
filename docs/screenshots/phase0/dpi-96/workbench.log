@@ -1,0 +1,13 @@
+2026-12-15T12:42:56.184574Z  INFO workbench: review-workbench starting: pid=14224 version=0.0.1
+2026-12-15T12:42:56.187751Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\ReviewWorkbench\logs\workbench.log
+2026-12-15T12:42:56.192557Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
+2026-12-15T12:42:56.269195Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
+2026-12-15T12:42:56.489965Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
+2026-12-15T12:42:56.720742Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
+2026-12-15T12:42:56.788097Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
+2026-12-15T12:42:56.788310Z  INFO workbench: workbench initialized: mode=builtin-samples
+2026-12-15T12:42:56.788457Z  INFO workbench: load started: pane=LEFT gen=1 request=kind=sample name=original.rs name=original.rs
+2026-12-15T12:42:56.788582Z  INFO workbench: load started: pane=RIGHT gen=1 request=kind=sample name=modified.rs name=modified.rs
+2026-12-15T12:42:56.794158Z  INFO workbench: file loaded: pane=LEFT gen=1 request=kind=sample name=original.rs name=original.rs encoding=UTF-8 bom=false guessed=false eol=LF lines=4995 bytes=119071 load_ms=0.4
+2026-12-15T12:42:56.794327Z  INFO workbench: file loaded: pane=RIGHT gen=1 request=kind=sample name=modified.rs name=modified.rs encoding=UTF-8 bom=false guessed=false eol=LF lines=5101 bytes=123899 load_ms=0.4
+2026-12-15T12:42:56.803014Z  INFO workbench: first frame rendered: elapsed_ms=618.5 scale_factor=1.00

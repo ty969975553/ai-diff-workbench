@@ -1,0 +1,13 @@
+2026-12-15T12:38:40.070181Z  INFO workbench: review-workbench starting: pid=53912 version=0.0.1
+2026-12-15T12:38:40.073518Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\ReviewWorkbench\logs\workbench.log
+2026-12-15T12:38:40.077928Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
+2026-12-15T12:38:40.165738Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
+2026-12-15T12:38:40.382741Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
+2026-12-15T12:38:40.612177Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
+2026-12-15T12:38:40.663995Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
+2026-12-15T12:38:40.664197Z  INFO workbench: workbench initialized: mode=two-files left=crates/diff-engine/tests/fixtures/gbk_chinese.txt right=crates/diff-engine/tests/fixtures/utf16le_bom.txt
+2026-12-15T12:38:40.664339Z  INFO workbench: load started: pane=LEFT gen=1 request=kind=file path=crates/diff-engine/tests/fixtures/gbk_chinese.txt name=gbk_chinese.txt
+2026-12-15T12:38:40.664471Z  INFO workbench: load started: pane=RIGHT gen=1 request=kind=file path=crates/diff-engine/tests/fixtures/utf16le_bom.txt name=utf16le_bom.txt
+2026-12-15T12:38:40.670368Z  INFO workbench: file loaded: pane=RIGHT gen=1 request=kind=file path=crates/diff-engine/tests/fixtures/utf16le_bom.txt name=utf16le_bom.txt encoding=UTF-16LE bom=true guessed=false eol=LF lines=4 bytes=90 load_ms=0.4
+2026-12-15T12:38:40.670556Z  INFO workbench: file loaded: pane=LEFT gen=1 request=kind=file path=crates/diff-engine/tests/fixtures/gbk_chinese.txt name=gbk_chinese.txt encoding=GB18030/GBK bom=false guessed=true eol=LF lines=3 bytes=120 load_ms=0.5
+2026-12-15T12:38:40.680281Z  INFO workbench: first frame rendered: elapsed_ms=610.1 scale_factor=1.00

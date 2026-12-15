@@ -1,0 +1,3 @@
+# CLI: two real Rust source files
+wait:700
+shot:source-files

@@ -1,0 +1,99 @@
+{
+    "pid":  20856,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  0.67,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:1500",
+                      "result":  "ok",
+                      "t_ms":  4218
+                  },
+                  {
+                      "step":  "key:ctrl+g",
+                      "result":  "ok",
+                      "t_ms":  4402
+                  },
+                  {
+                      "step":  "wait:300",
+                      "result":  "ok",
+                      "t_ms":  4713
+                  },
+                  {
+                      "step":  "type:54321",
+                      "result":  "ok",
+                      "t_ms":  5039
+                  },
+                  {
+                      "step":  "wait:250",
+                      "result":  "ok",
+                      "t_ms":  5302
+                  },
+                  {
+                      "step":  "key:enter",
+                      "result":  "ok",
+                      "t_ms":  5456
+                  },
+                  {
+                      "step":  "wait:450",
+                      "result":  "ok",
+                      "t_ms":  5921
+                  },
+                  {
+                      "step":  "shot:goto-54321",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\goto-demo\\goto-54321.png",
+                      "t_ms":  5971
+                  },
+                  {
+                      "step":  "key:ctrl+g",
+                      "result":  "ok",
+                      "t_ms":  6138
+                  },
+                  {
+                      "step":  "wait:300",
+                      "result":  "ok",
+                      "t_ms":  6451
+                  },
+                  {
+                      "step":  "type:999999",
+                      "result":  "ok",
+                      "t_ms":  6775
+                  },
+                  {
+                      "step":  "wait:200",
+                      "result":  "ok",
+                      "t_ms":  6978
+                  },
+                  {
+                      "step":  "key:enter",
+                      "result":  "ok",
+                      "t_ms":  7131
+                  },
+                  {
+                      "step":  "wait:350",
+                      "result":  "ok",
+                      "t_ms":  7499
+                  },
+                  {
+                      "step":  "shot:goto-invalid",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\goto-demo\\goto-invalid.png",
+                      "t_ms":  7554
+                  },
+                  {
+                      "step":  "key:escape",
+                      "result":  "ok",
+                      "t_ms":  7715
+                  },
+                  {
+                      "step":  "wait:300",
+                      "result":  "ok",
+                      "t_ms":  8023
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\goto-demo"
+}

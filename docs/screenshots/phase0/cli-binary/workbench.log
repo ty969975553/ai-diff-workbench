@@ -1,0 +1,12 @@
+2026-12-15T12:38:45.368418Z  INFO workbench: review-workbench starting: pid=56048 version=0.0.1
+2026-12-15T12:38:45.371326Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\ReviewWorkbench\logs\workbench.log
+2026-12-15T12:38:45.375855Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
+2026-12-15T12:38:45.445727Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
+2026-12-15T12:38:45.662133Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
+2026-12-15T12:38:45.913379Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
+2026-12-15T12:38:45.965610Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
+2026-12-15T12:38:45.965835Z  INFO workbench: workbench initialized: mode=one-file path=crates/diff-engine/tests/fixtures/binary_nul.bin
+2026-12-15T12:38:45.965995Z  INFO workbench: load started: pane=LEFT gen=1 request=kind=file path=crates/diff-engine/tests/fixtures/binary_nul.bin name=binary_nul.bin
+2026-12-15T12:38:45.966178Z  INFO workbench: pane RIGHT empty: hint=Ctrl+O 打开文件
+2026-12-15T12:38:45.973467Z  WARN workbench: file load failed: pane=LEFT request=kind=file path=crates/diff-engine/tests/fixtures/binary_nul.bin name=binary_nul.bin kind=binary message=该文件被判定为二进制文件，无法作为文本显示 load_ms=0.4
+2026-12-15T12:38:45.978430Z  INFO workbench: first frame rendered: elapsed_ms=610.0 scale_factor=1.00

@@ -1,0 +1,5 @@
+# (j) quit with Ctrl+Q: the process must exit on its own with code 0
+wait:700
+shot:before-quit
+key:ctrl+q
+wait:1500

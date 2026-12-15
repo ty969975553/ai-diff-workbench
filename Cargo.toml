@@ -1,0 +1,93 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+# Phase 0 research spikes are standalone projects kept as validation evidence.
+exclude = ["spikes"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+
+[workspace.dependencies]
+# --- internal crates (directory names follow spec section 12; package names carry the `rw-` prefix, see docs/DECISIONS.md D-012).
+rw-core = { path = "crates/core" }
+rw-diff-engine = { path = "crates/diff-engine" }
+rw-git-backend = { path = "crates/git-backend" }
+rw-annotation = { path = "crates/annotation" }
+rw-ai-review = { path = "crates/ai-review" }
+rw-agent-bridge = { path = "crates/agent-bridge" }
+rw-persistence = { path = "crates/persistence" }
+rw-apply = { path = "crates/apply" }
+rw-ui-diff = { path = "crates/ui-diff" }
+rw-ui-review = { path = "crates/ui-review" }
+
+# --- GUI: GPUI 0.3.0 through GPUI Kit 1.0.0, exact pins (D-001). Never add gpui-webview / gpui-shell / wry / webview2 / tao.
+gpui-kit = { version = "=1.0.0" }
+
+# --- text decoding (D-006)
+encoding_rs = "0.8.44"
+chardetng = "1.0.0"
+
+# --- diff and highlighting (D-003, D-004, D-005)
+gix-imara-diff = "=0.3.4"
+similar = { version = "=3.3.0", features = ["unicode"] }
+syntect = { version = "=5.3.0", default-features = false, features = ["default-syntaxes", "default-themes", "regex-fancy", "parsing"] }
+two-face = { version = "=0.4.5", default-features = false, features = ["syntect-fancy"] }
+unicode-segmentation = "1.14.0"
+sha2 = "0.11.3"
+
+# --- git, snapshot store, persistence (D-007, D-008, D-009). Crates may add gix features locally (features are additive).
+gix = { version = "=0.91.0", default-features = false, features = ["sha1", "basic", "status"] }
+rusqlite = { version = "=0.44.0", features = ["bundled"] }
+
+# --- serialization, ids
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1.29", features = ["v7", "serde"] }
+
+# --- errors, logging
+anyhow = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+
+# --- tests
+tempfile = "3.27"
+
+# --- native file dialog for Ctrl+O (Phase 0). Safe Rust API over Win32 IFileOpenDialog; no WebView/CEF.
+# Default features are Linux-only, so disabled. To be replaced by GPUI's built-in `cx.prompt_for_paths`.
+rfd = { version = "0.17.2", default-features = false }
+
+# --- native file dialog for Ctrl+O (Phase 0 functional contract). Safe Rust API over Win32
+# IFileOpenDialog; no WebView/CEF involved. Default features are Linux-only, so disabled.
+rfd = { version = "0.17.2", default-features = false }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+# Spec section 17: no casual unwrap, explicit errors, small functions.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "warn"
+print_stderr = "warn"
+too_many_lines = "warn"
+
+[profile.dev]
+opt-level = 1
+
+# GPUI is very slow unoptimised; keep dependencies optimised and without debug info.
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+[profile.release]
+lto = "thin"
+debug = "line-tables-only"

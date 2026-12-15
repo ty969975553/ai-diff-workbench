@@ -1,0 +1,12 @@
+[package]
+name = "rw-git-backend"
+description = "Git safety service layer over gix: read-only access to the user repository, status, staged/unstaged/commit diffs, history."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

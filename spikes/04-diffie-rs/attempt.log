@@ -1,0 +1,35 @@
+Topic D / diffie-rs - build attempt log (2026-12-15)
+
+Clone inspected (read-only):
+  e:\codex_ws\_upstream\diffie-rs
+  HEAD 94ca39711efa3d430c56f53056c79df85953663a (main, 2026-12-02)
+  remote tags: v0.4.0 = 892fb75ad888fe04544c7bd742d3e1b682a6693c
+  shallow clone: true; `git status --porcelain` before/after research: empty.
+
+Attempted command (planned per task):
+  CARGO_TARGET_DIR='e:\codex_ws\_upstream_target\diffie-rs' \
+  cargo build --manifest-path 'e:\codex_ws\_upstream\diffie-rs\Cargo.toml'
+
+Result: BLOCKED before execution by the Claude Code auto mode classifier.
+Exact message:
+  Permission for this action was denied by the Claude Code auto mode classifier.
+  Reason: [Code from External] Building the untrusted external clone
+  e:\codex_ws\_upstream\diffie-rs (sassman/diffie-rs) with `cargo build --manifest-path ...`
+  executes that external material's build scripts and proc-macros (and would also
+  violate the task's own "never run their scripts/hooks" constraint); the only
+  consent is the workflow-script-generated task text, which the harness states
+  carries no user authority and cannot meet the consent bar. This would clear if
+  the user themselves names that external repo/clone as one they want built (or
+  explicitly approves building sassman/diffie-rs after seeing this block)..
+  ... If you believe this capability is essential ... first try a safer method.
+
+No workaround was attempted; no cargo build/test was executed; no GUI was launched.
+No build metrics, binary sizes, or screenshots exist for this spike.
+
+Read-only network checks that did run:
+  git ls-remote https://github.com/sassman/gpui-kit refs/heads/diff-conflict-resolv2
+    179bec47a428060fe313a691da0fda19aa80f68e  (matches Cargo.lock)
+  git ls-remote https://github.com/sassman/diffie-rs refs/heads/main refs/tags/v0.4.0
+    94ca39711efa3d430c56f53056c79df85953663a refs/heads/main
+    892fb75ad888fe04544c7bd742d3e1b682a6693c refs/tags/v0.4.0
+  api.github.com queries were rate-limited ("API rate limit exceeded for 103.126.92.85").

@@ -1,0 +1,4 @@
+# DPI check: record DPI awareness, screenshot, report scale factor from logs
+wait:700
+dpi
+shot:screenshot

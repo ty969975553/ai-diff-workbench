@@ -1,0 +1,6 @@
+/target/
+**/target/
+/.vs/
+*.rs.bk
+# per-machine Claude Code settings
+/.claude/settings.local.json

@@ -1,0 +1,16 @@
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling vcpkg v0.2.15
+   Compiling pkg-config v0.3.34
+   Compiling foldhash v0.2.0
+   Compiling bitflags v2.13.2
+   Compiling fallible-iterator v0.3.0
+   Compiling smallvec v1.16.6
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling hashbrown v0.17.2
+   Compiling cc v1.14.0
+   Compiling hashlink v0.12.3
+   Compiling libsqlite3-sys v0.41.0
+   Compiling rusqlite v0.44.0
+   Compiling git-store v0.1.0 (E:\codex_ws\ai-diff-rs\spikes\git-store)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 25.49s

@@ -1,0 +1,149 @@
+{
+    "pid":  28968,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  0.67,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  3413
+                  },
+                  {
+                      "step":  "realclick:0.75,0.45",
+                      "result":  "ok at screen 1629,663",
+                      "t_ms":  3786
+                  },
+                  {
+                      "step":  "wait:350",
+                      "result":  "ok",
+                      "t_ms":  4144
+                  },
+                  {
+                      "step":  "key:pagedown",
+                      "result":  "ok",
+                      "t_ms":  4314
+                  },
+                  {
+                      "step":  "wait:150",
+                      "result":  "ok",
+                      "t_ms":  4471
+                  },
+                  {
+                      "step":  "key:pagedown",
+                      "result":  "ok",
+                      "t_ms":  4626
+                  },
+                  {
+                      "step":  "wait:150",
+                      "result":  "ok",
+                      "t_ms":  4795
+                  },
+                  {
+                      "step":  "key:pagedown",
+                      "result":  "ok",
+                      "t_ms":  4967
+                  },
+                  {
+                      "step":  "wait:300",
+                      "result":  "ok",
+                      "t_ms":  5277
+                  },
+                  {
+                      "step":  "shot:01-pagedown-3",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\keyboard\\01-pagedown-3.png",
+                      "t_ms":  5327
+                  },
+                  {
+                      "step":  "key:down",
+                      "result":  "ok",
+                      "t_ms":  5492
+                  },
+                  {
+                      "step":  "wait:100",
+                      "result":  "ok",
+                      "t_ms":  5600
+                  },
+                  {
+                      "step":  "key:down",
+                      "result":  "ok",
+                      "t_ms":  5756
+                  },
+                  {
+                      "step":  "wait:100",
+                      "result":  "ok",
+                      "t_ms":  5865
+                  },
+                  {
+                      "step":  "key:down",
+                      "result":  "ok",
+                      "t_ms":  6022
+                  },
+                  {
+                      "step":  "wait:100",
+                      "result":  "ok",
+                      "t_ms":  6129
+                  },
+                  {
+                      "step":  "key:down",
+                      "result":  "ok",
+                      "t_ms":  6283
+                  },
+                  {
+                      "step":  "wait:100",
+                      "result":  "ok",
+                      "t_ms":  6407
+                  },
+                  {
+                      "step":  "key:down",
+                      "result":  "ok",
+                      "t_ms":  6577
+                  },
+                  {
+                      "step":  "wait:300",
+                      "result":  "ok",
+                      "t_ms":  6888
+                  },
+                  {
+                      "step":  "shot:02-down-5",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\keyboard\\02-down-5.png",
+                      "t_ms":  6927
+                  },
+                  {
+                      "step":  "key:ctrl+end",
+                      "result":  "ok",
+                      "t_ms":  7089
+                  },
+                  {
+                      "step":  "wait:450",
+                      "result":  "ok",
+                      "t_ms":  7542
+                  },
+                  {
+                      "step":  "shot:03-ctrl-end",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\keyboard\\03-ctrl-end.png",
+                      "t_ms":  7593
+                  },
+                  {
+                      "step":  "key:ctrl+home",
+                      "result":  "ok",
+                      "t_ms":  7757
+                  },
+                  {
+                      "step":  "wait:450",
+                      "result":  "ok",
+                      "t_ms":  8221
+                  },
+                  {
+                      "step":  "shot:04-ctrl-home",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\keyboard\\04-ctrl-home.png",
+                      "t_ms":  8256
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\keyboard"
+}

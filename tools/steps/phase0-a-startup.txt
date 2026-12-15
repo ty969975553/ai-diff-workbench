@@ -1,0 +1,5 @@
+# (a) startup with built-in samples: screenshot, DPI awareness, loaded GPU modules
+wait:700
+shot:startup
+dpi
+modules

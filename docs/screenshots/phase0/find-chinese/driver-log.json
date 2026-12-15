@@ -1,0 +1,94 @@
+{
+    "pid":  54036,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  0.67,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  3412
+                  },
+                  {
+                      "step":  "key:ctrl+f",
+                      "result":  "ok",
+                      "t_ms":  3597
+                  },
+                  {
+                      "step":  "wait:300",
+                      "result":  "ok",
+                      "t_ms":  3906
+                  },
+                  {
+                      "step":  "type:中文注释",
+                      "result":  "ok",
+                      "t_ms":  4218
+                  },
+                  {
+                      "step":  "wait:250",
+                      "result":  "ok",
+                      "t_ms":  4483
+                  },
+                  {
+                      "step":  "key:enter",
+                      "result":  "ok",
+                      "t_ms":  4639
+                  },
+                  {
+                      "step":  "wait:350",
+                      "result":  "ok",
+                      "t_ms":  5006
+                  },
+                  {
+                      "step":  "key:f3",
+                      "result":  "ok",
+                      "t_ms":  5160
+                  },
+                  {
+                      "step":  "wait:350",
+                      "result":  "ok",
+                      "t_ms":  5518
+                  },
+                  {
+                      "step":  "shot:find-chinese",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\find-chinese\\find-chinese.png",
+                      "t_ms":  5583
+                  },
+                  {
+                      "step":  "key:shift+f3",
+                      "result":  "ok",
+                      "t_ms":  5752
+                  },
+                  {
+                      "step":  "wait:300",
+                      "result":  "ok",
+                      "t_ms":  6062
+                  },
+                  {
+                      "step":  "shot:find-previous",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\find-chinese\\find-previous.png",
+                      "t_ms":  6113
+                  },
+                  {
+                      "step":  "key:escape",
+                      "result":  "ok",
+                      "t_ms":  6280
+                  },
+                  {
+                      "step":  "wait:300",
+                      "result":  "ok",
+                      "t_ms":  6590
+                  },
+                  {
+                      "step":  "shot:find-closed",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\find-chinese\\find-closed.png",
+                      "t_ms":  6631
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\find-chinese"
+}

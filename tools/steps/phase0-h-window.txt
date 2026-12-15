@@ -1,0 +1,11 @@
+# (h) window: resize to 1100x720, maximize, restore
+wait:700
+resize:1100,720
+wait:600
+shot:01-resized-1100x720
+maximize
+wait:800
+shot:02-maximized
+restore
+wait:700
+shot:03-restored

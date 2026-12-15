@@ -1,0 +1,5 @@
+== inline diff ==
+modified line pairs from 10k-line fixture: 427
+  Word: total    0.642 ms for 427 rows => 1.50 us/row, 664902 rows/s | highlighted=427, suppressed=0, ranges=641, text=0.03 MiB, 40.0 MiB/s
+  Char: total    0.510 ms for 427 rows => 1.20 us/row, 836599 rows/s | highlighted=427, suppressed=0, ranges=626, text=0.03 MiB, 50.4 MiB/s
+  Grapheme: total    0.667 ms for 427 rows => 1.56 us/row, 640468 rows/s | highlighted=427, suppressed=0, ranges=626, text=0.03 MiB, 38.5 MiB/s

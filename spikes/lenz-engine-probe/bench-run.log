@@ -1,0 +1,41 @@
+   Compiling libc v0.2.191
+   Compiling getrandom v0.4.4
+   Compiling foldhash v0.2.0
+   Compiling windows-link v0.2.1
+   Compiling memchr v2.8.4
+   Compiling cfg-if v1.0.5
+   Compiling encode_unicode v1.0.0
+   Compiling windows-link v0.101.0
+   Compiling fastrand v2.5.0
+   Compiling once_cell v1.21.4
+   Compiling similar v2.7.0
+   Compiling windows-sys v0.61.2
+   Compiling hashbrown v0.17.2
+   Compiling bstr v1.14.0
+   Compiling tempfile v3.27.0
+   Compiling console v0.16.8
+   Compiling gix-imara-diff v0.3.4
+   Compiling insta v1.49.0
+   Compiling lenz-engine v0.0.32 (E:\codex_ws\ai-diff-rs\spikes\lenz-engine-probe)
+    Finished `bench` profile [optimized] target(s) in 10.96s
+     Running benches\engine.rs (target\release\build\lenz-engine/201961660a6cb216\out\engine-201961660a6cb216.exe)
+generated-100k Default/Word            median     95.9 ms  min     84.5 ms  (11 runs)
+generated-100k Default/Char            median    137.2 ms  min    125.4 ms  (11 runs)
+generated-100k Default/Line            median    112.3 ms  min     97.4 ms  (11 runs)
+generated-100k Trim/Word               median     93.1 ms  min     87.8 ms  (11 runs)
+generated-100k Trim/Char               median    128.8 ms  min    125.4 ms  (11 runs)
+generated-100k Trim/Line               median     84.5 ms  min     80.5 ms  (11 runs)
+generated-100k Ignore/Word             median    119.8 ms  min    111.6 ms  (11 runs)
+generated-100k Ignore/Char             median    157.5 ms  min    134.0 ms  (11 runs)
+generated-100k Ignore/Line             median    134.6 ms  min    101.0 ms  (11 runs)
+generated-100k IgnoreTrimChunks/Word   median    119.8 ms  min    103.1 ms  (11 runs)
+generated-100k IgnoreTrimChunks/Char   median    153.5 ms  min    140.8 ms  (11 runs)
+generated-100k IgnoreTrimChunks/Line   median    125.8 ms  min     98.9 ms  (11 runs)
+different-100k Default/Word            median    464.0 ms  min    425.9 ms  (3 runs)
+different-100k Default/Char            median  17686.6 ms  min  17686.6 ms  (1 runs)
+different-100k Default/Line            median    387.8 ms  min    329.2 ms  (3 runs)
+tokio 1.52.1 -> 1.53.1 skipped: tokio-1.52.1 and tokio-1.53.1 not both in C:\Users\tengyang\.cargo\registry/src
+merge-100k Default                     median    303.6 ms  min    273.6 ms  (11 runs)
+merge-100k Ignore                      median    382.4 ms  min    286.3 ms  (11 runs)
+split_lines 50 MB                      median     45.0 ms  min     38.4 ms  (11 runs)
+EXIT:0

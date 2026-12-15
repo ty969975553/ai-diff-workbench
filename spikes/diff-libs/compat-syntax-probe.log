@@ -1,0 +1,38 @@
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.30s
+     Running unittests src\lib.rs (target\debug\build\diff-libs/9d766117202820dc\out\diff_libs-9d766117202820dc.exe)
+
+running 2 tests
+language matrix (extension -> syntax name):
+          rs | default=Some("Rust") | two-face=Some("Rust")
+           c | default=Some("C") | two-face=Some("C")
+           h | default=Some("Objective-C") | two-face=Some("Objective-C")
+         cpp | default=Some("C++") | two-face=Some("C++")
+         hpp | default=Some("C++") | two-face=Some("C++")
+          cs | default=Some("C#") | two-face=Some("C#")
+          go | default=Some("Go") | two-face=Some("Go")
+          py | default=Some("Python") | two-face=Some("Python")
+          js | default=Some("JavaScript") | two-face=Some("JavaScript")
+         jsx | default=None | two-face=None
+          ts | default=None | two-face=Some("TypeScript")
+         tsx | default=None | two-face=Some("TypeScriptReact")
+        json | default=Some("JSON") | two-face=Some("JSON")
+        toml | default=None | two-face=Some("TOML")
+        yaml | default=Some("YAML") | two-face=Some("YAML")
+         yml | default=Some("YAML") | two-face=Some("YAML")
+          md | default=Some("Markdown") | two-face=Some("Markdown")
+    markdown | default=Some("Markdown") | two-face=Some("Markdown")
+         txt | default=Some("Plain Text") | two-face=Some("Plain Text")
+  Dockerfile | default=None | two-face=Some("Dockerfile")
+         sql | default=Some("SQL") | two-face=Some("SQL")
+          sh | default=Some("Bourne Again Shell (bash)") | two-face=Some("Bourne Again Shell (bash)")
+         ps1 | default=None | two-face=None
+        java | default=Some("Java") | two-face=Some("Java")
+          rb | default=Some("Ruby") | two-face=Some("Ruby")
+default missing: ["jsx", "ts", "tsx", "toml", "Dockerfile", "ps1"]
+two-face missing: ["jsx", "ps1"]
+test syntax::tests::default_and_two_face_language_matrix ... ok
+imara vs gix divergence over 2000 comparisons: histogram=0, myers=5
+test compat::tests::deterministic_random_agreement_mostly_holds ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 50 filtered out; finished in 0.01s
+

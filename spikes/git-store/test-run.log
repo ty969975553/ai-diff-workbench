@@ -1,0 +1,62 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.49s
+     Running unittests src\lib.rs (target\debug\build\git-store/aa2926cb893ecec1\out\git_store-aa2926cb893ecec1.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\fs_tx.rs (target\debug\build\git-store/69e38749d8858b23\out\fs_tx-69e38749d8858b23.exe)
+
+running 3 tests
+test preflight_rejects_conflict_case_collision_and_readonly ... ok
+test failure_mid_commit_rolls_back_completed_ops ... ok
+test apply_modify_add_delete_undo_roundtrip ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests\gix_basics.rs (target\debug\build\git-store/5ce750635457d048\out\gix_basics-5ce750635457d048.exe)
+
+running 6 tests
+test worktree_rename_tracking_is_opt_in ... ok
+test status_cross_check_against_git ... ok
+test tree_walk_modes_and_blobs ... ok
+test head_attached_detached_unborn ... ok
+test filters_autocrlf_and_gitattributes ... ok
+test index_stages_and_flags ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.74s
+
+     Running tests\snapshot_store.rs (target\debug\build\git-store/9ae4ca94744c9360\out\snapshot_store-9ae4ca94744c9360.exe)
+
+running 4 tests
+test base_snapshot_private_store_untouched_user_repo ... ok
+test version_materialize_edit_commit ... ok
+test worktree_add_cli_vs_gix_writes_into_user_git ... ok
+test alternates_gc_prune_danger_and_independent_store ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.09s
+
+     Running tests\sqlite.rs (target\debug\build\git-store/78e0e91cabee8aec\out\sqlite-78e0e91cabee8aec.exe)
+
+running 1 test
+test open_migrate_transaction_and_wal ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests\win_fs.rs (target\debug\build\git-store/b4de04b3d70e0938\out\win_fs-b4de04b3d70e0938.exe)
+
+running 5 tests
+test case_insensitive_collisions_and_case_only_rename ... ok
+test rename_fails_when_target_open_without_share_delete ... ok
+test rename_replaces_existing_preserves_source_attrs_and_timestamps ... ok
+test long_paths_plain_vs_verbatim ... ok
+test acl_preserved_across_rename ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+   Doc-tests git_store
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

@@ -1,0 +1,51 @@
+== date
+Tue Dec 15 10:55:21 UTC 2026
+== rustc
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-pc-windows-msvc
+release: 1.100.1
+LLVM version: 23.1.5
+== cargo
+cargo 1.100.1 (3acc79c0c 2026-11-05)
+== git
+git version 2.56.1.windows.1
+== python
+Python 3.11.9
+== vswhere all
+    "installationPath": "C:\\Program Files\\Microsoft Visual Studio\\18\\Insiders",
+    "installationVersion": "18.13.12412.241",
+    "displayName": "Visual Studio Community 2026",
+    "installationPath": "C:\\Program Files\\Microsoft Visual Studio\\18\\Community",
+    "installationVersion": "18.12.12430.235",
+    "displayName": "Visual Studio Community 2026",
+== MSVC toolsets Community
+14.29.30133
+14.52.37025
+== MSVC toolsets Insiders
+14.29.30133
+14.52.37025
+== Windows SDK
+10.0.14393.0
+10.0.15063.0
+10.0.16299.0
+10.0.18362.0
+arm
+arm64
+x64
+x86
+== LongPathsEnabled
+1
+== cl versions
+用于 x64 的 Microsoft (R) C/C++ 优化编译器 19.29.30159 版
+Microsoft (R) C/C++ Optimizing Compiler Version 19.52.37029 for x64
+== cc-rs selected compiler (probe binary)
+cc_path=C:\Program Files\Microsoft Visual Studio\18\Insiders\VC\Tools\MSVC\14.29.30133\bin\HostX64\x64\cl.exe
+env INCLUDE=C:\Program Files\Microsoft Visual Studio\18\Insiders\VC\Tools\MSVC\14.29.30133\include;C:\Program Files (x86)\Windows Kits\10\include\10.0.18362.0\ucrt;C:\Program Files (x86)\Windows Kits\10\include\10.0.18362.0\um;C:\Program Files (x86)\Windows Kits\10\include\10.0.18362.0\cppwinrt;C:\Program Files (x86)\Windows Kits\10\include\10.0.18362.0\winrt;C:\Program Files (x86)\Windows Kits\10\include\10.0.18362.0\shared;
+env LIB=C:\Program Files\Microsoft Visual Studio\18\Insiders\VC\Tools\MSVC\14.29.30133\lib\x64;C:\Program Files (x86)\Windows Kits\10\lib\10.0.18362.0\ucrt\x64;C:\Program Files (x86)\Windows Kits\10\lib\10.0.18362.0\um\x64;
+== toolchain-probe run
+sqlite_version=3.55.0 value=hi
+rust root=source_file children=1
+c root=translation_unit children=1

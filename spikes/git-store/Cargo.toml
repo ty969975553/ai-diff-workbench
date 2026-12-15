@@ -1,0 +1,24 @@
+[package]
+name = "git-store"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[features]
+default = ["gix", "sqlite", "fs-tx"]
+gix = ["dep:gix"]
+sqlite = ["dep:rusqlite"]
+# fs_tx uses gix's SHA-1 hasher; it is only needed together with gix.
+fs-tx = ["gix"]
+
+[dependencies]
+gix = { version = "=0.91.0", default-features = false, features = [
+    "sha1",
+    "worktree-mutation",
+], optional = true }
+rusqlite = { version = "=0.44.0", features = ["bundled"], optional = true }
+
+[dev-dependencies]
+tempfile = "3"

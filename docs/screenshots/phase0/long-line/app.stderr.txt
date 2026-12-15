@@ -1,0 +1,134 @@
+2026-12-15T12:37:49.824159Z  INFO workbench: review-workbench starting: pid=55936 version=0.0.1
+2026-12-15T12:37:49.827352Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\ReviewWorkbench\logs\workbench.log
+2026-12-15T12:37:49.832080Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
+2026-12-15T12:37:49.898016Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
+2026-12-15T12:37:50.113857Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
+2026-12-15T12:37:50.348750Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
+2026-12-15T12:37:50.399001Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
+2026-12-15T12:37:50.399223Z  INFO workbench: workbench initialized: mode=demo lines=100000
+2026-12-15T12:37:50.399417Z  INFO workbench: load started: pane=LEFT gen=1 request=kind=demo lines=100000 variant=original name=demo-original.txt
+2026-12-15T12:37:50.399602Z  INFO workbench: load started: pane=RIGHT gen=1 request=kind=demo lines=100000 variant=modified name=demo-modified.txt
+2026-12-15T12:37:50.412981Z  INFO workbench: first frame rendered: elapsed_ms=588.8 scale_factor=1.00
+2026-12-15T12:37:50.423400Z  INFO workbench: file loaded: pane=LEFT gen=1 request=kind=demo lines=100000 variant=original name=demo-original.txt encoding=UTF-8 bom=false guessed=false eol=LF lines=100000 bytes=4697821 load_ms=18.1
+2026-12-15T12:37:50.424922Z  INFO workbench: file loaded: pane=RIGHT gen=1 request=kind=demo lines=100000 variant=modified name=demo-modified.txt encoding=UTF-8 bom=false guessed=false eol=LF lines=100000 bytes=4861397 load_ms=19.8
+2026-12-15T12:37:54.014648Z  INFO workbench: input bar opened: mode=go-to-line pane=LEFT lines=100000
+2026-12-15T12:37:55.030589Z  INFO workbench: go-to-line: pane=LEFT line=1000 input="1000"
+2026-12-15T12:37:55.030823Z  INFO workbench: input bar closed: go-to-line applied; focus pane=LEFT
+2026-12-15T12:37:55.833586Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=66.0 horizontal=true
+2026-12-15T12:37:55.850266Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=132.0 horizontal=true
+2026-12-15T12:37:55.881861Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=198.0 horizontal=true
+2026-12-15T12:37:55.912450Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=264.0 horizontal=true
+2026-12-15T12:37:55.944270Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=330.0 horizontal=true
+2026-12-15T12:37:55.975786Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=396.0 horizontal=true
+2026-12-15T12:37:56.007137Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=462.0 horizontal=true
+2026-12-15T12:37:56.038565Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=528.0 horizontal=true
+2026-12-15T12:37:56.070039Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=594.0 horizontal=true
+2026-12-15T12:37:56.101326Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=660.0 horizontal=true
+2026-12-15T12:37:56.132913Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=726.0 horizontal=true
+2026-12-15T12:37:56.163710Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=792.0 horizontal=true
+2026-12-15T12:37:56.194192Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=858.0 horizontal=true
+2026-12-15T12:37:56.224575Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=924.0 horizontal=true
+2026-12-15T12:37:56.255599Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=990.0 horizontal=true
+2026-12-15T12:37:56.287132Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=1056.0 horizontal=true
+2026-12-15T12:37:56.318122Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=1122.0 horizontal=true
+2026-12-15T12:37:56.348268Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=1188.0 horizontal=true
+2026-12-15T12:37:56.380075Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=1254.0 horizontal=true
+2026-12-15T12:37:56.410825Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=1320.0 horizontal=true
+2026-12-15T12:37:56.441126Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=1386.0 horizontal=true
+2026-12-15T12:37:56.472257Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=1452.0 horizontal=true
+2026-12-15T12:37:56.503503Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=1518.0 horizontal=true
+2026-12-15T12:37:56.534600Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=1584.0 horizontal=true
+2026-12-15T12:37:56.564947Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=1650.0 horizontal=true
+2026-12-15T12:37:56.581440Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=1716.0 horizontal=true
+2026-12-15T12:37:56.611848Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=1782.0 horizontal=true
+2026-12-15T12:37:56.642469Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=1848.0 horizontal=true
+2026-12-15T12:37:56.673658Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=1914.0 horizontal=true
+2026-12-15T12:37:56.704211Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=1980.0 horizontal=true
+2026-12-15T12:37:56.734015Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=2046.0 horizontal=true
+2026-12-15T12:37:56.765698Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=2112.0 horizontal=true
+2026-12-15T12:37:56.796172Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=2178.0 horizontal=true
+2026-12-15T12:37:56.827177Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=2244.0 horizontal=true
+2026-12-15T12:37:56.858966Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=2310.0 horizontal=true
+2026-12-15T12:37:56.890436Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=2376.0 horizontal=true
+2026-12-15T12:37:56.920509Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=2442.0 horizontal=true
+2026-12-15T12:37:56.951177Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=2508.0 horizontal=true
+2026-12-15T12:37:56.982203Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=2574.0 horizontal=true
+2026-12-15T12:37:57.012549Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=2640.0 horizontal=true
+2026-12-15T12:37:57.043899Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=2706.0 horizontal=true
+2026-12-15T12:37:57.074523Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=2772.0 horizontal=true
+2026-12-15T12:37:57.105180Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=2838.0 horizontal=true
+2026-12-15T12:37:57.137040Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=2904.0 horizontal=true
+2026-12-15T12:37:57.168409Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=2970.0 horizontal=true
+2026-12-15T12:37:57.199488Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=3036.0 horizontal=true
+2026-12-15T12:37:57.230252Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=3102.0 horizontal=true
+2026-12-15T12:37:57.246885Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=3168.0 horizontal=true
+2026-12-15T12:37:57.277284Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=3234.0 horizontal=true
+2026-12-15T12:37:57.308163Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=3300.0 horizontal=true
+2026-12-15T12:37:57.339750Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=3366.0 horizontal=true
+2026-12-15T12:37:57.370240Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=3432.0 horizontal=true
+2026-12-15T12:37:57.400906Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=3498.0 horizontal=true
+2026-12-15T12:37:57.431625Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=3564.0 horizontal=true
+2026-12-15T12:37:57.462573Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=3630.0 horizontal=true
+2026-12-15T12:37:57.493855Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=3696.0 horizontal=true
+2026-12-15T12:37:57.524182Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=3762.0 horizontal=true
+2026-12-15T12:37:57.554828Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=3828.0 horizontal=true
+2026-12-15T12:37:57.586156Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=3894.0 horizontal=true
+2026-12-15T12:37:57.617072Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=3960.0 horizontal=true
+2026-12-15T12:37:57.647926Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=4026.0 horizontal=true
+2026-12-15T12:37:57.678458Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=4092.0 horizontal=true
+2026-12-15T12:37:57.708913Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=4158.0 horizontal=true
+2026-12-15T12:37:57.739198Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=4224.0 horizontal=true
+2026-12-15T12:37:57.769445Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=4290.0 horizontal=true
+2026-12-15T12:37:57.799469Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=4356.0 horizontal=true
+2026-12-15T12:37:57.830874Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=4422.0 horizontal=true
+2026-12-15T12:37:57.862597Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=4488.0 horizontal=true
+2026-12-15T12:37:57.893787Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=4554.0 horizontal=true
+2026-12-15T12:37:57.925187Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=4620.0 horizontal=true
+2026-12-15T12:37:57.956998Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=4686.0 horizontal=true
+2026-12-15T12:37:57.986892Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=4752.0 horizontal=true
+2026-12-15T12:37:58.016951Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=4818.0 horizontal=true
+2026-12-15T12:37:58.047567Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=4884.0 horizontal=true
+2026-12-15T12:37:58.078308Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=4950.0 horizontal=true
+2026-12-15T12:37:58.108872Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=5016.0 horizontal=true
+2026-12-15T12:37:58.140822Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=5082.0 horizontal=true
+2026-12-15T12:37:58.170489Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=5148.0 horizontal=true
+2026-12-15T12:37:58.200757Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=5214.0 horizontal=true
+2026-12-15T12:37:58.230563Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=5280.0 horizontal=true
+2026-12-15T12:37:58.261313Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=5346.0 horizontal=true
+2026-12-15T12:37:58.292902Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=5412.0 horizontal=true
+2026-12-15T12:37:58.322752Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=5478.0 horizontal=true
+2026-12-15T12:37:58.353729Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=5544.0 horizontal=true
+2026-12-15T12:37:58.386009Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=5610.0 horizontal=true
+2026-12-15T12:37:58.417129Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=5676.0 horizontal=true
+2026-12-15T12:37:58.447528Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=5742.0 horizontal=true
+2026-12-15T12:37:58.478569Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=5808.0 horizontal=true
+2026-12-15T12:37:58.509161Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=5874.0 horizontal=true
+2026-12-15T12:37:58.541166Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=5940.0 horizontal=true
+2026-12-15T12:37:58.570788Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=6006.0 horizontal=true
+2026-12-15T12:37:58.602140Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=6072.0 horizontal=true
+2026-12-15T12:37:58.632559Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=6138.0 horizontal=true
+2026-12-15T12:37:58.663621Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=6204.0 horizontal=true
+2026-12-15T12:37:58.694789Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=6270.0 horizontal=true
+2026-12-15T12:37:58.725291Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=6336.0 horizontal=true
+2026-12-15T12:37:58.758524Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=6402.0 horizontal=true
+2026-12-15T12:37:58.787887Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=6468.0 horizontal=true
+2026-12-15T12:37:58.819322Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=6534.0 horizontal=true
+2026-12-15T12:37:58.850345Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=6600.0 horizontal=true
+2026-12-15T12:37:58.881400Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=6666.0 horizontal=true
+2026-12-15T12:37:58.912674Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=6732.0 horizontal=true
+2026-12-15T12:37:58.943291Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=6798.0 horizontal=true
+2026-12-15T12:37:58.974941Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=6864.0 horizontal=true
+2026-12-15T12:37:59.005619Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=6930.0 horizontal=true
+2026-12-15T12:37:59.036735Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=6996.0 horizontal=true
+2026-12-15T12:37:59.067762Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=7062.0 horizontal=true
+2026-12-15T12:37:59.099198Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=7128.0 horizontal=true
+2026-12-15T12:37:59.130384Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=7194.0 horizontal=true
+2026-12-15T12:37:59.161311Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=7260.0 horizontal=true
+2026-12-15T12:37:59.192612Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=7326.0 horizontal=true
+2026-12-15T12:37:59.224403Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=7392.0 horizontal=true
+2026-12-15T12:37:59.253959Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=7458.0 horizontal=true
+2026-12-15T12:37:59.285139Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=7524.0 horizontal=true
+2026-12-15T12:37:59.316094Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=7590.0 horizontal=true
+2026-12-15T12:37:59.347198Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=7656.0 horizontal=true
+2026-12-15T12:37:59.378952Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=7722.0 horizontal=true
+2026-12-15T12:37:59.410083Z  INFO workbench: pane scrolled: pane=LEFT top_row=981 top_line=982 h_offset=7788.0 horizontal=true

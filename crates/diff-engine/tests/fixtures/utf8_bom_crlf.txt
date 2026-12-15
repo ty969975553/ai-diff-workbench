@@ -1,0 +1,4 @@
+﻿// UTF-8 BOM 与 CRLF 测试
+fn main() {
+    println!("你好，Windows！");
+}

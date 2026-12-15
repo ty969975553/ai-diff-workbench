@@ -1,0 +1,18 @@
+# (d) go-to-line with --demo-lines 100000: valid 54321, then invalid 999999
+wait:1500
+key:ctrl+g
+wait:300
+type:54321
+wait:250
+key:enter
+wait:450
+shot:goto-54321
+key:ctrl+g
+wait:300
+type:999999
+wait:200
+key:enter
+wait:350
+shot:goto-invalid
+key:escape
+wait:300

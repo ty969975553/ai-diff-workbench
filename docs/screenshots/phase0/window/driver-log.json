@@ -1,0 +1,64 @@
+{
+    "pid":  33308,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  0.67,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  3397
+                  },
+                  {
+                      "step":  "resize:1100,720",
+                      "result":  "ok window 1100x720 at 572,227; client 1084x681; dpi 96",
+                      "t_ms":  3614
+                  },
+                  {
+                      "step":  "wait:600",
+                      "result":  "ok",
+                      "t_ms":  4218
+                  },
+                  {
+                      "step":  "shot:01-resized-1100x720",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\window\\01-resized-1100x720.png",
+                      "t_ms":  4259
+                  },
+                  {
+                      "step":  "maximize",
+                      "result":  "ok window 2576x1408 at -8,-8; client 2560x1369; dpi 96",
+                      "t_ms":  4732
+                  },
+                  {
+                      "step":  "wait:800",
+                      "result":  "ok",
+                      "t_ms":  5552
+                  },
+                  {
+                      "step":  "shot:02-maximized",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\window\\02-maximized.png",
+                      "t_ms":  5635
+                  },
+                  {
+                      "step":  "restore",
+                      "result":  "ok window 1100x720 at 572,227; client 1084x681; dpi 96",
+                      "t_ms":  6097
+                  },
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  6809
+                  },
+                  {
+                      "step":  "shot:03-restored",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\window\\03-restored.png",
+                      "t_ms":  6833
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\window"
+}

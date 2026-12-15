@@ -1,0 +1,11 @@
+# (i) 100k-line virtualization: real wheel bursts in both panes, GPU sample, screenshot
+wait:1500
+realwheel:0.25,0.5,-40
+realwheel:0.25,0.5,-40
+realwheel:0.25,0.5,-40
+realwheel:0.25,0.5,-40
+realwheel:0.75,0.5,-40
+realwheel:0.75,0.5,-40
+wait:600
+gpu:2000
+shot:virtual-100k

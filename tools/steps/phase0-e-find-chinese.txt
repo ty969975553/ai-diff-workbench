@@ -1,0 +1,17 @@
+# (e) find with Chinese text that occurs in the sample files: Enter, F3, Shift+F3, Esc
+wait:700
+key:ctrl+f
+wait:300
+type:中文注释
+wait:250
+key:enter
+wait:350
+key:f3
+wait:350
+shot:find-chinese
+key:shift+f3
+wait:300
+shot:find-previous
+key:escape
+wait:300
+shot:find-closed

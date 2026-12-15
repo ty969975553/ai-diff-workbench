@@ -1,0 +1,12 @@
+[package]
+name = "rw-ui-review"
+description = "Review panel UI (GPUI): annotation list, AI assessment view, human decision controls."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

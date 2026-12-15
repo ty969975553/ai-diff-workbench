@@ -1,0 +1,15 @@
+[package]
+name = "rw-ui-diff"
+description = "Code and diff panes on GPUI: virtualized independent code pane (Phase 0), dual-pane diff viewer (Phase 1)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+gpui-kit.workspace = true
+rw-diff-engine.workspace = true
+tracing.workspace = true

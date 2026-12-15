@@ -1,0 +1,36 @@
+    Blocking waiting for file lock on package cache
+    Updating `rsproxy-sparse` index
+     Locking 32 packages to highest compatible versions
+ Downloading crates ...
+  Downloaded fallible-iterator v0.3.0 (registry `rsproxy-sparse`)
+  Downloaded fallible-streaming-iterator v0.1.9 (registry `rsproxy-sparse`)
+  Downloaded tree-sitter-rust v0.24.2 (registry `rsproxy-sparse`)
+  Downloaded rusqlite v0.44.0 (registry `rsproxy-sparse`)
+  Downloaded vcpkg v0.2.15 (registry `rsproxy-sparse`)
+  Downloaded libsqlite3-sys v0.41.0 (registry `rsproxy-sparse`)
+   Compiling find-msvc-tools v0.1.18
+   Compiling shlex v2.0.1
+   Compiling tree-sitter-language v0.1.9
+   Compiling memchr v2.8.4
+   Compiling pkg-config v0.3.34
+   Compiling vcpkg v0.2.15
+   Compiling regex-syntax v0.8.12
+   Compiling foldhash v0.2.0
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling fallible-iterator v0.3.0
+   Compiling smallvec v1.16.6
+   Compiling streaming-iterator v0.1.9
+   Compiling bitflags v2.13.2
+   Compiling hashbrown v0.17.2
+   Compiling cc v1.14.0
+   Compiling aho-corasick v1.1.5
+   Compiling hashlink v0.12.3
+   Compiling libsqlite3-sys v0.41.0
+   Compiling tree-sitter-rust v0.24.2
+   Compiling tree-sitter-c v0.24.2
+   Compiling tree-sitter v0.27.3
+   Compiling regex-automata v0.4.19
+   Compiling regex v1.13.2
+   Compiling rusqlite v0.44.0
+   Compiling toolchain-probe v0.1.0 (E:\codex_ws\ai-diff-rs\spikes\git-store\toolchain-probe)
+    Finished `dev` profile [optimized + debuginfo] target(s) in 42.34s

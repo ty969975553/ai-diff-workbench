@@ -1,0 +1,59 @@
+{
+    "pid":  38072,
+    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "window_found":  true,
+    "seconds_to_window":  0.69,
+    "title":  "AI Code Review Workbench",
+    "geometry":  "window 1416x939 at 572,227; client 1400x900; dpi 96",
+    "steps":  [
+                  {
+                      "step":  "wait:700",
+                      "result":  "ok",
+                      "t_ms":  3433
+                  },
+                  {
+                      "step":  "key:ctrl+=",
+                      "result":  "ok",
+                      "t_ms":  3604
+                  },
+                  {
+                      "step":  "wait:150",
+                      "result":  "ok",
+                      "t_ms":  3757
+                  },
+                  {
+                      "step":  "key:ctrl+=",
+                      "result":  "ok",
+                      "t_ms":  3910
+                  },
+                  {
+                      "step":  "wait:450",
+                      "result":  "ok",
+                      "t_ms":  4375
+                  },
+                  {
+                      "step":  "shot:font-15",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\font-size\\font-15.png",
+                      "t_ms":  4433
+                  },
+                  {
+                      "step":  "key:ctrl+0",
+                      "result":  "ok",
+                      "t_ms":  4594
+                  },
+                  {
+                      "step":  "wait:450",
+                      "result":  "ok",
+                      "t_ms":  5057
+                  },
+                  {
+                      "step":  "shot:font-reset",
+                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\font-size\\font-reset.png",
+                      "t_ms":  5109
+                  }
+              ],
+    "exited_on_its_own":  false,
+    "exit_code":  null,
+    "stopped_by_script":  true,
+    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\font-size"
+}

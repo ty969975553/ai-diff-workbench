@@ -1,0 +1,12 @@
+[info] gpui-validate starting: pid=33212 opts=CliOptions { selftest: false, stress: false, scroll_row: 0, hscroll: 0.0 } at +0.0ms
+[info] DirectWrite font families: 128 total; interesting: ["Cascadia Code", "Cascadia Mono", "Consolas", "Microsoft YaHei UI", "Segoe UI", "Segoe UI Emoji", "Segoe UI Historic", "Segoe UI Symbol", "Segoe UI Variable Display", "Segoe UI Variable Small", "Segoe UI Variable Text", "SimSun-ExtB", "SimSun-ExtG"]
+[info] open_window: scale_factor=1 bounds=Bounds { origin: Point { x: 580px, y: 258px }, size: Size { 1400px × 900px } } at +406.2ms
+[info] first render() at +433.9ms (scale_factor=1)
+[first-frame] callback after frame #1: elapsed=454.7ms from process start, scale_factor=1
+[bg] heavy task spawned (50M sum) at +462.4ms
+[bg] heavy task done: sum=10015811496901696 compute=27.0ms total=27.1ms reached UI at +489.7ms
+[timer] tick 1 fired at +625.3ms
+[timer] tick 2 fired at +779.5ms
+[timer] tick 3 fired at +936.5ms
+[timer] tick 4 fired at +1091.5ms
+[timer] tick 5 fired at +1243.3ms

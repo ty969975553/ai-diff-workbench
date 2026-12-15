@@ -1,0 +1,11 @@
+Phase 0 DPI evidence
+timestamp=2026-12-15T20:43:00
+exe=E:\codex_ws\ai-diff-rs\target\release\review-workbench.exe
+window_dpi=96
+dpi_pct=100
+awareness=PerMonitorV2
+driver_scale=1.00
+logged_scale_factor=1.00
+screenshot=E:\codex_ws\ai-diff-rs\docs\screenshots\phase0\dpi-96\screenshot.png
+driver_log=E:\codex_ws\ai-diff-rs\docs\screenshots\phase0\dpi-96\driver-log.json
+workbench_log=E:\codex_ws\ai-diff-rs\docs\screenshots\phase0\dpi-96\workbench.log

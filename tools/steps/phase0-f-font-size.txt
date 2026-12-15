@@ -1,0 +1,10 @@
+# (f) font size: Ctrl+= twice (13 -> 15 px), then Ctrl+0 reset
+wait:700
+key:ctrl+=
+wait:150
+key:ctrl+=
+wait:450
+shot:font-15
+key:ctrl+0
+wait:450
+shot:font-reset

@@ -1,0 +1,166 @@
+   Compiling git-store v0.1.0 (E:\codex_ws\ai-diff-rs\spikes\git-store)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.01s
+     Running unittests src\lib.rs (target\debug\build\git-store/aa2926cb893ecec1\out\git_store-aa2926cb893ecec1.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\fs_tx.rs (target\debug\build\git-store/69e38749d8858b23\out\fs_tx-69e38749d8858b23.exe)
+
+running 3 tests
+test apply_modify_add_delete_undo_roundtrip ... ok
+test failure_mid_commit_rolls_back_completed_ops ... mid-commit failure error: io error during rename temp over target: 拒绝访问。 (os error 5)
+ok
+test preflight_rejects_conflict_case_collision_and_readonly ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests\gix_basics.rs (target\debug\build\git-store/5ce750635457d048\out\gix_basics-5ce750635457d048.exe)
+
+running 6 tests
+test filters_autocrlf_and_gitattributes ... ok
+test head_attached_detached_unborn ... ok
+test index_stages_and_flags ... ok
+test status_cross_check_against_git ... gix canonical: [
+    "? :new_untracked.txt",
+    "? :wt_typechange.txt/child.txt",
+    "S:A:staged_new.txt",
+    "S:D:del_staged.txt",
+    "S:M:mod_staged.txt",
+    "S:R:ren_src.txt:ren_dst.txt",
+    "S:T:link.txt",
+    "S:T:symlink_wt.txt",
+    "W:D:del_wt.txt",
+    "W:D:wt_typechange.txt",
+    "W:M:mod_wt.txt",
+    "W:T:link.txt",
+    "W:T:symlink_wt.txt",
+]
+git canonical: [
+    "? :new_untracked.txt",
+    "? :wt_typechange.txt/child.txt",
+    "S:A:staged_new.txt",
+    "S:D:del_staged.txt",
+    "S:M:mod_staged.txt",
+    "S:R:ren_src.txt:ren_dst.txt",
+    "S:T:link.txt",
+    "S:T:symlink_wt.txt",
+    "W:D:del_wt.txt",
+    "W:D:wt_typechange.txt",
+    "W:M:mod_wt.txt",
+    "W:T:link.txt",
+    "W:T:symlink_wt.txt",
+]
+ok
+test tree_walk_modes_and_blobs ... ok
+test worktree_rename_tracking_is_opt_in ... worktree renames detected: [("old_name.txt", "new_name.txt", false)]
+ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.25s
+
+     Running tests\snapshot_store.rs (target\debug\build\git-store/9ae4ca94744c9360\out\snapshot_store-9ae4ca94744c9360.exe)
+
+running 4 tests
+test alternates_gc_prune_danger_and_independent_store ... copied 9 objects into independent store
+alt store after prune error: An object with id 45a8ad0ea905cd845f81175563e6caec15b8a90e could not be found
+alt blob read error: An object with id 83b69b2485b0bd0558345f2e66b8d1b5411f7271 could not be found
+ok
+test base_snapshot_private_store_untouched_user_repo ... user .git files: 33 digest: c891aeeccf91452d20f181087cac631097fbcab1
+ok
+test version_materialize_edit_commit ... ok
+test worktree_add_cli_vs_gix_writes_into_user_git ... git worktree add changed .git: [
+    "added: worktrees/wt-cli/HEAD",
+    "added: worktrees/wt-cli/ORIG_HEAD",
+    "added: worktrees/wt-cli/commondir",
+    "added: worktrees/wt-cli/gitdir",
+    "added: worktrees/wt-cli/index",
+    "added: worktrees/wt-cli/logs/HEAD",
+]
+git worktree list: worktree C:/Users/tengyang/AppData/Local/Temp/.tmpQOysHJ/repo
+HEAD 69a6857aeb77889e6c818374aef6944b322821f8
+branch refs/heads/main
+
+worktree C:/Users/tengyang/AppData/Local/Temp/.tmpQOysHJ/wt-cli
+HEAD 69a6857aeb77889e6c818374aef6944b322821f8
+detached
+gix add_worktree checkout outcome: files_updated=1 bytes_written=2
+gix add_worktree changed .git: [
+    "added: worktrees/wt-gix/HEAD",
+    "added: worktrees/wt-gix/commondir",
+    "added: worktrees/wt-gix/gitdir",
+    "added: worktrees/wt-gix/index",
+    "added: worktrees/wt-gix/logs/HEAD",
+]
+gix worktree registration dirs: ["wt-gix"]
+gix files added under .git: [
+    ".git/worktrees/wt-gix/HEAD",
+    ".git/worktrees/wt-gix/commondir",
+    ".git/worktrees/wt-gix/gitdir",
+    ".git/worktrees/wt-gix/index",
+    ".git/worktrees/wt-gix/logs/HEAD",
+]
+git worktree list (gix-created): worktree C:/Users/tengyang/AppData/Local/Temp/.tmpHwfHIY/repo
+HEAD 46cd321247190cbe398bae7d98acca4bbce7dfdc
+branch refs/heads/main
+
+worktree C:/Users/tengyang/AppData/Local/Temp/.tmpHwfHIY/wt-gix
+HEAD 46cd321247190cbe398bae7d98acca4bbce7dfdc
+detached
+ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.40s
+
+     Running tests\sqlite.rs (target\debug\build\git-store/78e0e91cabee8aec\out\sqlite-78e0e91cabee8aec.exe)
+
+running 1 test
+test open_migrate_transaction_and_wal ... bundled SQLite version: 3.55.0
+expected rollback error: version not found in session
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests\win_fs.rs (target\debug\build\git-store/b4de04b3d70e0938\out\win_fs-b4de04b3d70e0938.exe)
+
+running 5 tests
+test acl_preserved_across_rename ... ACL baseline:
+<PATH> NT AUTHORITY\SYSTEM:(I)(F)
+                                                            BUILTIN\Administrators:(I)(F)
+                                                            RECKFENG\tengyang:(I)(F)
+
+�ѳɹ����� 1 ���ļ�; ���� 0 ���ļ�ʱʧ��
+ACL after grant:
+<PATH> Everyone:(R)
+                                                            NT AUTHORITY\SYSTEM:(I)(F)
+                                                            BUILTIN\Administrators:(I)(F)
+                                                            RECKFENG\tengyang:(I)(F)
+
+�ѳɹ����� 1 ���ļ�; ���� 0 ���ļ�ʱʧ��
+ACL after rename:
+<PATH> Everyone:(R)
+                                                            NT AUTHORITY\SYSTEM:(I)(F)
+                                                            BUILTIN\Administrators:(I)(F)
+                                                            RECKFENG\tengyang:(I)(F)
+
+�ѳɹ����� 1 ���ļ�; ���� 0 ���ļ�ʱʧ��
+ok
+test case_insensitive_collisions_and_case_only_rename ... case-only rename result: Ok(())
+dir entries after case-only rename: ["casefile.txt"]
+collision replaced target; remaining entry: ["CASEFILE.TXT"]
+ok
+test long_paths_plain_vs_verbatim ... plain long path (len 408): Ok(())
+verbatim long path OK (len 420)
+ok
+test rename_fails_when_target_open_without_share_delete ... rename with target open (share R|W, no delete): kind=PermissionDenied raw_os_error=Some(5) msg=拒绝访问。 (os error 5)
+ok
+test rename_replaces_existing_preserves_source_attrs_and_timestamps ... rename over read-only target error: kind=PermissionDenied raw_os_error=Some(5) msg=拒绝访问。 (os error 5)
+ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+   Doc-tests git_store
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

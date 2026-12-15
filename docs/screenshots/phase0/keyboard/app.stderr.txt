@@ -1,0 +1,25 @@
+2026-12-15T12:37:14.372663Z  INFO workbench: review-workbench starting: pid=28968 version=0.0.1
+2026-12-15T12:37:14.375973Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\ReviewWorkbench\logs\workbench.log
+2026-12-15T12:37:14.380389Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
+2026-12-15T12:37:14.453353Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
+2026-12-15T12:37:14.677261Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
+2026-12-15T12:37:14.912608Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
+2026-12-15T12:37:14.961402Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
+2026-12-15T12:37:14.961606Z  INFO workbench: workbench initialized: mode=builtin-samples
+2026-12-15T12:37:14.961748Z  INFO workbench: load started: pane=LEFT gen=1 request=kind=sample name=original.rs name=original.rs
+2026-12-15T12:37:14.961870Z  INFO workbench: load started: pane=RIGHT gen=1 request=kind=sample name=modified.rs name=modified.rs
+2026-12-15T12:37:14.967089Z  INFO workbench: first frame rendered: elapsed_ms=594.4 scale_factor=1.00
+2026-12-15T12:37:14.971479Z  INFO workbench: file loaded: pane=LEFT gen=1 request=kind=sample name=original.rs name=original.rs encoding=UTF-8 bom=false guessed=false eol=LF lines=4995 bytes=119071 load_ms=0.5
+2026-12-15T12:37:14.971696Z  INFO workbench: file loaded: pane=RIGHT gen=1 request=kind=sample name=modified.rs name=modified.rs encoding=UTF-8 bom=false guessed=false eol=LF lines=5101 bytes=123899 load_ms=0.5
+2026-12-15T12:37:17.858518Z  INFO workbench: focus changed: pane=RIGHT line=15
+2026-12-15T12:37:17.858775Z  INFO workbench: cursor moved: pane=RIGHT line=15 of 5101 reason=click
+2026-12-15T12:37:18.494557Z  INFO workbench: cursor moved: pane=RIGHT line=51 of 5101 reason=pagedown
+2026-12-15T12:37:18.802765Z  INFO workbench: cursor moved: pane=RIGHT line=87 of 5101 reason=pagedown
+2026-12-15T12:37:19.127642Z  INFO workbench: cursor moved: pane=RIGHT line=123 of 5101 reason=pagedown
+2026-12-15T12:37:19.659410Z  INFO workbench: cursor moved: pane=RIGHT line=124 of 5101 reason=down
+2026-12-15T12:37:19.933197Z  INFO workbench: cursor moved: pane=RIGHT line=125 of 5101 reason=down
+2026-12-15T12:37:20.197619Z  INFO workbench: cursor moved: pane=RIGHT line=126 of 5101 reason=down
+2026-12-15T12:37:20.461432Z  INFO workbench: cursor moved: pane=RIGHT line=127 of 5101 reason=down
+2026-12-15T12:37:20.738438Z  INFO workbench: cursor moved: pane=RIGHT line=128 of 5101 reason=down
+2026-12-15T12:37:21.260052Z  INFO workbench: cursor moved: pane=RIGHT line=5101 of 5101 reason=end
+2026-12-15T12:37:21.926555Z  INFO workbench: cursor moved: pane=RIGHT line=1 of 5101 reason=home

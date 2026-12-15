@@ -1,0 +1,16 @@
+error: invalid --demo-lines value "0" (expected an integer in 1..=1000000)
+
+AI Code Review Workbench (Phase 0)
+
+USAGE:
+    review-workbench.exe [--demo-lines <N>] [LEFT_FILE] [RIGHT_FILE]
+    review-workbench.exe --help
+
+ARGUMENTS:
+    LEFT_FILE         File loaded into the left pane.
+    RIGHT_FILE        Optional file loaded into the right pane.
+    --demo-lines <N>  Generate N lines (1..=1000000) in both panes to demo virtualization.
+    --help, -h        Print this help and exit.
+
+No files: opens the built-in sample pair (original.rs / modified.rs).
+One file:  the left pane loads it; the right pane shows the "Ctrl+O 打开文件" hint.

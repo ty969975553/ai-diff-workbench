@@ -1,0 +1,18 @@
+# Repository text is stored with LF line endings.
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF so Windows PowerShell 5.1 and cmd handle them natively.
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary evidence and assets.
+*.png binary
+*.ico binary
+*.exe binary
+
+# Test fixtures must keep their exact bytes (CRLF, BOM, UTF-16, GBK, binary) - never convert them.
+**/fixtures/** -text
+
+# Phase 0 research spikes are validation evidence (incl. byte-sensitive test corpora): store verbatim.
+spikes/** -text

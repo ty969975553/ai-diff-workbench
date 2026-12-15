@@ -1,0 +1,17 @@
+   Compiling gpuikit-validate v0.1.0 (E:\codex_ws\ai-diff-rs\spikes\gpuikit-validate)
+warning: unused import: `WindowExt as _`
+ --> src\main.rs:6:81
+  |
+6 |     ActiveTheme as _, IconName, Sizable as _, StyledExt as _, Theme, ThemeMode, WindowExt as _,
+  |                                                                                 ^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `App`
+  --> src\main.rs:19:5
+   |
+19 |     App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
+   |     ^^^
+
+warning: `gpuikit-validate` (bin "gpuikit-validate") generated 2 warnings (run `cargo fix --bin "gpuikit-validate" -p gpuikit-validate` to apply 2 suggestions)
+    Finished `dev` profile [optimized + debuginfo] target(s) in 17.11s

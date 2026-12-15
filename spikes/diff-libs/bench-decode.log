@@ -1,0 +1,4 @@
+== decoding ==
+  UTF-8 mixed (CJK+emoji): 8.03 MiB, encoding=Utf8, fallback=false | decode 9.62 ms (834 MiB/s), re-encode 1.38 ms (5831 MiB/s)
+  GB18030/GBK Chinese+CRLF: 1.47 MiB, encoding=Gb18030, fallback=true | decode+detect+verify 88.04 ms (16.7 MiB/s), re-encode 80.81 ms (18.2 MiB/s)
+  UTF-16LE with BOM: 2.00 MiB, encoding=Utf16Le, fallback=false | decode 3.19 ms (627.7 MiB/s), re-encode 1.84 ms (1086.1 MiB/s)

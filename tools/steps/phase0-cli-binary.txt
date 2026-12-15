@@ -1,0 +1,3 @@
+# CLI: binary fixture on the left (expect error state), right pane empty hint
+wait:700
+shot:binary-error

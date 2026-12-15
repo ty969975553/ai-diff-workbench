@@ -1,0 +1,15 @@
+2026-12-15T12:38:34.727981Z  INFO workbench: review-workbench starting: pid=47292 version=0.0.1
+2026-12-15T12:38:34.730535Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\ReviewWorkbench\logs\workbench.log
+2026-12-15T12:38:34.735126Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
+2026-12-15T12:38:34.813743Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
+2026-12-15T12:38:35.034018Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
+2026-12-15T12:38:35.268513Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
+2026-12-15T12:38:35.319048Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
+2026-12-15T12:38:35.319276Z  INFO workbench: workbench initialized: mode=two-files left=crates/diff-engine/src/text/encoding.rs right=spikes/diff-libs/src/text.rs
+2026-12-15T12:38:35.319463Z  INFO workbench: load started: pane=LEFT gen=1 request=kind=file path=crates/diff-engine/src/text/encoding.rs name=encoding.rs
+2026-12-15T12:38:35.319665Z  INFO workbench: load started: pane=RIGHT gen=1 request=kind=file path=spikes/diff-libs/src/text.rs name=text.rs
+2026-12-15T12:38:35.326049Z  INFO workbench: file loaded: pane=LEFT gen=1 request=kind=file path=crates/diff-engine/src/text/encoding.rs name=encoding.rs encoding=UTF-8 bom=false guessed=false eol=LF lines=559 bytes=20452 load_ms=0.4
+2026-12-15T12:38:35.326282Z  INFO workbench: file loaded: pane=RIGHT gen=1 request=kind=file path=spikes/diff-libs/src/text.rs name=text.rs encoding=UTF-8 bom=false guessed=false eol=CRLF lines=702 bytes=26167 load_ms=0.5
+2026-12-15T12:38:35.328335Z  INFO workbench: first frame rendered: elapsed_ms=600.4 scale_factor=1.00
+2026-12-15T12:38:36.205331Z  INFO gpui::window: Accessibility activated
+2026-12-15T12:38:36.228571Z  INFO gpui::window::a11y: a11y: focused element (FocusId(1v1)) has no accessibility node (it has an id but no role); assistive technology will announce the whole window instead. Give it both an `.id(...)` and a `.role(...)` to expose it.

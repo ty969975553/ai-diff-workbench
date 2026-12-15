@@ -1,0 +1,15 @@
+[package]
+name = "rw-diff-engine"
+description = "GUI-free text and diff engine: decoding/encoding with lossless round-trip (Phase 0); line/word/char diff, hunks and side-by-side alignment (Phase 1)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+encoding_rs.workspace = true
+chardetng.workspace = true
+thiserror.workspace = true

@@ -5,6 +5,16 @@
 
 ## 2026-12-15
 
+### 框架第 2b 轮完成：全部功能接入主程序（框架阶段结束）
+
+三个集成步骤依次完成并各自提交：`fc8d7c9`、`c7c0eb3`、`72d0790`。最后一步运行完整门禁 `tools/check.ps1`（含 release 构建）：fmt、clippy `-D warnings`、全部测试、release 构建、禁用依赖扫描、架构依赖规则全部通过。
+
+- **会话与版本**：主程序只经 `rw-service` 访问 Git、SQLite 与工作区（`tools/check.ps1` 已强制此规则）；顶部会话 / 版本栏（Original、版本 A、A2、B、B2…，新建 / 复制 / 删除 / 编辑说明 / 打开目录 / 回收目录修改）；对比预设（Original ↔ 各版本、A ↔ B、上一轮 ↔ 本轮、Original ↔ 当前工作区）；左侧按对比列出变更文件；切换对比时保留当前文件与大致滚动位置；新增 `--data-dir` 与 `--demo-review <目录>`（一键生成示例仓库、会话、版本、批注与 AI 评估，供演示与验收，不碰真实数据目录）。[截图](screenshots/framework-r2/session-versions.png)
+- **Review 面板接入**：三栏布局（右栏可隐藏，Ctrl+Alt+R）；Diff 悬停 / 选区添加批注、行号栏批注标记、点击证据定位到代码；编辑 / 删除 / 回复；人工决策；导入 AI 评估并显示校验结果；审批推进；切换到新一轮版本时自动重定位批注并提示失效。[截图](screenshots/framework-r2/review-integration.png)
+- **Agent 协作与 Apply**：导出 Review 包（修改任务 / 评估请求；自动创建下一轮占位版本；人工确认修改计划；显示包目录与完整 Prompt，一键复制）；导入 Agent 结果（摘要：新版本、实现状态、评估、测试记录并标出未实际执行的测试、警告、重复导入提示）；应用到工作区（整个版本 / 勾选文件 / 已接受的 Hunk，逐文件预检结论，必须人工批准该版本才能执行），Apply 历史与撤销；命令面板 Ctrl+Shift+P（中英文模糊搜索）、F1 帮助；README 改写为完整流程演练。[导出截图](screenshots/framework-r2/export-package.png)、[Apply 预览截图](screenshots/framework-r2/apply-preview.png)
+- **测试记录**：rw-app 68、rw-ui-diff 49、rw-ui-review 11，其余 crate 不变且全部通过。冒烟：用 `tools/ui-driver.ps1` 真实输入点通了命令面板、导出（复制 Prompt 3942 字符经剪贴板核对）、整个版本 Apply 与撤销、审批推进、批注创建（中文输入）。
+- **已知未做（统一测试阶段处理）**：导入 Agent 结果未经真实文件对话框走通；「选中文件」「已接受 Hunk」两种范围只验证了预览、未实际执行；重启后不再显示 AI 评估的校验警告（服务层未持久化校验报告）；删除批注无确认框；命令面板长列表不随方向键滚动。
+
 ### 框架第 2a 轮完成：应用服务层与 Review Panel
 
 - **`rw-service`（D-022）**：与 GPUI 无关的应用服务层，`ReviewService` 可跨线程共享。会话创建时捕获 BaseSnapshot 三层（HEAD / Index / 工作区 = Original，含未跟踪文件、排除忽略文件），全部写入独立私有快照库；版本创建（A、B…；多轮 A2、A3）与物化目录、目录回收为新一轮版本、复制 / 删除 / 说明；五种对比端（Original / HEAD / Index / 版本 / 当前工作区）的变更列表与文件对；批注创建（锚点）、编辑、删除、回复、跨版本重定位（Moved 更新锚点，Ambiguous / Stale 只标记失效）；AI 评估导入与校验、人工决策、关系检测、修改计划；Review Package 导出（含 Copy Prompt）、Agent Result 导入（幂等，重复导入不会二次修改）；只有人工能推进的审批；Apply（整个版本 / 文件 / Hunk）需人工批准指定版本才能执行，记录 Apply History，支持 Undo；启动时恢复未完成的 Apply 事务。为此对 `rw-core`、`rw-persistence`、`rw-git-backend` 做了少量只增不改的接口补充。

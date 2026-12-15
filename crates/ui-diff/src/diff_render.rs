@@ -86,9 +86,9 @@ impl DiffTheme {
             gutter_added_bg: theme.green.opacity(0.24),
             gutter_deleted_bg: theme.red.opacity(0.24),
             gutter_modified_bg: theme.yellow.opacity(0.20),
-            added_inline_bg: theme.green.opacity(0.46),
-            deleted_inline_bg: theme.red.opacity(0.46),
-            modified_inline_bg: theme.yellow.opacity(0.44),
+            added_inline_bg: theme.green.opacity(0.36),
+            deleted_inline_bg: theme.red.opacity(0.36),
+            modified_inline_bg: theme.yellow.opacity(0.30),
             filler_bg: theme.secondary.opacity(0.55),
             find_bg: theme.warning.opacity(0.35),
             find_current_bg: theme.warning,
@@ -141,6 +141,21 @@ fn dim(color: Hsla, factor: f32) -> Hsla {
     Hsla {
         a: color.a * factor,
         ..color
+    }
+}
+
+/// 行内高亮背景上最低的文字亮度：低于它的语法颜色（例如注释的灰色）在着色背景上难以辨认。
+const MIN_INLINE_TEXT_LIGHTNESS: f32 = 0.72;
+
+/// 提高行内高亮片段中深色文字的亮度，保留色相与饱和度，使语法着色仍可辨认。
+fn readable_on_inline_bg(color: Hsla) -> Hsla {
+    if color.l >= MIN_INLINE_TEXT_LIGHTNESS {
+        color
+    } else {
+        Hsla {
+            l: MIN_INLINE_TEXT_LIGHTNESS,
+            ..color
+        }
     }
 }
 
@@ -1068,6 +1083,11 @@ fn segment_style(
     } else {
         Some(input.default_color)
     };
+    let color = if has_inline && !is_current && !is_glyph {
+        color.map(readable_on_inline_bg)
+    } else {
+        color
+    };
     let (font_weight, font_style) = if is_glyph {
         (None, None)
     } else if let Some(span) = syntax_hit {
@@ -1271,4 +1291,35 @@ fn render_hover_bar(
         ));
     }
     bar.into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MIN_INLINE_TEXT_LIGHTNESS, readable_on_inline_bg};
+    use gpui::Hsla;
+
+    #[test]
+    fn dark_text_is_lifted_on_inline_background_but_keeps_hue() {
+        let comment_grey = Hsla {
+            h: 0.58,
+            s: 0.12,
+            l: 0.44,
+            a: 1.0,
+        };
+        let lifted = readable_on_inline_bg(comment_grey);
+        assert!((lifted.l - MIN_INLINE_TEXT_LIGHTNESS).abs() < f32::EPSILON);
+        assert!((lifted.h - comment_grey.h).abs() < f32::EPSILON);
+        assert!((lifted.s - comment_grey.s).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn bright_text_is_unchanged_on_inline_background() {
+        let bright = Hsla {
+            h: 0.1,
+            s: 0.5,
+            l: 0.85,
+            a: 1.0,
+        };
+        assert_eq!(readable_on_inline_bg(bright), bright);
+    }
 }

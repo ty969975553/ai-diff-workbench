@@ -23,10 +23,14 @@ mod content;
 mod error;
 mod history;
 mod repo;
+mod snapshot;
 mod status;
 mod types;
 mod util;
 
 pub use error::GitError;
 pub use repo::GitRepo;
-pub use types::{ChangeKind, CommitInfo, HeadInfo, StatusEntry, TreeChange};
+pub use types::{
+    ChangeKind, CommitInfo, HeadInfo, StatusEntry, TreeChange, TreeFile, WorktreeFile,
+    WorktreeListing,
+};

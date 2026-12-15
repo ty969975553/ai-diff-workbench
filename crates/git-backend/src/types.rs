@@ -64,6 +64,39 @@ pub struct CommitInfo {
     pub parent_ids: Vec<String>,
 }
 
+/// 一个 git 对象中的文件条目（HEAD 树或 Index）：原始字节与 blob 元数据。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TreeFile {
+    /// 仓库相对路径（`/` 分隔）。
+    pub path: String,
+    /// 是否带可执行位。
+    pub executable: bool,
+    /// blob 对象 ID（完整十六进制）。
+    pub blob_id: String,
+    /// 原始 blob 字节（git 存储形式）。
+    pub bytes: Vec<u8>,
+}
+
+/// 工作区中的一个文件（原始磁盘字节）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorktreeFile {
+    /// 仓库相对路径（`/` 分隔）。
+    pub path: String,
+    /// 可执行位（取 Index 模式；未跟踪文件为 `false`）。
+    pub executable: bool,
+    /// 磁盘上的原始字节（保留 BOM / CRLF / 二进制内容）。
+    pub bytes: Vec<u8>,
+}
+
+/// 工作区快照文件列表与未跟踪路径。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorktreeListing {
+    /// 跟踪且存在于磁盘的文件与未跟踪非忽略文件，按路径排序。
+    pub files: Vec<WorktreeFile>,
+    /// 未跟踪且未被忽略的路径（排序）。
+    pub untracked_paths: Vec<String>,
+}
+
 /// 两个树（提交）之间的单个文件变化。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TreeChange {

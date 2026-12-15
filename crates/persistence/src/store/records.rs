@@ -31,6 +31,9 @@ pub struct AgentImportRecord {
     pub errors: Vec<String>,
     /// 导入时间（UTC）。
     pub imported_at: Timestamp,
+    /// Agent 结果中规范化测试记录的 JSON 文本（空字符串表示无记录）。
+    #[serde(default)]
+    pub test_records_json: String,
 }
 
 /// Apply 写入范围模式（spec §11）。

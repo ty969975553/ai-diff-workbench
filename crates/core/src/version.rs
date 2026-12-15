@@ -244,6 +244,45 @@ impl Version {
         }
     }
 
+    /// 人工修改版本说明（仅人工；已删除版本拒绝修改）。
+    pub fn set_description(
+        &mut self,
+        actor: &Actor,
+        description: impl Into<String>,
+    ) -> Result<(), DomainError> {
+        actor.require_human("edit the version description")?;
+        if self.status == VersionStatus::Deleted {
+            return Err(DomainError::InvalidTransition {
+                entity: "version",
+                from: self.status.as_str(),
+                to: "described",
+            });
+        }
+        self.description = description.into();
+        Ok(())
+    }
+
+    /// 用导入结果的新快照替换活跃版本的快照引用（仅人工）。
+    ///
+    /// 用于 Agent Result 导入：导出前创建的占位目标版本快照等于父版本，导入时把目标目录
+    /// 物化回写后的新提交写入该版本。已应用或已删除版本拒绝修改。
+    pub fn update_snapshot_ref(
+        &mut self,
+        actor: &Actor,
+        snapshot_ref: impl Into<String>,
+    ) -> Result<(), DomainError> {
+        actor.require_human("update the version snapshot")?;
+        if self.status != VersionStatus::Active {
+            return Err(DomainError::InvalidTransition {
+                entity: "version",
+                from: self.status.as_str(),
+                to: "snapshot_updated",
+            });
+        }
+        self.snapshot_ref = snapshot_ref.into();
+        Ok(())
+    }
+
     /// 追加一条修改记录；仅活跃版本可追加（已应用或已删除版本冻结）。
     pub fn add_change_record(&mut self, record: ChangeRecord) -> Result<(), DomainError> {
         if self.status != VersionStatus::Active {

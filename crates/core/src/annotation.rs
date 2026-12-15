@@ -681,6 +681,46 @@ impl Annotation {
         Ok(())
     }
 
+    /// 按重定位结果更新锚定批注的代码锚点（不改变任何状态轴），并追加一条 `anchor_relocated`
+    /// 审计事件。
+    ///
+    /// 仅适用于 `Line` / `Range` / `Selection` 批注；`File` / `Global` 批注没有锚点，返回
+    /// [`DomainError::InvalidTransition`]。是否重定位以及何时标记 Stale 由服务层根据
+    /// `rw-annotation` 的判定结果决定，本方法只负责替换锚点与记录审计。
+    pub fn relocate_anchor(
+        &mut self,
+        anchor: CodeAnchor,
+        actor: &Actor,
+        at: Timestamp,
+    ) -> Result<(), DomainError> {
+        let kind = self.target.kind_name();
+        let current = match &mut self.target {
+            AnnotationTarget::Line { anchor: current }
+            | AnnotationTarget::Range { anchor: current }
+            | AnnotationTarget::Selection { anchor: current } => current,
+            AnnotationTarget::File { .. } | AnnotationTarget::Global => {
+                return Err(DomainError::InvalidTransition {
+                    entity: "annotation target",
+                    from: kind,
+                    to: "anchored",
+                });
+            }
+        };
+        let before = format!(
+            "{}:{}..{}",
+            current.file, current.start_line, current.end_line
+        );
+        let after = format!("{}:{}..{}", anchor.file, anchor.start_line, anchor.end_line);
+        *current = anchor;
+        self.push_audit(
+            at,
+            actor,
+            "anchor_relocated",
+            format!("{before} -> {after}"),
+        );
+        Ok(())
+    }
+
     /// 追加一条外部记录的修改记录（不改变状态轴，仅追加记录与审计事件）。
     pub fn add_modification_record(&mut self, record: ModificationRecord) {
         let at = record.at;

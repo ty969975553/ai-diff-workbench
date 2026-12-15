@@ -114,7 +114,7 @@ impl GitRepo {
 }
 
 /// 判断 index 文件是否存在；不存在视为空 index（不触发任何写入）。
-fn index_file_exists(repo: &gix::Repository) -> Result<bool, GitError> {
+pub(crate) fn index_file_exists(repo: &gix::Repository) -> Result<bool, GitError> {
     let index_path = repo.index_path();
     match std::fs::metadata(&index_path) {
         Ok(meta) => Ok(meta.is_file()),

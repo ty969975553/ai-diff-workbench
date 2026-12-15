@@ -5,6 +5,14 @@
 
 ## 2026-12-15
 
+### 框架第 2a 轮完成：应用服务层与 Review Panel
+
+- **`rw-service`（D-022）**：与 GPUI 无关的应用服务层，`ReviewService` 可跨线程共享。会话创建时捕获 BaseSnapshot 三层（HEAD / Index / 工作区 = Original，含未跟踪文件、排除忽略文件），全部写入独立私有快照库；版本创建（A、B…；多轮 A2、A3）与物化目录、目录回收为新一轮版本、复制 / 删除 / 说明；五种对比端（Original / HEAD / Index / 版本 / 当前工作区）的变更列表与文件对；批注创建（锚点）、编辑、删除、回复、跨版本重定位（Moved 更新锚点，Ambiguous / Stale 只标记失效）；AI 评估导入与校验、人工决策、关系检测、修改计划；Review Package 导出（含 Copy Prompt）、Agent Result 导入（幂等，重复导入不会二次修改）；只有人工能推进的审批；Apply（整个版本 / 文件 / Hunk）需人工批准指定版本才能执行，记录 Apply History，支持 Undo；启动时恢复未完成的 Apply 事务。为此对 `rw-core`、`rw-persistence`、`rw-git-backend` 做了少量只增不改的接口补充。
+- **端到端闭环测试**（spec Phase 6 验收，真实 Git 仓库，含 CRLF 与中文）：创建会话（用户 `.git` 字节与修改时间前后完全一致）→ 版本 A 物化 → 模拟 Agent 修改 → 回收为 A2 → 批注 → 导入 AI 评估 → 人工决策 → 计划 → 导出包 → Agent Result 导入（重复导入被识别）→ A3 → 人工批准 A3 → Apply 后工作区与 A3 逐字节一致 → Undo 后恢复 Original 字节。
+- **`rw-ui-review`**：Review Panel——筛选（全部 / 当前文件 / 待人工决策 / 已失效）、三条状态轴分开显示的徽标、AI 技术评估详情（自评置信度附说明、事实 / 推断证据可点击定位、风险、替代方案、澄清问题、校验警告）、五个人工决策按钮（按状态机启用，坚持原始批注需填写指令并逐条确认风险）、决策历史与审计、回复、实现状态、关联批注、人工最终审批（注明审批绝不自动完成）、新建批注（行 / 多行 / 选区 / 文件 / 全局，中文输入）。[截图](screenshots/framework-r2/review-panel.png)。
+- **测试记录**：`tools/check.ps1 -SkipRelease` 全部通过（fmt、clippy `-D warnings`、全部测试、禁用依赖扫描、架构依赖规则：12 个 crate、23 条内部依赖）。新增：rw-service 1 + 7（含端到端闭环）、rw-ui-review 11。
+- **已知未做**：对比接口暂不支持取消；被拒绝的 Agent 导入不落库；Undo 不会把版本状态从「已应用」改回；快照库无对象回收；Review Panel 列表未虚拟化、未做 IME 真实组合输入验证（统一测试阶段人工验收）。
+
 ### 框架第 1 轮 · 界面轨道完成
 
 - **提交**：`8bddbe5`（Diff 引擎、Git 只读服务、Apply、双栏 Diff Viewer）与本次提交（主程序壳）。

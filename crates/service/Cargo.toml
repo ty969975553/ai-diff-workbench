@@ -1,0 +1,28 @@
+[package]
+name = "rw-service"
+description = "GPUI-free application service layer: sessions, snapshots, versions, comparisons, annotations, assessments, agent protocol, approval and apply orchestration."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rw-core.workspace = true
+rw-diff-engine.workspace = true
+rw-git-backend.workspace = true
+rw-annotation.workspace = true
+rw-ai-review.workspace = true
+rw-agent-bridge.workspace = true
+rw-persistence.workspace = true
+rw-apply.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

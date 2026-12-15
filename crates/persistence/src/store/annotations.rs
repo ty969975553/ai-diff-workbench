@@ -58,6 +58,19 @@ impl Store {
         json.map(|text| decode(&text)).transpose()
     }
 
+    /// 删除一条批注及其子表投影（回复、评估、决策、修改记录）；返回是否删除了行。
+    ///
+    /// 审计事件投影不随批注删除（保留会话级审计痕迹）；领域状态机不定义“已删除”状态，
+    /// 调用方（服务层）负责在人工操作下调用。
+    pub fn delete_annotation(&self, id: AnnotationId) -> Result<bool> {
+        let conn = self.lock()?;
+        let changed = conn.execute(
+            "DELETE FROM annotations WHERE id = ?1",
+            params![id.to_string()],
+        )?;
+        Ok(changed > 0)
+    }
+
     /// 列出会话内全部批注（按创建时间与 ID 排序）。
     pub fn list_annotations_by_session(&self, session_id: SessionId) -> Result<Vec<Annotation>> {
         self.query_annotations(

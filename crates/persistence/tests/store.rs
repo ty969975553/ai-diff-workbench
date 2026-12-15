@@ -343,6 +343,7 @@ fn migrate_from_empty_and_roundtrip_all_aggregates() {
         accepted: true,
         errors: Vec::new(),
         imported_at: ts(6_000),
+        test_records_json: String::new(),
     };
     assert!(store.insert_agent_import(&import).unwrap());
     assert!(
@@ -508,6 +509,7 @@ fn transaction_rolls_back_on_error_and_foreign_keys_cascade() {
         accepted: true,
         errors: Vec::new(),
         imported_at: ts(6),
+        test_records_json: String::new(),
     };
     store.insert_agent_import(&import).unwrap();
 

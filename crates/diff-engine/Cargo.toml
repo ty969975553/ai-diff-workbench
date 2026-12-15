@@ -1,6 +1,6 @@
 [package]
 name = "rw-diff-engine"
-description = "GUI-free text and diff engine: decoding/encoding with lossless round-trip (Phase 0); line/word/char diff, hunks and side-by-side alignment (Phase 1)."
+description = "GUI-free text and diff engine: decoding with lossless round trip, line/word/char diff, hunks, side-by-side alignment, syntax spans."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,3 +13,9 @@ workspace = true
 encoding_rs.workspace = true
 chardetng.workspace = true
 thiserror.workspace = true
+gix-imara-diff.workspace = true
+similar.workspace = true
+syntect.workspace = true
+two-face.workspace = true
+sha2.workspace = true
+unicode-segmentation.workspace = true

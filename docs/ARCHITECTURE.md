@@ -41,6 +41,7 @@ Windows 11 x64 原生桌面应用，Rust + GPUI（经 GPUI Kit）渲染，Direct
 | `crates/ai-review` | `rw-ai-review` | 评估模型、证据、冲突检测、Prompt 生成（不绑定厂商） | 否 | Phase 5 |
 | `crates/agent-bridge` | `rw-agent-bridge` | Review Package 导出、Agent Result 导入 | 否 | Phase 6 |
 | `crates/persistence` | `rw-persistence` | SQLite、迁移、独立私有快照对象库 | 否 | Phase 3–4 |
+| `crates/apply` | `rw-apply` | 把人工批准的版本安全写入用户工作区：预检、事务写入、回滚、Undo、记录（D-021） | 否 | Phase 7 |
 
 尚未实现的 crate 目前只有职责说明，不含任何功能代码。
 
@@ -57,6 +58,7 @@ Windows 11 x64 原生桌面应用，Rust + GPUI（经 GPUI Kit）渲染，Direct
 | `rw-ai-review` | `rw-core`、`rw-annotation` |
 | `rw-agent-bridge` | `rw-core`、`rw-annotation`、`rw-ai-review` |
 | `rw-persistence` | `rw-core` |
+| `rw-apply` | `rw-core`、`rw-diff-engine` |
 | `rw-ui-diff` | `rw-core`、`rw-diff-engine`、`rw-annotation` |
 | `rw-ui-review` | `rw-core`、`rw-annotation`、`rw-ai-review` |
 | `rw-app` | 全部 |
@@ -64,8 +66,9 @@ Windows 11 x64 原生桌面应用，Rust + GPUI（经 GPUI Kit）渲染，Direct
 强制禁止（spec §2.2、§12）：
 
 1. 除 `rw-app`、`rw-ui-diff`、`rw-ui-review` 外，任何 crate 不得依赖 `gpui-kit` / `gpui`（业务模型不依赖 GPUI）。
-2. `rw-ui-diff`、`rw-ui-review` 不得依赖 `rw-git-backend`、`rw-persistence`、`gix`、`rusqlite`（UI 不直接操作 Git / SQLite）。
+2. `rw-ui-diff`、`rw-ui-review` 不得依赖 `rw-git-backend`、`rw-persistence`、`rw-apply`、`gix`、`rusqlite`（UI 不直接操作 Git / SQLite / 用户工作区）。
 3. 整个依赖图不得出现 `wry`、`webview2*`、`gpui-webview`、`gpui-shell`、`tao`、`cef*`、`electron*`、`gpui-fast*`。
+4. 写用户工作区只能经由 `rw-apply`；`rw-git-backend` 对用户仓库只读；`rw-persistence` 只写应用自己的数据目录。
 
 ## 4. 线程与异步模型
 

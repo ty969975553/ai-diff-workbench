@@ -10,7 +10,7 @@
 |---|---|---|---|
 | D-001 | GUI 基座：GPUI 0.3.0（crates.io）经 GPUI Kit 1.0.0 使用 | Accepted | Phase 0 |
 | D-002 | 双栏 Diff Viewer 自研（Lenz 风格），GPUI Kit 只用于外壳组件 | Accepted | Phase 0–1 |
-| D-003 | 行级 Diff 使用 gix-imara-diff（imara-diff 的 gitoxide 维护版） | **Proposed** | Phase 1 |
+| D-003 | 行级 Diff 使用 gix-imara-diff（imara-diff 的 gitoxide 维护版） | Accepted（暂定，用户可随时改回上游 imara-diff） | Phase 1 |
 | D-004 | 行内 Word / Character Diff 使用 similar 3.3.0 | Accepted | Phase 1 |
 | D-005 | 语法高亮：syntect 纯 Rust + 视口懒高亮，Phase 1 末评估 tree-sitter | Accepted | Phase 1 |
 | D-006 | 文本编码：encoding_rs + chardetng，无损往返 | Accepted | Phase 0 |
@@ -27,6 +27,8 @@
 | D-017 | 高 DPI 策略与验收方式 | Accepted | Phase 0 |
 | D-018 | 日志：tracing（桥接 GPUI 的 `log`）+ 日志文件 | Accepted | Phase 0 |
 | D-019 | Release 构建为 Windows GUI 子系统 | Accepted | Phase 0 |
+| D-020 | 开发节奏：先完成全部框架功能，详细测试统一放到最后 | Accepted（用户 2026-12-15 指示） | 全部阶段 |
+| D-021 | 新增 `crates/apply`（`rw-apply`）：唯一写用户工作区的组件 | Accepted | Phase 7（框架先行） |
 
 待用户决定的问题见文末「Open 问题」。
 
@@ -61,7 +63,7 @@
 
 ## D-003 行级 Diff 使用 gix-imara-diff（imara-diff 的 gitoxide 维护版）
 
-- **状态**：**Proposed——Phase 1 开始前需要用户确认**
+- **状态**：Accepted（暂定）——2026-12-15 用户要求优先推进功能迭代，按建议方案先行实施；用户可随时要求改回上游 `imara-diff 0.2.0`，影响仅限 `rw-diff-engine` 内部一个模块。
 - **背景**：spec §2.2 写的是 `imara-diff`。调研发现 gitoxide 团队维护的 `gix-imara-diff 0.3.x` 是 imara-diff 的派生版本（同作者谱系、同 Histogram / Myers 算法、几乎相同的 API、Apache-2.0），修复了 Myers + indent 后处理与 git 不一致的问题；`gix-diff 0.71`（D-007 的 gix 依赖）本身就依赖它。
 - **证据**：`docs/research/05-diff-highlight-libs.md`——我们的引擎在 148/148 组 hunk header 对比中与 `git diff --no-index` 一致；在重复空行 fixture 上上游 `imara-diff 0.2.0` 输出与 git 不同（`@@ -1 +0,0 @@ / @@ -3,0 +3 @@ …`），gix 版与 git 相同。两者都已在本机编译。
 - **建议**：采用 `gix-imara-diff`，它仍属于 imara-diff 技术路线，只是选用维护更活跃、与 git 行为一致的版本；同时减少依赖树中的重复。
@@ -181,13 +183,29 @@
 - **状态**：Accepted（Phase 0）
 - **决策**：release 构建使用 `#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]`，启动时不弹控制台窗口；debug 构建保留控制台以便查看日志。
 
+## D-020 开发节奏：框架先行，详细测试统一放到最后
+
+- **状态**：Accepted（用户 2026-12-15 指示：「先推进功能迭代，保留必要测试，后续完成后统一做详细测试，先把框架搞完」）
+- **决策**：
+  - 各阶段（Phase 1–7）先把框架功能做完整，形成可运行的端到端产品骨架，再统一做详细测试。
+  - 开发期间保留的「必要测试」：每个 crate 的关键算法单元测试（spec §17「关键算法有测试」）、`cargo fmt` / `clippy -D warnings` / `cargo test` / 构建通过；UI 改动做一次启动冒烟截图，确认界面没有坏掉。
+  - 推迟到统一测试阶段：真实输入驱动的逐场景验收、独立对抗式复核、spec §16 的 23 项真实仓库测试矩阵、性能基准、高 DPI 人工验收、Windows 11 技术验证报告定稿。
+  - 每完成一批功能就提交一次本地 git 提交（spec §18「每阶段提交可运行版本」）。
+- **与 spec 的关系**：spec §18 第 6 条「阶段验收后继续」调整为「框架完成后统一验收」，由用户决定；spec §17 的代码质量要求不变。
+
+## D-021 新增 `crates/apply`（`rw-apply`）
+
+- **状态**：Accepted（框架阶段实现，Phase 7 完善）
+- **背景**：spec §12 的建议结构中没有 Apply 组件；Apply 不是 Git 操作，而是对用户工作区的文件写入（spec §11）。
+- **决策**：独立 crate `rw-apply` 承担预检、事务写入、回滚、Undo 与 Apply 记录，是全系统唯一写用户工作区的组件，便于安全审计；允许依赖 `rw-core`、`rw-diff-engine`；UI crate 禁止依赖它（由 `tools/check.ps1` 检查）。
+
 ---
 
 ## Open 问题（需要用户决定）
 
 | 编号 | 问题 | 建议 | 何时需要 |
 |---|---|---|---|
-| O-1 | D-003：使用 gix-imara-diff 还是严格按字面使用上游 imara-diff 0.2.0？ | gix-imara-diff | Phase 1 开始前 |
+| O-1 | D-003：使用 gix-imara-diff 还是严格按字面使用上游 imara-diff 0.2.0？ | gix-imara-diff（已按此暂定实施，可改） | 任意时间 |
 | O-2 | 高 DPI 人工验收：由用户手动把显示器缩放调到 125% / 150% / 200% 后运行检查脚本，还是授权 Agent 临时修改副屏缩放并在测试后恢复？ | 用户手动 | Phase 0 验收时 |
 | O-3 | diffie-rs 在 Windows 上的实际构建：Claude Code 的 auto mode 阻止了构建上游未受信代码；是否授权在隔离目录中构建一次以确认其 Windows 构建状态？（不影响我们的复用决策：diffie-rs 仅作设计参考） | 可选 | 任意时间 |
 | O-4 | 本项目自身的许可证（影响分发与第三方声明的写法） | 待定 | 首次对外分发前 |

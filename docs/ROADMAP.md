@@ -1,18 +1,20 @@
 # 开发路线图（ROADMAP）
 
-> 阶段划分来自 spec §15；每个阶段必须可编译运行，并通过 spec §17 的四项门禁（`cargo fmt --check`、`cargo clippy`、`cargo test`、`cargo build --release`）后由用户验收，验收通过才进入下一阶段（spec §18）。
-> 下表中的「补充退出标准」来自 Phase 0 调研与交叉复核（`docs/research/07-cross-check.md`），用于把 spec 的验收描述落成可检验的条件。
+> **开发节奏（2026-12-15 用户指示，DECISIONS D-020）**：先推进功能迭代，把 Phase 1–7 的框架功能全部做完、形成可运行的端到端产品骨架；开发期间只保留必要测试（关键算法单元测试、fmt / clippy / test / 构建门禁、UI 启动冒烟截图）；逐场景验收、对抗式复核、spec §16 测试矩阵、性能基准与高 DPI 人工验收统一放到最后的「统一测试阶段」。下文各阶段的「补充退出标准」在统一测试阶段逐项核验。
+>
+> 阶段划分来自 spec §15；每个阶段必须可编译运行（spec §17 四项门禁）。
 
 | 阶段 | 内容 | 状态 |
 |---|---|---|
-| Phase 0 | Windows 技术验证 | 进行中 |
-| Phase 1 | Diff Viewer | 未开始 |
-| Phase 2 | Git 集成 | 未开始 |
-| Phase 3 | Review Session（快照与多版本） | 未开始 |
-| Phase 4 | 批注系统 | 未开始 |
-| Phase 5 | AI 技术评估 | 未开始 |
-| Phase 6 | AI 修改闭环 | 未开始 |
-| Phase 7 | Apply | 未开始 |
+| Phase 0 | Windows 技术验证 | 框架完成（提交 `11c9349`）；详细验收并入统一测试 |
+| Phase 1 | Diff Viewer | 进行中（框架） |
+| Phase 2 | Git 集成 | 进行中（框架） |
+| Phase 3 | Review Session（快照与多版本） | 进行中（领域模型与存储） |
+| Phase 4 | 批注系统 | 进行中（锚点与重定位） |
+| Phase 5 | AI 技术评估 | 进行中（评估模型与校验） |
+| Phase 6 | AI 修改闭环 | 进行中（文件协议） |
+| Phase 7 | Apply | 进行中（事务写入） |
+| 统一测试 | 逐场景验收、对抗复核、§16 矩阵、性能、高 DPI、验证报告 | 未开始 |
 
 ---
 

@@ -10,3 +10,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+gpui-kit.workspace = true
+rw-core.workspace = true
+rw-annotation.workspace = true
+rw-ai-review.workspace = true
+tracing.workspace = true

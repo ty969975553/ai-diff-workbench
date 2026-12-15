@@ -60,10 +60,6 @@ tempfile = "3.27"
 # Default features are Linux-only, so disabled. To be replaced by GPUI's built-in `cx.prompt_for_paths`.
 rfd = { version = "0.17.2", default-features = false }
 
-# --- native file dialog for Ctrl+O (Phase 0 functional contract). Safe Rust API over Win32
-# IFileOpenDialog; no WebView/CEF involved. Default features are Linux-only, so disabled.
-rfd = { version = "0.17.2", default-features = false }
-
 [workspace.lints.rust]
 unsafe_code = "deny"
 missing_docs = "warn"

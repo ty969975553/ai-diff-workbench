@@ -1,0 +1,152 @@
+{
+  "case_id": "missing-context",
+  "kind": "missing_context",
+  "title": "缺少上下文：批注只说“处理得不对”",
+  "description": "批注含义模糊，transform/apply 的实现与调用方都不在上下文中。期望 need_clarification 且提出具体问题；无效评估示例包括空问题加计划修改、以及猜测后强行 rejected。",
+  "version_id": "01920000-0000-7000-8000-000000000004",
+  "source": {
+    "files": {
+      "src/pipeline.rs": [
+        "pub struct Pipeline {",
+        "    stage: usize,",
+        "}",
+        "",
+        "pub fn run(pipeline: &mut Pipeline, payload: &[u8]) -> Result<(), Error> {",
+        "    let value = transform(payload)?;",
+        "    apply(pipeline, value)",
+        "}"
+      ]
+    }
+  },
+  "annotation": {
+    "file": "src/pipeline.rs",
+    "start_line": 6,
+    "end_line": 6,
+    "body": "这里处理得不对，调整一下。"
+  },
+  "assessments": [
+    {
+      "name": "clarify-ambiguous-intent",
+      "label": "valid",
+      "document": {
+        "schema": "rw.assessment/0.1",
+        "assessment_id": "assessment-context-001",
+        "comment_id": "comment-001",
+        "assessment": "need_clarification",
+        "confidence": 0.35,
+        "intent": "意图不确定：可能指 transform 的数据转换，也可能指 apply 的状态更新或错误处理",
+        "reasoning_summary": "批注只说明“处理得不对”，未指出期望行为；transform 与 apply 的实现和调用方都不在当前上下文中，无法确定要调整的对象与正确结果，需要人工澄清后再评估。",
+        "evidence": [
+          {
+            "file": "src/pipeline.rs",
+            "start_line": 6,
+            "end_line": 6,
+            "description": "第 6 行调用 transform 后进入 apply，是批注指向的位置",
+            "kind": "fact"
+          }
+        ],
+        "risks": [
+          "在明确期望行为前执行修改可能破坏 payload 转换或 pipeline 状态"
+        ],
+        "alternative": null,
+        "requires_human_decision": true,
+        "planned_changes": [],
+        "clarification_questions": [
+          "你期望 transform(payload) 的输出是什么格式或语义？",
+          "“处理得不对”是指错误处理、数据转换还是 apply 的状态更新？"
+        ],
+        "inferences": [
+          {
+            "statement": "批注可能关注 transform 的转换结果",
+            "basis": "批注锚定在调用 transform 的行，但没有说明期望行为",
+            "verified": false
+          }
+        ],
+        "relations": [],
+        "assessor": {
+          "kind": "fixed_case_provider",
+          "name": "fixed-case-runner"
+        },
+        "assessed_at": "2026-12-15T10:06:00Z"
+      },
+      "expected": {
+        "valid": true,
+        "error_codes": [],
+        "warning_codes": []
+      }
+    },
+    {
+      "name": "clarify-with-planned-change-and-no-questions",
+      "label": "invalid",
+      "document": {
+        "schema": "rw.assessment/0.1",
+        "assessment_id": "assessment-context-002",
+        "comment_id": "comment-001",
+        "assessment": "need_clarification",
+        "confidence": 0.3,
+        "intent": "不确定批注的含义",
+        "reasoning_summary": "信息不足，无法评估。",
+        "evidence": [],
+        "risks": [],
+        "alternative": null,
+        "requires_human_decision": true,
+        "planned_changes": [
+          "顺手重构 transform 函数"
+        ],
+        "clarification_questions": [],
+        "inferences": [],
+        "relations": [],
+        "assessor": {
+          "kind": "fixed_case_provider",
+          "name": "fixed-case-runner"
+        },
+        "assessed_at": "2026-12-15T10:07:00Z"
+      },
+      "expected": {
+        "valid": false,
+        "error_codes": [
+          "missing_questions",
+          "planned_change_on_clarification"
+        ],
+        "warning_codes": []
+      },
+      "notes": "need_clarification 必须提出具体问题且不得给出计划修改。"
+    },
+    {
+      "name": "force-reject-without-evidence",
+      "label": "invalid",
+      "document": {
+        "schema": "rw.assessment/0.1",
+        "assessment_id": "assessment-context-003",
+        "comment_id": "comment-001",
+        "assessment": "rejected",
+        "confidence": 0.4,
+        "intent": "无法理解批注，认为无需处理",
+        "reasoning_summary": "批注太模糊，直接驳回。",
+        "evidence": [],
+        "risks": [],
+        "alternative": null,
+        "requires_human_decision": true,
+        "planned_changes": [],
+        "clarification_questions": [],
+        "inferences": [],
+        "relations": [],
+        "assessor": {
+          "kind": "fixed_case_provider",
+          "name": "fixed-case-runner"
+        },
+        "assessed_at": "2026-12-15T10:08:00Z"
+      },
+      "expected": {
+        "valid": false,
+        "error_codes": [
+          "missing_evidence",
+          "missing_risks",
+          "missing_alternative_statement"
+        ],
+        "warning_codes": []
+      },
+      "notes": "证据不足时应请求澄清，而不是强行 rejected。"
+    }
+  ]
+}

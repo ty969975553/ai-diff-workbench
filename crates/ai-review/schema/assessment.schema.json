@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rw.assessment/0.1",
+  "title": "Review Workbench AI Assessment (rw.assessment/0.1)",
+  "description": "AI 对人工批注的技术评估文档。字段与 docs/AGENT-PROTOCOL.md 第 5 节一致；额外支持条件校验（planned_changes / alternative / clarification_questions / risks）与可选扩展字段 assessed_at、evidence[].kind。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "assessment_id",
+    "comment_id",
+    "assessment",
+    "confidence",
+    "intent",
+    "reasoning_summary",
+    "evidence",
+    "risks",
+    "alternative",
+    "requires_human_decision"
+  ],
+  "properties": {
+    "schema": {
+      "description": "文档 schema 版本，必须为 rw.assessment/0.1。",
+      "const": "rw.assessment/0.1"
+    },
+    "assessment_id": {
+      "description": "评估唯一标识（同一批注的多次历史评估不得重复）。",
+      "type": "string",
+      "minLength": 1
+    },
+    "comment_id": {
+      "description": "被评估批注的标识。",
+      "type": "string",
+      "minLength": 1
+    },
+    "assessment": {
+      "description": "评估结论：合理接受 / 部分合理 / 技术驳回 / 需要澄清。",
+      "enum": ["accepted", "partially_accepted", "rejected", "need_clarification"]
+    },
+    "confidence": {
+      "description": "AI 自评置信度（0.0–1.0），仅表示自我评估，不代表客观概率或证据。",
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0
+    },
+    "intent": {
+      "description": "AI 对人工修改意图的理解；不确定处必须标明。",
+      "type": "string",
+      "minLength": 1
+    },
+    "reasoning_summary": {
+      "description": "技术判断理由，必须给出可复核依据；驳回时必须明确说明不存在替代方案（若无）。",
+      "type": "string",
+      "minLength": 1
+    },
+    "evidence": {
+      "description": "代码证据；accepted / partially_accepted / rejected 必须非空且至少一条为 fact。",
+      "type": "array",
+      "items": { "$ref": "#/$defs/evidence" }
+    },
+    "risks": {
+      "description": "潜在风险列表；rejected 时必须非空。",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "alternative": {
+      "description": "替代方案；partially_accepted 时必须为非空字符串；rejected 时若为 null 必须在 reasoning_summary 中明确说明不存在替代方案。",
+      "type": ["string", "null"]
+    },
+    "requires_human_decision": {
+      "description": "是否需要人工决定；仅 accepted 允许为 false，其余结论必须为 true。",
+      "type": "boolean"
+    },
+    "planned_changes": {
+      "description": "计划修改内容；accepted / partially_accepted 必须非空；need_clarification 必须为空。",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "clarification_questions": {
+      "description": "具体、可回答的澄清问题；need_clarification 时必须非空。",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "inferences": {
+      "description": "显式列出的未验证推断；不得把推断当作 evidence 中的事实。",
+      "type": "array",
+      "items": { "$ref": "#/$defs/inference" }
+    },
+    "relations": {
+      "description": "批注间关系建议，仅建议、不自动合并或删除批注。",
+      "type": "array",
+      "items": { "$ref": "#/$defs/relation" }
+    },
+    "assessor": {
+      "description": "评估来源（可选扩展）：核心 Actor 对象 {\"kind\":\"agent\",\"name\":\"...\"} 或来源声明 {\"kind\":\"external_agent\"|\"fixed_case_provider\",\"name\":\"...\"}；实际审计来源以导入方记录为准。",
+      "type": "object"
+    },
+    "assessed_at": {
+      "description": "评估时间（可选扩展，RFC 3339 UTC）；缺省由导入方填充。",
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "assessment": { "const": "accepted" } },
+        "required": ["assessment"]
+      },
+      "then": {
+        "required": ["planned_changes"],
+        "properties": {
+          "planned_changes": { "minItems": 1 },
+          "evidence": { "minItems": 1 }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "assessment": { "const": "partially_accepted" } },
+        "required": ["assessment"]
+      },
+      "then": {
+        "required": ["planned_changes", "alternative"],
+        "properties": {
+          "planned_changes": { "minItems": 1 },
+          "evidence": { "minItems": 1 },
+          "alternative": { "type": "string", "minLength": 1 },
+          "requires_human_decision": { "const": true }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "assessment": { "const": "rejected" } },
+        "required": ["assessment"]
+      },
+      "then": {
+        "properties": {
+          "evidence": { "minItems": 1 },
+          "risks": { "minItems": 1 },
+          "requires_human_decision": { "const": true }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "assessment": { "const": "need_clarification" } },
+        "required": ["assessment"]
+      },
+      "then": {
+        "required": ["clarification_questions"],
+        "properties": {
+          "clarification_questions": { "minItems": 1 },
+          "planned_changes": { "maxItems": 0 },
+          "requires_human_decision": { "const": true }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "start_line", "end_line", "description"],
+      "properties": {
+        "file": {
+          "description": "被评估版本中的相对路径（/ 分隔，无遍历、盘符、保留名）。",
+          "type": "string",
+          "minLength": 1
+        },
+        "start_line": { "type": "integer", "minimum": 1 },
+        "end_line": { "type": "integer", "minimum": 1 },
+        "description": {
+          "description": "该位置代码证明了什么（不得为空，不得只写“相关代码”）。",
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "description": "fact（可观察事实，默认）或 inference（推断，需同时在 inferences 列出）。",
+          "enum": ["fact", "inference"]
+        }
+      }
+    },
+    "inference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["statement", "basis"],
+      "properties": {
+        "statement": { "type": "string", "minLength": 1 },
+        "basis": { "type": "string" },
+        "verified": { "type": "boolean", "default": false }
+      }
+    },
+    "relation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["other_comment_id", "relation", "explanation"],
+      "properties": {
+        "other_comment_id": { "type": "string", "minLength": 1 },
+        "relation": {
+          "enum": [
+            "duplicate",
+            "conflict",
+            "same_target",
+            "depends_on",
+            "affects",
+            "invalidates"
+          ]
+        },
+        "explanation": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

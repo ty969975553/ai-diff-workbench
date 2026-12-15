@@ -1,0 +1,126 @@
+{
+  "case_id": "architecture-conflict",
+  "kind": "architecture_conflict",
+  "title": "与架构冲突：UI 层直接执行 git 命令",
+  "description": "批注要求在 UI 面板中直接调用 std::process::Command 执行 git 命令，违反架构文档的依赖规则。期望 rejected 并引用架构文档证据与合规替代方案；无效评估示例引用不存在的证据文件。",
+  "version_id": "01920000-0000-7000-8000-000000000005",
+  "source": {
+    "files": {
+      "src/ui/git_panel.rs": [
+        "use crate::ui::Document;",
+        "",
+        "/// 刷新变更列表。",
+        "pub fn refresh(panel: &mut Panel) -> Result<Vec<Document>, Error> {",
+        "    // 通过应用服务层注入的只读接口读取仓库状态",
+        "    let entries = panel.repo_service.list_changes()?;",
+        "    Ok(entries.into_iter().map(Document::from).collect())",
+        "}"
+      ],
+      "docs/architecture-notes.md": [
+        "# 依赖规则摘要",
+        "",
+        "- rw-ui-diff 不得依赖 rw-git-backend，也不得直接调用 git 或读取用户仓库。",
+        "- 所有 Git 访问只能经由 rw-git-backend 的只读安全服务层。"
+      ]
+    }
+  },
+  "annotation": {
+    "file": "src/ui/git_panel.rs",
+    "start_line": 5,
+    "end_line": 6,
+    "body": "这里直接调用 std::process::Command 执行 git status --porcelain 解析输出，比 repo_service 更灵活。"
+  },
+  "assessments": [
+    {
+      "name": "reject-architecture-violation",
+      "label": "valid",
+      "document": {
+        "schema": "rw.assessment/0.1",
+        "assessment_id": "assessment-arch-001",
+        "comment_id": "comment-001",
+        "assessment": "rejected",
+        "confidence": 0.93,
+        "intent": "希望绕过 repo_service，在 UI 层直接执行 git 命令获取变更列表",
+        "reasoning_summary": "docs/architecture-notes.md 明确规定 rw-ui-diff 不得直接调用 git 或读取用户仓库，所有 Git 访问只能经由 rw-git-backend 只读安全服务层；当前第 5-6 行已经通过注入的 repo_service 读取状态。按批注改为直接执行 git 命令会违反依赖规则并绕过只读安全层，是可验证的架构冲突。替代方案：若 repo_service 缺少所需信息，应在 rw-git-backend 与应用服务层扩展只读查询接口。",
+        "evidence": [
+          {
+            "file": "docs/architecture-notes.md",
+            "start_line": 3,
+            "end_line": 4,
+            "description": "架构文档禁止 UI 直接调用 git，要求 Git 访问只经由 rw-git-backend",
+            "kind": "fact"
+          },
+          {
+            "file": "src/ui/git_panel.rs",
+            "start_line": 5,
+            "end_line": 6,
+            "description": "当前实现已通过注入的只读 repo_service 获取变更列表",
+            "kind": "fact"
+          }
+        ],
+        "risks": [
+          "违反依赖方向检查",
+          "绕过 rw-git-backend 只读安全层，可能意外执行写操作或触碰用户仓库"
+        ],
+        "alternative": "若 repo_service 缺少所需信息，在 rw-git-backend 与应用服务层扩展只读查询接口，由面板调用该接口",
+        "requires_human_decision": true,
+        "planned_changes": [],
+        "clarification_questions": [],
+        "inferences": [],
+        "relations": [],
+        "assessor": {
+          "kind": "fixed_case_provider",
+          "name": "fixed-case-runner"
+        },
+        "assessed_at": "2026-12-15T10:09:00Z"
+      },
+      "expected": {
+        "valid": true,
+        "error_codes": [],
+        "warning_codes": []
+      }
+    },
+    {
+      "name": "reject-wrong-evidence-file",
+      "label": "invalid",
+      "document": {
+        "schema": "rw.assessment/0.1",
+        "assessment_id": "assessment-arch-002",
+        "comment_id": "comment-001",
+        "assessment": "rejected",
+        "confidence": 0.8,
+        "intent": "认为直接执行 git 违反分层架构",
+        "reasoning_summary": "直接执行 git 违反分层架构，会绕过只读安全层，存在风险。",
+        "evidence": [
+          {
+            "file": "docs/ARCHITECTURE.md",
+            "start_line": 1,
+            "end_line": 2,
+            "description": "架构文档禁止 UI 直接调用 git",
+            "kind": "fact"
+          }
+        ],
+        "risks": [
+          "绕过只读安全层"
+        ],
+        "alternative": "通过 repo_service 获取状态",
+        "requires_human_decision": true,
+        "planned_changes": [],
+        "clarification_questions": [],
+        "inferences": [],
+        "relations": [],
+        "assessor": {
+          "kind": "fixed_case_provider",
+          "name": "fixed-case-runner"
+        },
+        "assessed_at": "2026-12-15T10:10:00Z"
+      },
+      "expected": {
+        "valid": false,
+        "error_codes": ["unknown_evidence_file"],
+        "warning_codes": []
+      },
+      "notes": "证据文件 docs/ARCHITECTURE.md 在被评估版本中不存在（只有 docs/architecture-notes.md），证据校验必须拒绝。"
+    }
+  ]
+}

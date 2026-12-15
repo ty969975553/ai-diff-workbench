@@ -5,6 +5,20 @@
 
 ## 2026-12-15
 
+### 框架第 1 轮 · 领域轨道完成
+
+五个不依赖 GPUI 的 crate 完成并提交；crate 范围门禁全部通过（`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`）。
+
+| crate | 内容 | 测试 |
+|---|---|---|
+| `rw-core` | 类型化 ID、Timestamp、Actor；ReviewSession / 不可变 BaseSnapshot（HEAD / Index / 工作区 = Original）/ Version（A、B…与 A2、A3 多轮标签）/ Annotation；四条独立状态轴（AI 评估、人工决策、实现状态、Review 审批）与批注生命周期；守卫：只有人工能决策、Override、Resolve、批准，Agent 只能评估 / 回复 / 推进实现状态；Override 保留原评估；全部转换写审计事件；ModificationPlan 推导 | 23 |
+| `rw-persistence` | SQLite（WAL、外键、`user_version` 迁移，v1 表结构覆盖会话 / 快照 / 版本 / 批注 / 评估 / 决策 / 审批 / 审计 / 计划 / Agent 导入 / Apply 历史）；独立私有快照库（无 alternates，强制私有写入；写树、提交、读取、列表、变更路径、物化目录、从目录生成新提交） | 4 个集成测试（覆盖全部聚合与快照往返，含 CRLF / BOM / 二进制 / 可执行位） |
+| `rw-annotation` | 锚点（内容哈希、上下文哈希）、重定位（Exact / Moved / Ambiguous / Stale，绝不猜测绑定，模糊候选只作建议）、批注行索引 | 32 |
+| `rw-ai-review` | AI 评估严格解析与校验（四种结论的必备字段、证据文件与行必须存在、置信度范围、未附测试记录不得声称已测试、仅以风格理由驳回给出警告）、批注关系检测（重复 / 冲突 / 同目标 / 包含）、评估上下文、评估 Prompt；spec §16 固定案例集（7 类）；`docs/AI-REVIEW-POLICY.md` v0.2 | 32 |
+| `rw-agent-bridge` | Review Package 导出（manifest / 批注 / 计划 / 上下文 / prompt.md，Copy Prompt 同源）、评估请求包、Agent Result 严格导入（ID 校验、禁止 Agent 设置 Resolved / Approved、安全相对路径、测试记录检查、幂等键）、会话 Markdown 摘要；`docs/AGENT-PROTOCOL.md` v0.2 | 10 |
+
+已知未做（记录在各 crate 结果中，集成轮或统一测试阶段处理）：快照库不可达对象回收（GC）；跨聚合的单一事务 API；导入时源 / 目标目录逐字节对比与编码 / 换行规则检查由应用层完成；协议字段命名与 v0.1 草案的差异已写入 v0.2 文档。
+
 ### 框架迭代（第 1 轮）启动
 
 - 用户指示：先推进功能迭代，保留必要测试，完成后统一做详细测试（D-020）。已停止 Phase 0 的逐场景验收与对抗复核流程，相关工作并入最后的统一测试阶段。

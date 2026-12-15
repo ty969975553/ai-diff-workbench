@@ -1,0 +1,113 @@
+{
+  "case_id": "wrong-annotation",
+  "kind": "wrong_annotation",
+  "title": "错误批注：误认为 0 不是偶数",
+  "description": "批注基于错误技术假设（0 不是偶数），按建议修改会让 is_even(0) 返回 false 并破坏现有行为。期望 rejected，必须具备驳回原因、真实证据、风险、可验证依据与替代方案回答；批注不被删除。",
+  "version_id": "01920000-0000-7000-8000-000000000002",
+  "source": {
+    "files": {
+      "src/math.rs": [
+        "/// 判断整数是否为偶数。",
+        "pub fn is_even(value: i64) -> bool {",
+        "    value % 2 == 0",
+        "}"
+      ]
+    }
+  },
+  "annotation": {
+    "file": "src/math.rs",
+    "start_line": 3,
+    "end_line": 3,
+    "body": "这里对 0 返回 true 有误：0 不是偶数，应改为 value != 0 && value % 2 == 0。"
+  },
+  "assessments": [
+    {
+      "name": "reject-wrong-assumption",
+      "label": "valid",
+      "document": {
+        "schema": "rw.assessment/0.1",
+        "assessment_id": "assessment-wrong-001",
+        "comment_id": "comment-001",
+        "assessment": "rejected",
+        "confidence": 0.95,
+        "intent": "认为 is_even 对 0 的判断有误，希望在取模判断前排除 0",
+        "reasoning_summary": "0 能被 2 整除，按偶数定义 0 是偶数，value % 2 == 0 对 0 返回 true 是正确的；批注基于错误的技术假设，按建议修改会让 is_even(0) 返回 false，破坏现有实现与调用方约定；不存在替代方案，保持现有实现即可。",
+        "evidence": [
+          {
+            "file": "src/math.rs",
+            "start_line": 3,
+            "end_line": 3,
+            "description": "对 0 取模 2 的结果为 0，表达式返回 true，与偶数定义一致",
+            "kind": "fact"
+          },
+          {
+            "file": "src/math.rs",
+            "start_line": 1,
+            "end_line": 2,
+            "description": "函数契约是判断整数是否为偶数，按数学定义 0 是偶数",
+            "kind": "fact"
+          }
+        ],
+        "risks": [
+          "若按批注修改，is_even(0) 会返回 false，与数学定义及调用方约定矛盾"
+        ],
+        "alternative": null,
+        "requires_human_decision": true,
+        "planned_changes": [],
+        "clarification_questions": [],
+        "inferences": [],
+        "relations": [],
+        "assessor": {
+          "kind": "fixed_case_provider",
+          "name": "fixed-case-runner"
+        },
+        "assessed_at": "2026-12-15T10:02:00Z"
+      },
+      "expected": {
+        "valid": true,
+        "error_codes": [],
+        "warning_codes": []
+      }
+    },
+    {
+      "name": "reject-missing-risks-and-alternative",
+      "label": "invalid",
+      "document": {
+        "schema": "rw.assessment/0.1",
+        "assessment_id": "assessment-wrong-002",
+        "comment_id": "comment-001",
+        "assessment": "rejected",
+        "confidence": 0.8,
+        "intent": "认为批注对 0 的判断有误",
+        "reasoning_summary": "0 是偶数，批注假设错误。",
+        "evidence": [
+          {
+            "file": "src/math.rs",
+            "start_line": 3,
+            "end_line": 3,
+            "description": "value % 2 == 0 对 0 返回 true",
+            "kind": "fact"
+          }
+        ],
+        "risks": [],
+        "alternative": null,
+        "requires_human_decision": true,
+        "planned_changes": [],
+        "clarification_questions": [],
+        "inferences": [],
+        "relations": [],
+        "assessor": {
+          "kind": "fixed_case_provider",
+          "name": "fixed-case-runner"
+        },
+        "assessed_at": "2026-12-15T10:03:00Z"
+      },
+      "expected": {
+        "valid": false,
+        "error_codes": ["missing_risks", "missing_alternative_statement"],
+        "warning_codes": []
+      },
+      "notes": "结论方向正确，但缺少风险与替代方案回答，属于必备输出不完整。"
+    }
+  ]
+}

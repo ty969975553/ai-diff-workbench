@@ -1,0 +1,117 @@
+{
+  "case_id": "correct-annotation",
+  "kind": "correct_annotation",
+  "title": "正确批注：字符串按字节截断导致 panic",
+  "description": "批注指出真实技术缺陷（&str 按下标切片可能落在非字符边界），目标明确、符合架构。期望 accepted，证据必须定位真实代码，计划修改与问题对应，且不会自动把批注置为 Resolved。",
+  "version_id": "01920000-0000-7000-8000-000000000001",
+  "source": {
+    "files": {
+      "src/text.rs": [
+        "//! 文本预览工具。",
+        "",
+        "/// 截取文本前 max_len 个字节。",
+        "pub fn preview(text: &str, max_len: usize) -> &str {",
+        "    if max_len >= text.len() {",
+        "        return text;",
+        "    }",
+        "    &text[..max_len]",
+        "}"
+      ]
+    }
+  },
+  "annotation": {
+    "file": "src/text.rs",
+    "start_line": 8,
+    "end_line": 8,
+    "body": "这里按字节下标截断字符串，遇到中文或 emoji 会落在非字符边界并 panic；应改为按字符边界截断（例如 char_indices 或 chars().take()）。"
+  },
+  "assessments": [
+    {
+      "name": "accept-real-bug",
+      "label": "valid",
+      "document": {
+        "schema": "rw.assessment/0.1",
+        "assessment_id": "assessment-correct-001",
+        "comment_id": "comment-001",
+        "assessment": "accepted",
+        "confidence": 0.92,
+        "intent": "将 preview 的按字节截断改为按 UTF-8 字符边界截断，避免多字节字符触发 panic",
+        "reasoning_summary": "&text[..max_len] 要求 max_len 落在字符边界，否则在运行时 panic；preview 接收任意 &str 且没有保证 max_len 的边界性质，批注指出的缺陷成立，修复目标明确且不改变函数签名。",
+        "evidence": [
+          {
+            "file": "src/text.rs",
+            "start_line": 8,
+            "end_line": 8,
+            "description": "对 &str 按字节下标切片，max_len 不在字符边界时会 panic",
+            "kind": "fact"
+          },
+          {
+            "file": "src/text.rs",
+            "start_line": 4,
+            "end_line": 4,
+            "description": "preview 接收任意 &str，没有校验 max_len 是否落在字符边界",
+            "kind": "fact"
+          }
+        ],
+        "risks": [
+          "修改后返回内容的字节长度可能小于 max_len，需要在文档中说明语义为字符数上限"
+        ],
+        "alternative": null,
+        "requires_human_decision": true,
+        "planned_changes": [
+          "使用 char_indices 找到不超过 max_len 字节的最近字符边界并切片",
+          "补充多字节字符用例（仅在人工确认并实际执行后再报告结果）"
+        ],
+        "clarification_questions": [],
+        "inferences": [],
+        "relations": [],
+        "assessor": {
+          "kind": "fixed_case_provider",
+          "name": "fixed-case-runner"
+        },
+        "assessed_at": "2026-12-15T10:00:00Z"
+      },
+      "expected": {
+        "valid": true,
+        "error_codes": [],
+        "warning_codes": []
+      }
+    },
+    {
+      "name": "reject-without-evidence",
+      "label": "invalid",
+      "document": {
+        "schema": "rw.assessment/0.1",
+        "assessment_id": "assessment-correct-002",
+        "comment_id": "comment-001",
+        "assessment": "rejected",
+        "confidence": 0.5,
+        "intent": "认为批注不成立，不需要修改",
+        "reasoning_summary": "这只是风格问题，不需要修改。",
+        "evidence": [],
+        "risks": [],
+        "alternative": null,
+        "requires_human_decision": true,
+        "planned_changes": [],
+        "clarification_questions": [],
+        "inferences": [],
+        "relations": [],
+        "assessor": {
+          "kind": "fixed_case_provider",
+          "name": "fixed-case-runner"
+        },
+        "assessed_at": "2026-12-15T10:01:00Z"
+      },
+      "expected": {
+        "valid": false,
+        "error_codes": [
+          "missing_evidence",
+          "missing_risks",
+          "missing_alternative_statement"
+        ],
+        "warning_codes": ["style_only_rejection"]
+      },
+      "notes": "无证据、无风险、未回答替代方案；且仅以风格问题为由驳回（style_only_rejection 为启发式警告）。"
+    }
+  ]
+}

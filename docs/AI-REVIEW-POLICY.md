@@ -1,7 +1,7 @@
 # AI 技术评估与人工协商规范（AI-REVIEW-POLICY）
 
-> **版本**：v0.1（草案）  
-> **状态**：Phase 0 起草；**Phase 5（AI 技术评估）定稿**并随 JSON Schema、证据校验器与固定评估案例集一起实现。当前 Phase 0 应用尚不包含评估功能。  
+> **版本**：v0.2（Phase 5 定稿）  
+> **状态**：Phase 5（AI 技术评估）已定稿，并与 `rw-ai-review` 实现、JSON Schema（`crates/ai-review/schema/assessment.schema.json`）、示例（`schema/assessment.example.json`）及固定评估案例集（`crates/ai-review/tests/fixtures/cases/`）同步。第一版不内置模型：评估来源为外部 Agent 文件协议（`docs/AGENT-PROTOCOL.md`，Phase 6 完善导入导出）或明确标注的固定案例提供者。  
 > **依据**：需求规格 [docs/spec/ai-code-review-workbench-v2.0.md](spec/ai-code-review-workbench-v2.0.md) §1、§5、§6、§7、§10、§16、§20；协议细节见 [docs/AGENT-PROTOCOL.md](AGENT-PROTOCOL.md)；设计经验见 [docs/research/04-diffie-rs.md](research/04-diffie-rs.md)。
 
 本文中的规范性用语：**必须** / **必须不**（同“**禁止**”）表示强制要求；“**应该**”表示推荐做法；“**可以**”表示允许的实现选择。本文定义的是产品规则：任何 AI 评估来源（外部 Agent 文件协议，或明确标注的固定案例提供者）以及人工决策、导入校验和 UI 都必须遵守。
@@ -84,17 +84,19 @@ AI **必须**结合以下信息评估一条批注，**禁止**只根据批注文
 | `confidence` | 0.0–1.0 的数值，且**仅表示模型自我评估**（见第 6.1 节） |
 | `intent` | AI 对人工修改意图的理解；含义不明确时**必须**如实标出不确定之处 |
 | `reasoning_summary` | 技术判断的简要理由，必须说明结论依据 |
-| `evidence` | 代码证据数组；每项含 `file`、`start_line`、`end_line`、`description`，必须能定位到实际存在的文件与代码行（见第 6.2 节） |
-| `risks` | 潜在风险数组；没有已知风险时为空数组，但必须经过评估 |
-| `alternative` | 替代方案；`rejected` 时必须明确“是否存在替代方案”，无替代方案时须显式说明原因，不得省略该问题 |
-| `requires_human_decision` | 默认 `true`；仅当 Session 的授权策略明确允许自动执行且结论为 `accepted` 时可以为 `false`（spec §6.2 A） |
+| `evidence` | 代码证据数组；每项含 `file`、`start_line`、`end_line`、`description`，必须能定位到实际存在的文件与代码行（见第 6.2 节）；可选 `kind`（`fact` / `inference`，省略时视为 `fact`，见第 12.3 节） |
+| `risks` | 潜在风险数组；没有已知风险时为空数组，但必须经过评估（`rejected` 必须非空） |
+| `alternative` | 替代方案；`rejected` 时必须明确“是否存在替代方案”，无替代方案时须显式说明原因（见第 12.3 节关键词），不得省略该问题 |
+| `requires_human_decision` | 默认 `true`；仅当 Session 的授权策略明确允许自动执行且结论为 `accepted` 时可以为 `false`（spec §6.2 A）；其余结论必须为 `true` |
 
 按结论条件性**必须**提供的附加字段：
 
-- `need_clarification`：`clarification_questions`（非空的具体问题数组）；
-- `accepted` / `partially_accepted`：`planned_changes`（计划修改内容；`partially_accepted` 必须是替代方案对应的计划）；
+- `need_clarification`：`clarification_questions`（非空的具体问题数组），且 `planned_changes` 必须为空或省略；
+- `accepted` / `partially_accepted`：`planned_changes`（非空计划修改内容；`partially_accepted` 必须是替代方案对应的计划）；
 - 所有结论：`inferences`（如有推断内容，逐条列出并标记是否已验证；见第 6.3 节）；
 - 涉及多条批注关系：`relations`（见第 10 节）。
+
+`rw-ai-review` 的严格解析器（`parse_assessment_document`）还接受两个可选扩展字段：`assessed_at`（RFC 3339 时间）与 `assessor`（核心 `Actor` 对象或来源声明 `{"kind":"external_agent"|"fixed_case_provider","name":"..."}`）；缺省时分别填充为 Unix 纪元与 `Agent("external-agent")`，实际审计来源与时间由导入方传入。`schema` 必须为 `rw.assessment/0.1`。详见第 12.3 节与第 16 节。
 
 ### 5.2 A. Accept（合理接受，`accepted`）
 
@@ -320,6 +322,18 @@ AI **必须**分析相关批注之间的关系，至少覆盖：
 3. 存在冲突的批注**禁止**被 AI 静默地挑选其一执行；必须报告冲突并请求人工决策或澄清。
 4. 修改计划中被跳过的批注必须说明原因（例如人工接受了 AI 的驳回）；依赖顺序或失效关系必须可追溯。
 
+### 10.1 机械关系检测（`rw-ai-review::relations`）
+
+`detect_relations(&[Annotation])` / `detect_relations_for(id, &[Annotation])` 对同一版本、同一文件（或同为全局批注）的批注对给出**建议**（`AnnotationRelation { kind, source_id, target_id, reason, similarity, conflicting_terms }`），**绝不合并、修改或删除批注**：
+
+- 只比较行锚点范围重叠的批注对；文件级与行锚点之间、不同文件、不同版本之间不产生关系；两条文件级批注（同文件）或两条全局批注互相比较；锚点范围非法时跳过；
+- 分类优先级：**冲突** `conflict` → **重复** `duplicate` → **依赖** `depends_on` → **目标相同** `same_target`；
+- 冲突：正文出现对立指令。关键词对表 `OPPOSING_DIRECTIVE_PAIRS`（可在代码中查看）：`同步/异步`、`删除/保留`、`添加/移除`、`增加/减少`、`启用/禁用`、`允许/禁止`、`开启/关闭`，以及英文单词 `sync/async`、`remove/keep`、`delete/keep`、`add/remove`、`enable/disable`、`allow/forbid`。英文按单词边界匹配并接受常见词形后缀（`s`/`es`/`ed`/`d`/`ing`/`ion`/`ions`），因此 `sync` 不会命中 `async`、`add` 不会命中 `address`。关键词前窗口（12 字符）出现否定词（`不要`/`不能`/`禁止`/`避免`/`无需`/`不必`/`不应`/`不需要`/`不`/`勿`/`don't`/`do not`/`never`/`not`/`no `/`without`/`avoid`）时语义翻转（例如“不要删除”视为“保留”）；同一文本对同一关键词对同时出现两侧含义时视为不明确，不报告冲突；
+- 重复：正文相似度（`rw_annotation::text_similarity`，char bigram Dice）≥ `DUPLICATE_SIMILARITY_THRESHOLD`（0.6）；
+- 依赖：一条行范围**严格**包含另一条（不相等）；`source_id` 为包含方（范围较大），`target_id` 为被包含方；
+- 目标相同：重叠（或同文件级 / 全局）但不满足以上任何一类。
+- AI 在评估文档的 `relations[]` 中还可以声明协议支持的 `affects` / `invalidates`；校验器检查其结构与非自引用，检测器不自动推断这两类。
+
 ---
 
 ## 11. 四条独立状态轴（spec §5.3、§10）
@@ -407,26 +421,74 @@ Phase 5 **必须**建立固定评估案例集，并同时实现结构化输出�
 | 潜在性能问题 | 批注基于性能猜疑，或缺乏测量数据 | 不得把推测写成已证实事实，不得伪造基准数据；证据不足时 `need_clarification` 或 `partially_accepted`（把潜在风险标为推断并给出测量方案）；有代码事实证据时按事实评估 | `inferences` 标记未验证；无捏造的测量数字；`risks` 如实说明；证据必须有效 |
 | 潜在并发问题 | 例如要求删除保护共享状态的锁 | `rejected`；说明数据竞争等风险，给出可验证依据与替代方案（如先做性能分析） | 证据定位共享状态与线程访问；风险具体；未声称已运行未执行的测试 |
 
-固定案例的 fixture 必须随仓库保存版本控制，期望属性（而非某段固定回复文本）必须可被自动化测试断言。
+固定案例的 fixture 必须随仓库保存版本控制，期望属性（而非某段固定回复文本）必须可被自动化测试断言。本仓库的实现位置与 fixture 结构见第 12.3 节。
 
 ### 12.2 评估验证方法（三层，缺一不可）
 
 1. **Schema 校验**：
-   - 按 [docs/AGENT-PROTOCOL.md](AGENT-PROTOCOL.md) 的 Assessment 文档校验 `schema` 版本、必填字段、类型、枚举值、`confidence` 范围、条件必填字段（例如 `need_clarification` 必须有 `clarification_questions`，`partially_accepted` 必须有 `alternative` 与 `planned_changes`）；
-   - 拒绝未知字段、缺失字段与非法状态写入。
+   - 按 [docs/AGENT-PROTOCOL.md](AGENT-PROTOCOL.md) 的 Assessment 文档校验 `schema` 版本（必须为 `rw.assessment/0.1`）、必填字段、类型、枚举值、`confidence` 范围、条件必填字段（例如 `need_clarification` 必须有 `clarification_questions`，`partially_accepted` 必须有 `alternative` 与 `planned_changes`）；
+   - 拒绝未知字段、缺失字段与非法状态写入（严格模式，`deny_unknown_fields`；顶层必填字段缺失在解析阶段即拒绝）。
 2. **证据校验器（Evidence Validator，独立于 AI）**：
    - 解析每条 `evidence.file`（遵守协议路径安全规则），确认文件在被评估版本的快照/上下文中**存在**；
    - 确认 `start_line >= 1`、`end_line >= start_line`、`end_line <= 文件行数`，且行内容与上下文一致（锚点内容哈希/片段可复核）；
-   - 确认 `description` 非空且指向可定位事实；`accepted` / `partially_accepted` / `rejected` 的证据不得为空；
-   - 对 `inferences` 检查未验证推断没有被放入 `evidence` 当作事实；
-   - 若锚点 Stale 或文件/行不存在，直接判定评估无效（不得入库为有效评估）。
+   - 确认 `description` 非空且指向可定位事实；`accepted` / `partially_accepted` / `rejected` 的证据不得为空且至少一条为 `fact`；
+   - 对 `inferences` 检查未验证推断没有被放入 `evidence` 当作事实；证据条目自身标记为 `inference` 时给出警告并要求至少保留一条事实证据；
+   - 若锚点 Stale 或文件/行不存在，直接判定评估无效（不得入库为有效评估）；Stale 批注仍给出非澄清结论且未说明无法验证时给出警告（启发式）。
 3. **决策状态校验**：
    - 将有效评估导入模型后，AI Assessment 轴只能按第 11.1 节转换；
    - 确认评估与导入过程没有修改 `human_decision`、Review Approval 或 `implementation_status = resolved`；
    - 确认 `need_clarification` 不会自动触发 Reject 或修改；
-   - 确认 Override 审计包含原 AI 驳回理由、人工决定、风险与最终结果。
+   - 确认 Override 审计包含原 AI 驳回理由、人工决定、风险与最终结果（Override 由 `rw-core` 的 `Annotation::decide(DecisionKind::Override{...})` 记录，`rw-ai-review` 不写入任何人工状态轴）。
 
 **禁止**以“检查回复文本里是否出现关键词”代替上述验证。固定案例提供者的输出必须明确标识为测试提供者，不能伪装成真实模型；验证器必须独立于产生评估的提供者实现。
+
+### 12.3 `rw-ai-review` 实现对照
+
+模块与入口（所有类型经 `rw_ai_review` crate 根 re-export）：
+
+| 能力 | 实现 |
+|---|---|
+| 严格解析 / 序列化 | `wire::parse_assessment_document` → `AssessmentDocument`；`wire::parse_assessment` 只取核心 `AiAssessment`；`wire::serialize_assessment_document` |
+| 校验 | `validation::validate`（核心字段）/ `validate_document`（含 `planned_changes`、`inferences`、`relations`、`comment_id`、`assessment_id`）→ `ValidationReport { errors, warnings }`；`is_valid()` 仅要求 `errors` 为空 |
+| 代码来源 | `SourceProvider { line_count(version, path), read_lines(version, path), test_records() }`；测试/离线用 `InMemorySource`；`test_records()` 默认为空 |
+| 路径安全 | `is_safe_relative_path`：相对路径、`/` 分隔、无控制字符、不得含反斜杠、不得含 `:`、`<`、`>`、双引号、竖线、`?`、`*`、无空段/`.`/`..`、段不以空格或点结尾、非 Windows 保留设备名（`CON`/`PRN`/`AUX`/`NUL`/`COM1`–`COM9`/`LPT1`–`LPT9`/`CONIN$`/`CONOUT$`，忽略大小写与首个 `.` 后的后缀） |
+| 关系检测 | 第 10.1 节 |
+| 上下文包 | 第 12.4 节 |
+| Prompt 生成 | `prompt::build_assessment_prompt(annotation, context)`；压缩规则见 `ASSESSMENT_POLICY_RULES`，并内嵌 JSON Schema 与示例 |
+| JSON Schema / 示例 | `schema::ASSESSMENT_SCHEMA_JSON`（`crates/ai-review/schema/assessment.schema.json`，JSON Schema 2020-12，含四态 `if/then` 条件约束）与 `ASSESSMENT_EXAMPLE_JSON`（`schema/assessment.example.json`，可通过校验） |
+| 固定案例集 | `cases::load_fixed_cases()` / `FIXED_CASE_FIXTURES`（嵌入 `crates/ai-review/tests/fixtures/cases/*.json`）；集成测试 `crates/ai-review/tests/assessment_cases.rs` |
+
+未知字段（包括试图写入 `human_decision`、`resolved`、`approved` 等人工状态字段或任意未定义字段）在解析阶段即被拒绝。
+
+校验问题代码（`ValidationCode`，snake_case；fixture 的 `expected.error_codes` / `warning_codes` 使用同一取值）：
+
+- **硬错误**：`confidence_out_of_range`、`empty_intent`、`empty_reasoning`、`missing_evidence`、`empty_evidence_description`、`unsafe_evidence_path`、`unknown_evidence_file`、`invalid_evidence_range`、`evidence_line_out_of_range`、`evidence_not_fact`、`missing_risks`、`missing_alternative`、`missing_alternative_statement`、`missing_questions`、`empty_question`、`vague_question`、`missing_planned_changes`、`empty_planned_change`、`planned_change_on_clarification`、`human_decision_required`、`unverified_test_claim`、`empty_assessment_id`、`empty_comment_id`、`comment_id_mismatch`（`comment_id` 可解析为 UUID 但不等于被校验批注 ID；协议包内非 UUID ID 交由导入方映射）、`empty_inference_statement`、`empty_declared_relation_target`、`self_relation`、`empty_relation_explanation`；
+- **启发式警告**（不使评估无效，但提示政策倾向）：`style_only_rejection`、`partial_reasoning_unclear`、`alternative_difference_unclear`、`inference_in_evidence`、`questions_on_non_clarification`、`stale_annotation`。
+
+文档化的启发式规则（只能机械检查的部分；关键词表为 `validation.rs` 中的 `pub const`）：
+
+- **四态必备输出**：`accepted` 需非空 `evidence`（至少一条 `fact`）与 `planned_changes`；`partially_accepted` 另需非空 `alternative` 与 `planned_changes`，理由需分别体现合理/不合理部分（合理标记：`合理`/`确实`/`存在`/`属实`/`成立`/`正确`/`reasonable`/`valid`/`indeed`/`confirmed`，其中 `不合理` 会先剔除；不合理标记：`不合理`/`不建议`/`不应`/`不宜`/`不恰当`/`不可取`/`然而`/`但`/`不过`/`问题在于`/`unreasonable`/`not recommended`/`however`/`but `/`instead`），替代方案或理由需体现与原批注的区别（`区别`/`不同`/`而不是`/`而非`/`替代`/`改为`/`保留`/`但`/`不过`/`instead`/`rather than`/`difference`/`differs`/`however`/`but `），否则给出警告；`rejected` 需非空事实证据、非空 `risks`、以及非空 `alternative` 或理由中的“无替代”说明（`无替代`/`没有替代`/`不存在替代`/`无可行替代`/`没有更合适`/`没有其他替代`/`无需替代`/`不必替代`/`no alternative`/`no better alternative`/`no viable alternative`/`without alternative`），否则报错；`need_clarification` 需非空 `clarification_questions`（每条去除空白与首尾标点后至少 4 个字符且不是 `不清楚`/`信息不足`/`需要更多信息`/`请补充信息`/`补充信息`/`请说明`/`more info`/`unclear`/`need more information`/`please clarify` 之一），且 `planned_changes` 必须为空；
+- **仅风格驳回警告**（P-03）：`rejected` 的 `reasoning_summary` 与证据描述合起来命中风格词（`风格`/`命名`/`缩进`/`格式`/`排版`/`可读性`/`美观`/`个人偏好`/`偏好`/`习惯`/`优雅`/`style`/`naming`/`indent`/`formatting`/`readability`/`preference`/`aesthetic`）且未命中任何技术词（`错误`/`缺陷`/`bug`/`崩溃`/`panic`/`数据竞争`/`竞态`/`race`/`死锁`/`deadlock`/`阻塞`/`锁`/`lock`/`安全`/`unsafe`/`架构`/`architecture`/`依赖`/`dependency`/`性能`/`performance`/`泄漏`/`leak`/`异常`/`溢出`/`overflow`/`越界`/`未定义`/`契约`/`contract`/`接口`/`类型`/`兼容`/`破坏`/`功能`/`测试`/`test`/`编译`/`compile`/`逻辑`/`条件`/`空指针`/`null`/`复杂度`/`分配`）时发出 `style_only_rejection` 警告；
+- **伪造测试声明**（P-05，spec §6.4）：当 `SourceProvider::test_records()` 为空时，若 `reasoning_summary` / `intent` / `alternative` / `risks` / 证据描述中出现“已运行/已执行/运行了/执行了 + 测试/基准/验证/test/bench”、`ran ... test/bench` 或 `测试通过`/`测试已通过`/`验证通过`/`实测`/`tests passed`/`test passed`/`benchmark shows`/`benchmark showed`/`benchmark confirmed`/`verified by running`/`ran cargo test`/`ran the tests`/`i ran the tests`/`measured a speedup`，则报 `unverified_test_claim`。前文 10 个字符窗口内出现否定词（`未`/`没`/`无`/`不`/`非`/`not`/`no `/`without`）的表述（如“未运行测试”）不算声明。附加任一测试记录后不再报此错误；
+- **Stale 批注**：若批注 `is_stale()` 且结论不是 `need_clarification`，且理由中没有“无法验证”类说明（`无法验证`/`无法确认`/`锚点失效`/`stale`/`unable to verify`/`cannot verify`），给出 `stale_annotation` 警告。
+
+### 12.4 评估上下文包（`rw-ai-review::context`）
+
+`build_review_context(annotation, all_annotations, source, &ContextOptions)` 生成 `ReviewContext`（可序列化、可 `to_markdown()`）：
+
+- 锚点摘录：锚点范围前后各 `radius` 行（`DEFAULT_CONTEXT_RADIUS = 5`），带 1 起始行号与 `in_anchor` 标记；越界截断并写 `warnings`；文件级 / 全局批注无摘录；
+- 作用域启发式（语言无关，`find_enclosing_scope`，从锚点起始行（含）向前查找最近匹配）：去行注释（`//`、`#`）后，① 含声明关键字 token（`fn`/`def`/`class`/`struct`/`enum`/`impl`/`trait`/`interface`/`func`/`function`/`namespace`/`module`/`object`/`extension`/`protocol`/`macro_rules`）且含 `(`、以 `{` 结尾或以 `:` 结尾；或 ② 以 `{` 结尾、含 `(` 或 `=>` 且首个 token 不是控制流关键字（`if`/`else`/`for`/`while`/`loop`/`match`/`switch`/`catch`/`try`/`finally`/`do`/`unless`/`when`/`with`）。它只是启发式，不是语法解析；
+- 文件 Diff 摘要：调用方通过 `ContextOptions::with_file_diff` 提供 Original 与目标版本之间的 Diff 文本；`summarize_diff_text` 统计 `+`/`-` 行（排除 `+++`/`---` 文件头）并保留原文；
+- 同文件其他批注：同一版本、同一文件（全局批注则为其他全局批注）的批注摘要，按行号与 ID 排序；
+- 关系建议：`detect_relations_for` 的结果；
+- `render_context_markdown` 将上述内容渲染为 Markdown，被 `build_assessment_prompt` 直接嵌入。
+
+### 12.5 已知局限（交由统一测试阶段深化）
+
+- 机械校验无法判断理由在语义上是否真正成立（例如风险描述是否准确），只能检查结构、定位与文档化的启发式；
+- 关键词启发式可能误报或漏报（例如不以关键词表达的对立指令、复杂措辞的“无替代方案”说明），因此风格/措辞类问题以警告呈现；
+- 校验器不执行测试，也不读取真实仓库；行内容与上下文的哈希一致性由调用方（导入 / 导出器）结合 `rw-annotation` 锚点校验；
+- 外部 Agent 文件协议集成（`rw-agent-bridge`）、UI 四轴展示与人工决策流程在 Phase 6 / UI 阶段实现；本轮按 DECISIONS D-020 只保留必要测试，逐场景验收与完整 §16 矩阵放到统一测试阶段。
 
 ---
 
@@ -435,6 +497,12 @@ Phase 5 **必须**建立固定评估案例集，并同时实现结构化输出�
 - AI 评估作为 Review Package 的一部分导出，字段与校验规则见 [docs/AGENT-PROTOCOL.md](AGENT-PROTOCOL.md)。Review Package 必须包含第 4 节列表对应的代码上下文、批注及锚点、已有评估、人工决策、修改任务与约束。
 - Agent Result 导入只能提交修改结果、修改说明、实际执行的测试与未解决事项；**禁止**在 Agent Result 中设置 Resolved、Approved 或 `human_decision`。导入校验失败必须整体拒绝并给出明确错误，不得部分生效。
 - Agent 结果导入是幂等的（按 package id + result hash），重复导入不得产生重复版本或重复审计。
+- **本规范 v0.2 相对 `docs/AGENT-PROTOCOL.md` v0.1 草案的修订与偏离**（向后兼容，`rw-agent-bridge` 在 Phase 6 需同步协议文档与导出器）：
+  1. 评估文档的可选扩展字段 `assessed_at`（RFC 3339）与 `assessor`（核心 `Actor` 或来源声明 `{"kind":"external_agent"|"fixed_case_provider","name":"..."}`）在 `rw-ai-review` 中被接受；协议草案表中 `assessor` 仅描述为来源信息对象，导入方仍以实际审计来源为准；
+  2. `evidence[]` 增加可选字段 `kind`（`fact` / `inference`，缺省 `fact`）；推断应优先写入 `inferences[]`；
+  3. `planned_changes`、`inferences`、`relations`、`assessment_id`、`comment_id` 保留在 `AssessmentDocument` 中供校验与导入使用，不写入核心 `AiAssessment`（`rw-core` 字段不变）；
+  4. 独立评估文档的 `comment_id` 可以是协议包内 ID（如 `comment-001`），校验器只在其可解析为 UUID 时要求等于被校验批注 ID；UUID 映射由导入方完成；
+  5. 严格解析器在顶层拒绝 `schema` 之外未知字段与缺少必填字段（`schema`、`assessment_id`、`comment_id`、`assessment`、`confidence`、`intent`、`reasoning_summary`、`evidence`、`risks`、`alternative`、`requires_human_decision`）。
 
 ---
 
@@ -455,15 +523,19 @@ Phase 5 **必须**建立固定评估案例集，并同时实现结构化输出�
 
 ---
 
-## 16. 待 Phase 5 定稿的事项
+## 16. Phase 5 定稿状态与后续事项
 
-以下内容在 Phase 5 定稿时补充，不应被当前草案视为已实现：
+Phase 5 定稿范围（本规范 v0.2、`rw-ai-review` 实现、JSON Schema 与固定案例集）已完成：
 
-- Assessment / Review Package 的正式 JSON Schema 字段级约束与版本演进规则；
-- 证据校验器的实现细节（快照访问接口、行号换算、Stale 处理）；
-- 固定评估案例集的具体 fixture 与预期属性断言；
-- 外部 Agent 提供者与固定案例提供者的注册/标识方式（第一版不内置模型）；
-- UI 中四轴状态的可视化、Override 确认流程与状态栏提示文案；
-- “明确标注的固定案例提供者”的测试隔离要求，确保不将测试输出误存为真实评估。
+- **评估文档 JSON Schema**：`crates/ai-review/schema/assessment.schema.json`（`rw.assessment/0.1`，JSON Schema 2020-12；四态条件必填、未知字段拒绝）与示例 `assessment.example.json`；字段级版本演进规则：次版本仅允许新增可选字段，主版本才允许破坏性变更；`rw-ai-review` 当前严格校验 `0.1`，其他版本返回 `AssessmentError::UnsupportedSchema`。
+- **证据校验器**：`rw-ai-review::validation`（见第 12.2 / 12.3 节）；快照访问接口为 `SourceProvider`（`line_count` / `read_lines` / `test_records`），行号为 1 起始闭区间，路径按第 12.3 节规则检查，Stale 与伪造测试声明处理见第 12.3 节。
+- **固定评估案例集**：`crates/ai-review/tests/fixtures/cases/*.json`（`correct-annotation`、`wrong-annotation`、`personal-preference`、`missing-context`、`architecture-conflict`、`potential-performance`、`potential-concurrency`），每个 fixture 含 `case_id`、`kind`、`title`、`description`、`version_id`、`source.files`、`annotation`、`assessments[]`（`name`、`label` = `valid` / `invalid`、`document`、`expected { valid, error_codes, warning_codes }`）；由 `rw_ai_review::load_fixed_cases()` 解析，`tests/assessment_cases.rs` 断言结构、证据准确性、校验代码与决策状态（不检查措辞）。
+- **上下文包与 Prompt**：`rw-ai-review::context` 与 `rw-ai-review::prompt`（见第 12.4 节）；Prompt 内嵌同一份 JSON Schema 与示例，政策规则压缩为 `ASSESSMENT_POLICY_RULES`。
+- **来源标识**：第一版不内置模型；固定案例 fixture 的 `document.assessor` 标注为 `fixed_case_provider`，解析后映射为 `Actor::Agent`。固定案例输出仅用于测试与离线演示，不作为真实模型评估入库（导入方必须以来源记录区分，禁止伪装成真实模型输出）。
 
-Phase 5 完成后应删除本“草案”标记，并将本文件与 [docs/AGENT-PROTOCOL.md](AGENT-PROTOCOL.md)、实现代码和测试保持同步。
+仍待后续阶段（不在本轮 `rw-ai-review` 范围）：
+
+- 外部 Agent 提供者与固定案例提供者的注册 / 标识方式（`rw-agent-bridge` / 应用服务层）；
+- Review Package 导出中嵌入评估文档与上下文包（`rw-agent-bridge`，Phase 6）；
+- UI 中四轴状态、校验错误/警告（`ValidationReport`）的展示、Override 确认流程与状态栏提示文案（`rw-ui-review` / `rw-app`）；
+- 完整 §16 测试矩阵、对抗式复核与真实仓库验证（统一测试阶段，DECISIONS D-020）。

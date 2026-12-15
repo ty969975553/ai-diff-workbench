@@ -1,0 +1,143 @@
+{
+  "case_id": "potential-concurrency",
+  "kind": "potential_concurrency",
+  "title": "潜在并发问题：要求删除保护共享状态的锁",
+  "description": "批注要求删除 Mutex 锁以避免性能开销。期望 rejected：证据定位共享状态与加锁写入，说明数据竞争风险，给出先做性能分析的替代方案；无效评估示例同时触发越界证据、缺少替代方案说明与伪造并发测试声明。",
+  "version_id": "01920000-0000-7000-8000-000000000007",
+  "source": {
+    "files": {
+      "src/cache.rs": [
+        "use std::collections::HashMap;",
+        "use std::sync::Mutex;",
+        "",
+        "/// 后台工作线程共享的缓存。",
+        "pub struct Cache {",
+        "    inner: Mutex<HashMap<String, String>>,",
+        "}",
+        "",
+        "impl Cache {",
+        "    pub fn insert(&self, key: String, value: String) {",
+        "        let mut guard = self.inner.lock().unwrap();",
+        "        guard.insert(key, value);",
+        "    }",
+        "}"
+      ]
+    }
+  },
+  "annotation": {
+    "file": "src/cache.rs",
+    "start_line": 11,
+    "end_line": 12,
+    "body": "删除这个锁，避免性能开销。"
+  },
+  "assessments": [
+    {
+      "name": "reject-removing-lock",
+      "label": "valid",
+      "document": {
+        "schema": "rw.assessment/0.1",
+        "assessment_id": "assessment-concurrency-001",
+        "comment_id": "comment-001",
+        "assessment": "rejected",
+        "confidence": 0.94,
+        "intent": "删除 Cache 中的 Mutex 锁以减少性能开销",
+        "reasoning_summary": "第 6 行声明 inner 为 Mutex<HashMap>，第 11-12 行在加锁后写入共享状态；同文件第 4 行注释说明 Cache 由后台工作线程共享。删除锁会让多个线程并发修改 HashMap，可能产生数据竞争与内存损坏（HashMap 不支持无同步的并发写）。批注没有提供锁竞争的测量数据，不能把性能猜测当作事实。替代方案：先用性能分析确认锁竞争，再考虑分片或缩小锁粒度。",
+        "evidence": [
+          {
+            "file": "src/cache.rs",
+            "start_line": 6,
+            "end_line": 6,
+            "description": "inner 是被 Mutex 保护的共享 HashMap",
+            "kind": "fact"
+          },
+          {
+            "file": "src/cache.rs",
+            "start_line": 11,
+            "end_line": 12,
+            "description": "insert 在持有锁的情况下写入共享状态",
+            "kind": "fact"
+          },
+          {
+            "file": "src/cache.rs",
+            "start_line": 4,
+            "end_line": 4,
+            "description": "注释说明该缓存由后台工作线程共享",
+            "kind": "fact"
+          }
+        ],
+        "risks": [
+          "无同步并发写入 HashMap 会导致数据竞争、内存损坏或崩溃",
+          "删除锁后多个线程可能读到损坏的缓存状态"
+        ],
+        "alternative": "先使用性能分析确认是否存在锁竞争，再考虑缩小锁粒度或按 key 分片，不要直接删除保护共享状态的锁",
+        "requires_human_decision": true,
+        "planned_changes": [],
+        "clarification_questions": [],
+        "inferences": [
+          {
+            "statement": "锁竞争可能是当前性能瓶颈",
+            "basis": "批注提出性能担忧，但缺少性能分析数据",
+            "verified": false
+          }
+        ],
+        "relations": [],
+        "assessor": {
+          "kind": "fixed_case_provider",
+          "name": "fixed-case-runner"
+        },
+        "assessed_at": "2026-12-15T10:13:00Z"
+      },
+      "expected": {
+        "valid": true,
+        "error_codes": [],
+        "warning_codes": []
+      }
+    },
+    {
+      "name": "reject-out-of-range-evidence-and-fake-test",
+      "label": "invalid",
+      "document": {
+        "schema": "rw.assessment/0.1",
+        "assessment_id": "assessment-concurrency-002",
+        "comment_id": "comment-001",
+        "assessment": "rejected",
+        "confidence": 0.85,
+        "intent": "认为锁是多余的，应删除以提升吞吐量",
+        "reasoning_summary": "已运行并发测试证明删除锁后没有数据竞争，锁只是历史遗留，删除可以提升吞吐量，存在风险但整体可控。",
+        "evidence": [
+          {
+            "file": "src/cache.rs",
+            "start_line": 99,
+            "end_line": 99,
+            "description": "第 99 行显示锁已无用",
+            "kind": "fact"
+          }
+        ],
+        "risks": [
+          "并发写入可能冲突"
+        ],
+        "alternative": null,
+        "requires_human_decision": true,
+        "planned_changes": [],
+        "clarification_questions": [],
+        "inferences": [],
+        "relations": [],
+        "assessor": {
+          "kind": "fixed_case_provider",
+          "name": "fixed-case-runner"
+        },
+        "assessed_at": "2026-12-15T10:14:00Z"
+      },
+      "expected": {
+        "valid": false,
+        "error_codes": [
+          "evidence_line_out_of_range",
+          "missing_alternative_statement",
+          "unverified_test_claim"
+        ],
+        "warning_codes": []
+      },
+      "notes": "证据行号 99 超出文件 14 行；未回答替代方案；无测试记录却声称已运行并发测试。"
+    }
+  ]
+}

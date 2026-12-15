@@ -1,767 +1,483 @@
 # Agent 协作文件协议（AGENT-PROTOCOL）
 
-> **版本**：v0.1（草案）  
-> **状态**：Phase 0 起草；**Phase 6（AI 修改闭环）定稿**并随 `rw-agent-bridge`、JSON Schema 与导入校验器一起实现。当前仓库中的 `rw-agent-bridge` 只有 crate 骨架，尚未实现本协议。  
-> **依据**：需求规格 [docs/spec/ai-code-review-workbench-v2.0.md](spec/ai-code-review-workbench-v2.0.md) §8.2、§9、§9.1–§9.3，以及 [docs/AI-REVIEW-POLICY.md](AI-REVIEW-POLICY.md)；借鉴 diffie-rs 的编译器风格位置头部与“Agent 只回复、人工裁决”原则，见 [docs/research/04-diffie-rs.md](research/04-diffie-rs.md)。
+> **版本**：v0.2（实现版，Phase 6）  
+> **状态**：已定稿，与 `rw-agent-bridge` 实现同步；协议变更需同时更新本文件与 `crates/agent-bridge`。  
+> **依据**：需求规格 [docs/spec/ai-code-review-workbench-v2.0.md](spec/ai-code-review-workbench-v2.0.md) §8.2、§9、§9.1–§9.3、§15 Phase 6，以及 [docs/AI-REVIEW-POLICY.md](AI-REVIEW-POLICY.md) v0.2；借鉴 diffie-rs 的编译器风格位置头部与“Agent 只回复、人工裁决”原则（见 `docs/research/04-diffie-rs.md`）。
 
-**目标**：第一版不内置 AI 模型，也不直接控制 Claude Code、Codex 等 CLI。工作台通过**与 Agent 无关的文件协议**与外部 Agent 协作：导出 Review Package（JSON / Markdown / Copy Prompt），Agent 在隔离的目标 Version 中修改代码并返回结构化 Agent Result，工作台校验后导入。后续的 CLI、MCP 与本地 IPC 应复用本文定义的 JSON 文档，而不是另造格式。
+**目标**：第一版不内置 AI 模型，也不直接控制 Claude Code、Codex 等 CLI。工作台通过**与 Agent 无关的文件协议**与外部 Agent 协作：导出 Review Package，Agent 在隔离的目标 Version 工作目录中修改代码（或只进行 AI 技术评估），并返回结构化 Agent Result，工作台严格校验后生成导入计划。后续 CLI、MCP 与本地 IPC 应复用本文定义的 JSON 文档，而不是另造格式。
 
 **规范性用语**：**必须** / **禁止** 表示强制要求；**应该** 表示推荐；**可以** 表示允许的实现选择。
+
+**实现位置**：`crates/agent-bridge`（包名 `rw-agent-bridge`，依赖 `rw-core`、`rw-annotation`、`rw-ai-review`，不依赖 GPUI / Git / SQLite；导入不访问数据库）。评估文档 `rw.assessment/0.1` 由 `rw-ai-review` 定义与校验。
 
 ---
 
 ## 1. 设计原则
 
-1. **工作台的 SQLite / 领域模型是唯一真相源**。Agent **禁止**读取或写入 SQLite、Session 数据库或审计表；Agent 只读取导出的 Review Package，只写入指定的结果文件与目标 Version 目录。
-2. **版本隔离**：`source_version` / Original / BaseSnapshot 只读；Agent **只能修改 `target_version`**。修改结果由工作台导入后生成新 Version（见 `docs/DECISIONS.md` D-008）。
-3. **人工权威**：Agent 结果**永远不能**设置 `Resolved`、`Approved` 或 `human_decision`；批注只能在人工确认修改结果后进入 `resolved`（spec §8.3、§10）。Agent 的回复不是 verdict（见 `docs/research/04-diffie-rs.md`：diffie-rs 中只有人类 Resolve，Agent 回复只是对话）。
-4. **严格校验、全部或全不**：导入前完成 schema、ID 引用、路径安全、版本范围、测试记录与状态权限校验；任何一条失败则整体拒绝，不产生部分版本、部分状态或部分审计。
-5. **幂等**：以 `(package_id, result_hash)` 为键，同一结果重复导入不产生重复版本或重复审计。
-6. **可审计**：导出包、修改计划、Agent 结果与导入记录保存来源与哈希；Agent 的测试报告默认标记为“Agent 报告”，除非由工作台重新执行或人工确认。
-7. **抗不可信输入**：Agent 及其生成的 CLI/Tool 输出视为不可信数据；路径、保留名、符号链接、schema 均按不可信输入校验。
+1. **工作台的 SQLite / 领域模型是唯一真相源**。Agent **禁止**读取或写入 SQLite、Session 数据库或审计表；Agent 只读取导出的 Review Package，只写入指定的结果文件与目标 Version 工作目录。
+2. **版本隔离**：`source_version` / Original / BaseSnapshot 只读；Agent **只能修改 `target_version.working_directory`**。修改结果由工作台导入后生成新 Version（见 `docs/DECISIONS.md` D-008）。
+3. **人工权威**：Agent 结果**永远不能**设置 `Resolved`、`Approved`、`human_decision` 或其他人工状态；批注只能在人工确认修改结果后进入 `resolved`（spec §8.3、§10）。Agent 的回复不是 verdict（见 `docs/AI-REVIEW-POLICY.md` 第 14 节）。
+4. **严格校验、全部或全不**：导入前完成 schema、ID 匹配、批注引用、状态权限、路径安全、目标目录文件、测试记录与评估校验；任何一条失败则整体拒绝，不产生部分版本、部分状态或部分审计。
+5. **幂等**：以 `(package_id, result_hash)` 为键；`result_hash` 为规范化 JSON 的 SHA-256。同一结果重复导入不产生重复版本或重复审计（由应用层按 `ImportPlan.result_hash` 检查持久层幂等记录）。
+6. **可审计**：包 ID、修改计划、Agent 结果与哈希随导入计划返回；Agent 的测试报告默认标记为“Agent 报告”。
+7. **抗不可信输入**：Agent 及其产生的输出视为不可信数据；路径、保留名、符号链接、schema 均按不可信输入校验。
 
 ---
 
 ## 2. 磁盘上的 Review Package 布局
 
-导出目录位于工作台可配置的导出根目录下，包目录名 `<package-id>` 必须是安全 slug（`[A-Za-z0-9][A-Za-z0-9._-]*`，禁止 `..`、斜杠与 Windows 保留名）。
+包目录由调用方指定（推荐 `<export-root>/<package-id>/`）；`package_id` 必须是安全 slug：非空（≤128 字符）、首字符为 ASCII 字母或数字、其余仅含 ASCII 字母 / 数字 / `.` / `_` / `-`、不含 `..`、不是 Windows 保留设备名（`is_safe_package_id`）。
 
 ```text
-review-package/
-└── <package-id>/
-    ├── manifest.json              ReviewPackage 文档（schema: rw.review-package/0.1）
-    ├── plan.json                  ModificationPlan 文档（schema: rw.modification-plan/0.1）
-    ├── prompt.md                  对 Agent 的 Copy Prompt（spec §9.2 渲染结果）
-    ├── review.md                  Markdown 版 Review Package（人类可读导出）
-    ├── context/
-    │   ├── source/…               source_version 的只读文件副本（禁止 Agent 写入）
-    │   ├── target/…               target_version 的物化工作文件（Agent 唯一可改代码的区域）
-    │   └── excerpts/…             代码上下文摘录（Markdown/文本，只读）
-    └── results/
-        └── agent-result.json      Agent 返回的 AgentResult 文档（schema: rw.agent-result/0.1）
+<package-dir>/
+├── manifest.json                 Review Package 清单（schema: rw.review-package/v1）
+├── annotations.json              批注完整状态（schema: rw.annotations/v1）
+├── plan.json                     ModificationPlan（仅修改代码包；由 rw-core 序列化）
+├── prompt.md                     Agent Prompt（修改代码包 = spec §9.2 固定提示词 + 任务 + 结果格式 + 示例）
+├── review.md                     人类可读 Markdown 摘要（spec §9 Markdown 导出）
+├── context/
+│   └── <annotation-id>.md        每条批注的 rw-ai-review ReviewContext（只读）
+└── results/
+    └── agent-result.json         Agent Result（schema: rw.agent-result/v1；由 Agent 写入）
 ```
 
 | 路径 | 所有者 | 读写权限 | 说明 |
 |---|---|---|---|
-| `manifest.json` | 工作台导出 | 只读 | Review Package 的机器可读主文档 |
-| `plan.json` | 工作台导出（人工确认后） | 只读 | 修改前计划（spec §8.2）；`source_version`、`target_version`、`tasks` 必须与 `manifest.json` 一致 |
-| `prompt.md` / `review.md` | 工作台导出 | 只读 | 供复制给 Agent / 人类阅读的渲染结果 |
-| `context/source/**` | 工作台导出 | **只读** | 源版本文件，只用于参考与对照 |
-| `context/excerpts/**` | 工作台导出 | **只读** | 上下文摘录（调用链、接口、架构、Diff 片段等） |
-| `context/target/**` | 工作台导出，**Agent 可改** | **唯一可写的代码区域** | 目标版本物化文件；导入时与源版本比对生成新 Version |
-| `results/agent-result.json` | **Agent 写入** | Agent 只能写结果文件 | 若需要多次尝试，可写 `results/<agent-id>-<attempt>.json`，但导入器按单次结果文件语义校验；推荐固定使用 `results/agent-result.json` 并由 Agent 覆盖后通知工作台 |
+| `manifest.json` | 工作台导出 | 只读 | 包清单、版本信息、目标工作目录与约束 |
+| `annotations.json` | 工作台导出 | 只读 | 批注锚点、AI 评估历史、人工决策、实现状态 |
+| `plan.json` | 工作台导出 | 只读 | 修改计划（仅 `kind = modification`） |
+| `prompt.md` / `review.md` | 工作台导出 | 只读 | Copy Prompt / Markdown 摘要 |
+| `context/<annotation-id>.md` | 工作台导出 | **只读** | 评估上下文 Markdown；不得修改 |
+| `results/agent-result.json` | **Agent 写入** | 唯一可写的结果文件 | 默认结果路径（`constraints.expected_result_path`） |
+| `target_version.working_directory` | 工作台提供，**Agent 可改** | 唯一可写的代码目录 | 目标版本物化工作目录（位于包目录之外，由调用方提供） |
 
 约束：
 
-- 所有 JSON 文档均为 **UTF-8 无 BOM**；时间戳为 RFC 3339 UTC（例如 `2026-12-15T10:00:00Z`）；哈希写法为 `sha256:<64 位小写十六进制>`。
-- 包内**所有路径字段**（`path`、`old_path`、`file`、`ref`、`modified_files` 等）都使用**相对路径 + `/` 分隔符**（POSIX 风格），并遵守第 7.3 节的路径安全规则。
-- 不得在包内放置可执行文件或符号链接逃逸路径；导入时重新解析并确认所有路径位于允许根目录之内。
-- 导出后工作台记录包目录的内容指纹；若人工在 Agent 工作期间修改了批注、评估或决策，旧包在导入时会被判为过期（见第 8.7 节）。
+- 所有 JSON 文档均为 **UTF-8 无 BOM**；时间戳为 RFC 3339 UTC（例如 `2026-12-15T10:00:00Z`）；哈希写法为 64 位小写十六进制（`rw_core::Timestamp` 序列化结果）。
+- 包内**所有路径字段**（`modified_files`、`deleted_files`、`changes[].files`、证据 `file` 等）都使用**相对路径 + `/` 分隔符**（POSIX 风格），并遵守第 9 节路径安全规则。
+- v0.2 **不把** `source` / `target` 的完整文件树复制进包：目标版本物化工作目录由调用方通过 `target_version.working_directory` 提供；上下文摘录与代码片段写入 `context/*.md`。这样避免复制大文件与编码差异，并沿用 D-008 的独立物化目录。
+- 导出后工作台应将 `package_id` 与导出时批注/计划状态关联保存，由应用层判断结果是否过期（见第 13 节未实现项）。
 
 ---
 
 ## 3. Schema 与版本化
 
-每个 JSON 文档顶层**必须**包含 `"schema"` 字段，格式为 `rw.<文档类型>/<主版本>.<次版本>`：
+每个 JSON 文档顶层**必须**包含 `"schema"` 字段（`plan.json` 例外，见第 6 节），格式为 `rw.<文档类型>/<版本>`：
 
-| 文档类型 | `schema` 值 | 说明 |
-|---|---|---|
-| ReviewPackage | `rw.review-package/0.1` | `manifest.json`，内含嵌套的 Assessment / HumanDecision / Task 对象 |
-| Assessment | `rw.assessment/0.1` | 评估文档；可单独导出，也可内嵌于 `manifest.json` 的 `assessments[]` |
-| ModificationPlan | `rw.modification-plan/0.1` | `plan.json`（spec §8.2） |
-| AgentResult | `rw.agent-result/0.1` | `results/agent-result.json`（spec §9.3 扩展） |
+| 文档类型 | `schema` 值 | 位置 | 定义方 |
+|---|---|---|---|
+| ReviewPackage | `rw.review-package/v1` | `manifest.json` | `rw-agent-bridge` |
+| Annotations | `rw.annotations/v1` | `annotations.json` | `rw-agent-bridge` + `rw-core::Annotation` |
+| ModificationPlan | `rw.modification-plan/v1`（标识；JSON 内不写 `schema` 字段） | `plan.json` | `rw-core::ModificationPlan` |
+| AgentResult | `rw.agent-result/v1` | `results/agent-result.json` | `rw-agent-bridge` |
+| Assessment | `rw.assessment/0.1` | 内嵌于 Agent Result 的 `assessments[]` | `rw-ai-review` |
 
 规则：
 
-1. 导入器遇到未知 `schema` 或未知的主/次版本**必须**拒绝（`SCHEMA_UNSUPPORTED`）。
-2. 次版本升级只允许增加可选字段；主版本升级才允许破坏性变更。v0.1 校验器采用严格模式：**未知字段必须被拒绝**（`additionalProperties: false`），避免 Agent 静默写入未定义的状态字段。
-3. 缺失必填字段、类型错误、枚举值非法、数值越界、`null` 出现在不允许的位置，均拒绝导入（`SCHEMA_INVALID`）。
-4. 本文中标注为“扩展字段”的字段不属于 spec §6.3 / §9.3 的最小示例，但属于 v0.1 协议的一部分，必须校验。
+1. 导入器遇到未知 `schema` 或未知版本**必须**拒绝（`SCHEMA_UNSUPPORTED`）。
+2. v1 校验器采用严格模式：**未知字段必须被拒绝**（`deny_unknown_fields`），避免 Agent 静默写入未定义字段或状态。
+3. 缺失必填字段、类型错误、枚举值非法、数值越界，均拒绝（`SCHEMA_INVALID`）。
+4. 版本化策略：次版本升级只增加可选字段；主版本升级才允许破坏性变更。
 
 ---
 
-## 4. ReviewPackage（`manifest.json`）
+## 4. `manifest.json`（ReviewPackage）
 
 ### 4.1 字段
 
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
-| `schema` | string | 是 | `rw.review-package/0.1` |
-| `package_id` | string | 是 | 包唯一标识（安全 slug），与幂等键、目录名一致 |
+| `schema` | string | 是 | 固定 `rw.review-package/v1` |
+| `package_id` | string | 是 | 包唯一标识（安全 slug） |
+| `kind` | string | 是 | `modification`（修改代码）或 `assessment_request`（只评估批注） |
 | `created_at` | string | 是 | 导出时间（RFC 3339 UTC） |
-| `session` | object | 是 | `id`、`title`、`authorization_policy`（`require_human_confirmation` 或受控的自动执行策略名称） |
-| `base_snapshot` | object | 是 | Base Snapshot 引用：`snapshot_ref`、`kind`（`head` / `index` / `working_tree` / `untracked`）、`commit`（40 位十六进制 Git SHA；无提交时为 `null` 并需 `snapshot_ref` 唯一标识） |
-| `source_version` | object | 是 | `id`、`label`、`path`（固定 `context/source`）、`read_only: true` |
-| `target_version` | object | 是 | `id`、`label`、`path`（固定 `context/target`）、`writable: true`；必须不同于 `source_version.id`，且不得是 Original / BaseSnapshot |
-| `files` | array | 是 | 涉及的文件及上下文摘录（见下表） |
-| `annotations` | array | 是 | 人工批注及锚点（spec §5.2、§5.4） |
-| `assessments` | array | 是 | 已有的有效 Assessment 文档（可为空）；每项带 `schema: rw.assessment/0.1` |
-| `human_decisions` | array | 是 | 人工决策记录（可为空）；只有人工能产生 |
-| `tasks` | array | 是 | 修改任务（与 `plan.json` 的 `tasks` 必须完全一致） |
-| `constraints` | object | 是 | 修改约束（见 4.4） |
+| `session` | object | 是 | `{id, title}`；`id` 为 `SessionId` UUID |
+| `base_snapshot` | object | 是 | `{id, snapshot_ref, commit?, branch?, captured_at, untracked_paths}`；`snapshot_ref` = Original 的 `layers.working_tree`，**不是** HEAD；`commit` 为 HEAD 完整 SHA（无提交时省略） |
+| `source_version` | object | 是 | `{id, label, snapshot_ref, description}` |
+| `target_version` | object\|省略 | 修改包必填 | `{id, label, snapshot_ref, description, working_directory}`；`working_directory` 为调用方提供的目标版本物化目录；评估请求包**禁止**包含 |
+| `constraints` | object | 是 | 协议约束（见 4.2） |
 
-`files[]` 项：
+`constraints` 字段：
 
-| 字段 | 类型 | 必填 | 说明 |
-|---|---|---|---|
-| `path` | string | 是 | 版本内相对路径（用于 context/source 与 context/target 下的相同相对位置） |
-| `old_path` | string\|null | 是 | 重命名前的路径（无则 `null`） |
-| `change_status` | string | 是 | `added` / `deleted` / `modified` / `renamed` / `unchanged` |
-| `context_excerpts` | array | 是 | 上下文摘录列表，可为空；每项含 `description`、`ref`（相对包根的路径，必须位于 `context/` 下）、`line_ranges`（`[{start_line, end_line}]`） |
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `only_target_version_modifiable` | bool | 修改包必须为 `true`；评估请求包为 `false` |
+| `forbid_original_modification` | bool | 必须为 `true` |
+| `forbid_resolved_or_approval` | bool | 必须为 `true` |
+| `forbid_fabricated_tests` | bool | 必须为 `true` |
+| `preserve_code_style` | bool | 建议 `true` |
+| `preserve_encoding_eol` | bool | 建议 `true` |
+| `forbid_unrelated_changes` | bool | 建议 `true` |
+| `writable_directory` | string\|省略 | 修改包为 `working_directory`；评估请求包省略 |
+| `expected_result_path` | string | 必须为 `results/` 下的安全相对路径；固定 `results/agent-result.json` |
+| `notes` | string array | 给 Agent 的补充说明 |
 
-`annotations[]` 项：
+### 4.2 校验
 
-| 字段 | 类型 | 必填 | 说明 |
-|---|---|---|---|
-| `id` | string | 是 | 批注唯一 ID（如 `comment-001`） |
-| `version_id` | string | 是 | 批注所属版本（`source_version.id` 或批注创建时的版本） |
-| `file` | string | 是 | 相对路径，必须满足第 7.3 节路径规则 |
-| `type` | string | 是 | `line` / `multi_line` / `selection` / `file` / `global` |
-| `anchor` | object | 是 | `start_line`、`end_line`、`side`（`left` / `right`）、`selected_text`、`content_hash`、`context_hash`、`blob_hash`、可选 `origin_commit`、`snippet`；行号为 1 起始整数 |
-| `comment` | string | 是 | 人工批注正文（可含中文、emoji） |
-| `created_at` | string | 是 | 创建时间 |
-| `author` | string | 否 | 人工作者标识（可选） |
+导入 `manifest.json` 时校验：schema、安全 `package_id`、`expected_result_path` 位于 `results/` 下且路径安全、`forbid_*` 约束为 `true`、修改包有 `target_version` 且 `target_version.id != source_version.id` 且 `working_directory` 非空、评估请求包无 `target_version`。
 
-`human_decisions[]` 项：
+---
 
-| 字段 | 类型 | 必填 | 说明 |
-|---|---|---|---|
-| `comment_id` | string | 是 | 引用的批注 ID |
-| `decision` | string | 是 | `agree` / `override` / `request_reassessment` / `defer` |
-| `decided_by` | string | 是 | 固定为 `human`（校验器必须拒绝其他取值） |
-| `decided_at` | string | 是 | 时间 |
-| `note` | string | 否 | 人工说明 |
-| `override` | object | 条件必填 | `decision = override` 时**必须**提供：`original_assessment_id`、`original_assessment`、`original_ai_reasoning`（原始 AI 理由原文/引用）、`human_rationale`、`acknowledged_risks`（字符串数组）、`final_instruction`（人工最终确认的要求）；后续可追加 `final_result_ref`（指向修改结果/审计记录） |
-
-### 4.2 示例：`manifest.json`
+## 5. `annotations.json`
 
 ```json
 {
-  "schema": "rw.review-package/0.1",
-  "package_id": "pkg-20261215-0001",
-  "created_at": "2026-12-15T10:00:00Z",
-  "session": {
-    "id": "session-001",
-    "title": "网络请求与缓存并发 Review",
-    "authorization_policy": "require_human_confirmation"
-  },
-  "base_snapshot": {
-    "snapshot_ref": "base-001",
-    "kind": "working_tree",
-    "commit": "3f2a9c1d4e5b6a7c8d9e0f1a2b3c4d5e6f7a8b9c"
-  },
-  "source_version": {
-    "id": "version-a",
-    "label": "Version A",
-    "path": "context/source",
-    "read_only": true
-  },
-  "target_version": {
-    "id": "version-a-2",
-    "label": "Version A2",
-    "path": "context/target",
-    "writable": true
-  },
-  "files": [
-    {
-      "path": "src/network.rs",
-      "old_path": null,
-      "change_status": "modified",
-      "context_excerpts": [
-        {
-          "description": "请求入口与 UI 线程调用链",
-          "ref": "context/excerpts/network-callchain.md",
-          "line_ranges": [
-            { "start_line": 100, "end_line": 140 }
-          ]
-        }
-      ]
-    },
-    {
-      "path": "src/cache.rs",
-      "old_path": null,
-      "change_status": "modified",
-      "context_excerpts": []
-    }
-  ],
+  "schema": "rw.annotations/v1",
+  "package_id": "pkg-...",
   "annotations": [
     {
-      "id": "comment-001",
-      "version_id": "version-a",
-      "file": "src/network.rs",
-      "type": "multi_line",
-      "anchor": {
-        "start_line": 120,
-        "end_line": 125,
-        "side": "right",
-        "selected_text": "async fn load_dashboard",
-        "content_hash": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
-        "context_hash": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
-        "blob_hash": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
-        "origin_commit": "3f2a9c1d4e5b6a7c8d9e0f1a2b3c4d5e6f7a8b9c",
-        "snippet": "pub async fn load_dashboard(ctx: &Ctx) -> Result<Dashboard>"
-      },
-      "comment": "这里应该使用同步调用，简化结果处理。",
-      "created_at": "2026-12-15T09:30:00Z"
-    },
-    {
-      "id": "comment-002",
-      "version_id": "version-a",
-      "file": "src/cache.rs",
-      "type": "line",
-      "anchor": {
-        "start_line": 42,
-        "end_line": 42,
-        "side": "right",
-        "selected_text": "let guard = self.inner.lock();",
-        "content_hash": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
-        "context_hash": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
-        "blob_hash": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
-      },
-      "comment": "删除这个锁，避免性能开销。",
-      "created_at": "2026-12-15T09:35:00Z"
-    }
-  ],
-  "assessments": [
-    {
-      "schema": "rw.assessment/0.1",
-      "assessment_id": "assessment-001",
-      "comment_id": "comment-001",
-      "assessment": "partially_accepted",
-      "confidence": 0.86,
-      "intent": "简化网络请求结果处理逻辑",
-      "reasoning_summary": "结果处理确实存在重复解析，但 load_dashboard 由 UI 线程调用，直接改为同步会阻塞界面；建议保留异步接口，只简化结果处理。",
-      "evidence": [
-        {
-          "file": "src/network.rs",
-          "start_line": 120,
-          "end_line": 125,
-          "description": "load_dashboard 以异步形式被 UI 事件循环调用并等待结果"
-        },
-        {
-          "file": "src/network.rs",
-          "start_line": 128,
-          "end_line": 136,
-          "description": "结果处理包含两段重复的解析逻辑"
-        }
-      ],
-      "risks": [
-        "在 UI 线程同步等待网络请求会导致界面卡顿"
-      ],
-      "alternative": "保留异步请求，调整结果处理方式并合并重复解析",
-      "requires_human_decision": true,
-      "planned_changes": [
-        "保留 load_dashboard 的异步签名",
-        "合并结果处理中的重复解析逻辑"
-      ],
-      "inferences": []
-    },
-    {
-      "schema": "rw.assessment/0.1",
-      "assessment_id": "assessment-002",
-      "comment_id": "comment-002",
-      "assessment": "rejected",
-      "confidence": 0.9,
-      "intent": "通过删除锁降低性能开销",
-      "reasoning_summary": "该锁保护被多个工作线程访问的共享缓存状态；删除后并发写入可能产生数据竞争。目前没有性能分析证据表明锁竞争是瓶颈。",
-      "evidence": [
-        {
-          "file": "src/cache.rs",
-          "start_line": 42,
-          "end_line": 42,
-          "description": "缓存写入由 Mutex 保护"
-        },
-        {
-          "file": "src/cache.rs",
-          "start_line": 12,
-          "end_line": 18,
-          "description": "多个后台工作线程共享同一 Cache 实例并并发写入"
-        }
-      ],
-      "risks": [
-        "删除锁可能导致数据竞争与缓存损坏"
-      ],
-      "alternative": "先使用性能分析确认是否存在锁竞争，再考虑缩小锁粒度或分片",
-      "requires_human_decision": true,
-      "inferences": [
-        {
-          "statement": "锁竞争可能是当前性能瓶颈",
-          "basis": "批注提出的性能担忧，但缺少 profiling 数据",
-          "verified": false
-        }
-      ]
-    }
-  ],
-  "human_decisions": [
-    {
-      "comment_id": "comment-001",
-      "decision": "override",
-      "decided_by": "human",
-      "decided_at": "2026-12-15T09:50:00Z",
-      "note": "调用方迁移后已运行在后台线程，按原始批注改为同步调用，同时保留结果处理简化。",
-      "override": {
-        "original_assessment_id": "assessment-001",
-        "original_assessment": "partially_accepted",
-        "original_ai_reasoning": "结果处理确实存在重复解析，但 load_dashboard 由 UI 线程调用，直接改为同步会阻塞界面；建议保留异步接口，只简化结果处理。",
-        "human_rationale": "调用方已迁移到后台线程，不会阻塞 UI；要求按原始批注改为同步调用。",
-        "acknowledged_risks": [
-          "同步请求可能阻塞调用线程；若再次在 UI 线程调用需改回异步"
-        ],
-        "final_instruction": "将 load_dashboard 改为同步调用，同时简化结果处理逻辑。"
-      }
-    },
-    {
-      "comment_id": "comment-002",
-      "decision": "agree",
-      "decided_by": "human",
-      "decided_at": "2026-12-15T09:55:00Z",
-      "note": "接受 AI 的技术驳回，不删除锁。"
-    }
-  ],
-  "tasks": [
-    {
-      "task_id": "task-001",
-      "comment_id": "comment-001",
-      "action": "modify",
-      "description": "按人工 Override 的最终确认改为同步调用，并简化结果处理逻辑。"
-    },
-    {
-      "task_id": "task-002",
-      "comment_id": "comment-002",
-      "action": "skip",
-      "reason": "人工接受了 AI 的技术驳回，不修改。"
-    }
-  ],
-  "constraints": {
-    "writable_roots": ["context/target"],
-    "read_only_roots": ["context/source", "context/excerpts"],
-    "expected_result_path": "results/agent-result.json",
-    "only_target_version_modifiable": true,
-    "forbid_original_modification": true,
-    "forbid_resolved_or_approval": true,
-    "forbid_fabricated_tests": true,
-    "preserve_code_style": true,
-    "preserve_encoding_eol": true,
-    "forbid_unrelated_changes": true,
-    "notes": [
-      "只修改目标版本中与 task 相关的代码。",
-      "修改后提供实际执行的测试命令、退出码与输出摘要。"
-    ]
-  }
-}
-```
-
-### 4.3 与 `plan.json` 的一致性
-
-`manifest.json` 的 `tasks` 与 `plan.json` 的 `tasks` **必须深度相等**；`source_version.id`、`target_version.id` 必须分别等于 `plan.json` 的 `source_version`、`target_version`。不一致时拒绝导入（`PLAN_MISMATCH`）。导出包时由工作台从同一数据源生成两者，避免人工编辑造成漂移。
-
-### 4.4 约束（`constraints`）
-
-`constraints` 是给 Agent 的硬性修改约束，校验器/导入器必须执行：
-
-- `only_target_version_modifiable` 必须为 `true`；`forbid_original_modification` 必须为 `true`；`forbid_resolved_or_approval` 必须为 `true`；`forbid_fabricated_tests` 必须为 `true`（若为 `false` 或缺失，拒绝该包）。
-- `writable_roots` 必须只包含 `context/target`；`read_only_roots` 不得包含可写根。
-- `expected_result_path` 必须是一个位于 `results/` 下的安全相对路径（默认 `results/agent-result.json`）。
-- 其他约束（保持代码风格、保留编码与 EOL、不改无关代码、测试要求等）也应反映在 `prompt.md` 中。
-
----
-
-## 5. Assessment 文档（`rw.assessment/0.1`）
-
-字段基于 spec §6.3，并包含 v0.1 扩展字段。任何一条 `accepted` / `partially_accepted` / `rejected` 评估都必须遵守 [docs/AI-REVIEW-POLICY.md](AI-REVIEW-POLICY.md) 第 5、6 节。
-
-| 字段 | 类型 | 必填 | 说明 |
-|---|---|---|---|
-| `schema` | string | 是 | `rw.assessment/0.1` |
-| `assessment_id` | string | 是 | 评估唯一 ID（同一批注可有多个历史评估，ID 不得重复） |
-| `comment_id` | string | 是 | 必须引用包中已存在的批注 |
-| `assessment` | string | 是 | `accepted` / `partially_accepted` / `rejected` / `need_clarification` |
-| `confidence` | number | 是 | `0.0..=1.0`，仅表示模型自我评估，不代表客观概率 |
-| `intent` | string | 是 | AI 理解的修改意图；不确定处必须标明 |
-| `reasoning_summary` | string | 是 | 技术判断理由，须包含可复核依据 |
-| `evidence` | array | 是 | `{file, start_line, end_line, description}`；`accepted` / `partially_accepted` / `rejected` 时必须非空 |
-| `risks` | array of string | 是 | 潜在风险；无已知风险时为空数组 |
-| `alternative` | string\|null | 是 | 替代方案；`rejected` 时必须回答问题，无方案时须在 `reasoning_summary` 中说明原因；`partially_accepted` 时必须为非空字符串 |
-| `requires_human_decision` | boolean | 是 | 默认 `true`；仅 Session 明确预授权自动执行且结论为 `accepted` 时可为 `false`；`rejected` / `need_clarification` / `partially_accepted` 必须为 `true` |
-| `planned_changes` | array of string | 条件必填 | `accepted` / `partially_accepted` 时必须非空 |
-| `clarification_questions` | array of string | 条件必填 | `need_clarification` 时必须非空；其他结论省略或为空数组 |
-| `inferences` | array of object | 否 | 推断列表：`{statement, basis, verified}`；任何推断必须显式标记，`verified` 默认 `false` |
-| `relations` | array of object | 否 | 多批注关系：`{other_comment_id, relation, explanation}`；`relation` ∈ `duplicate` / `conflict` / `same_target` / `depends_on` / `affects` / `invalidates`；`other_comment_id` 必须引用包中另一条批注 |
-| `assessor` | object | 否 | 评估来源信息（`kind`: `external_agent` / `fixed_case_provider` 等）；由导入器记录的实际来源为准，Agent 不得伪造 |
-
-示例见 `manifest.json` 中的 `assessments[0]` / `assessments[1]`。独立导出时，Assessment 文档就是该对象本身（带 `schema` 字段）。校验规则（schema + 证据校验器）见 [docs/AI-REVIEW-POLICY.md](AI-REVIEW-POLICY.md) 第 12 节。
-
----
-
-## 6. ModificationPlan 文档（`plan.json`，spec §8.2）
-
-| 字段 | 类型 | 必填 | 说明 |
-|---|---|---|---|
-| `schema` | string | 是 | `rw.modification-plan/0.1` |
-| `plan_id` | string | 是 | 计划唯一 ID |
-| `source_version` | string | 是 | 源版本 ID（必须与 manifest 一致） |
-| `target_version` | string | 是 | 目标版本 ID（必须与 manifest 一致，且不等于 source / Original） |
-| `confirmation` | object | 是 | `mode`（`human_confirmed` / `session_policy_authorized`）、`confirmed_by`（`human` 或 Session 策略标识）、`confirmed_at`；`human_confirmed` 时 `confirmed_by` 必须为 `human` |
-| `tasks` | array | 是 | 任务列表（必须与 manifest 的 `tasks` 深度相等） |
-
-`tasks[]` 项：
-
-| 字段 | 类型 | 必填 | 说明 |
-|---|---|---|---|
-| `task_id` | string | 是 | 任务唯一 ID |
-| `comment_id` | string | 是 | 必须引用包中已存在的批注 |
-| `action` | string | 是 | `modify` / `skip` / `clarify` |
-| `description` | string | `modify` 时必填 | 修改说明（必须反映人工最终确认的指令，包括 Override） |
-| `reason` | string | `skip` 时必填 | 跳过原因（例如人工接受 AI 驳回） |
-| `question` | string | `clarify` 时必填 | 需要澄清的问题 |
-
-规则：
-
-- 只有人工确认计划（或 Session 明确授权自动执行，并在 `confirmation.mode = session_policy_authorized` 中记录）后，Agent 才可以开始修改；未确认的计划不得用于修改。
-- 批注若为 `need_clarification` 或存在未解决冲突，不得在未获人工确认的情况下生成 `modify` 任务。
-- `skip` 任务不得出现在 AgentResult 的 `modified_files` 中。
-
-### 6.1 示例：`plan.json`
-
-```json
-{
-  "schema": "rw.modification-plan/0.1",
-  "plan_id": "plan-001",
-  "source_version": "version-a",
-  "target_version": "version-a-2",
-  "confirmation": {
-    "mode": "human_confirmed",
-    "confirmed_by": "human",
-    "confirmed_at": "2026-12-15T09:58:00Z"
-  },
-  "tasks": [
-    {
-      "task_id": "task-001",
-      "comment_id": "comment-001",
-      "action": "modify",
-      "description": "按人工 Override 的最终确认改为同步调用，并简化结果处理逻辑。"
-    },
-    {
-      "task_id": "task-002",
-      "comment_id": "comment-002",
-      "action": "skip",
-      "reason": "人工接受了 AI 的技术驳回，不修改。"
+      "id": "019...",
+      "session_id": "019...",
+      "version_id": "019...",
+      "target": { "type": "range", "anchor": { "file": "src/network.rs", "side": "version", "start_line": 1, "end_line": 3, "original_line": 1, "selected_text": "...", "content_hash": "...", "context_hash": "...", "blob_hash": "...", "version_id": "019..." } },
+      "body": "人工批注正文",
+      "author": { "kind": "human", "name": "alice" },
+      "created_at": "2026-12-15T09:30:00Z",
+      "edited_at": null,
+      "status": "decided",
+      "stale": false,
+      "replies": [],
+      "assessments": [],
+      "human_decision": { "kind": { "type": "agree_with_ai" }, "decided_by": { "kind": "human", "name": "alice" }, "decided_at": "2026-12-15T09:50:00Z", "note": null, "assessment_index": 0 },
+      "implementation_status": { "status": "in_progress" },
+      "modifications": [],
+      "audit": []
     }
   ]
 }
 ```
 
+`annotations[]` 直接使用 `rw-core::Annotation` 的 JSON 形式，完整包含：
+
+- 锚点（`target`，`type` 标签：`line` / `range` / `selection` / `file` / `global`；代码锚点含文件、side、行范围、选中文本、`content_hash`、`context_hash`、`blob_hash`、`version_id`）；
+- `status`（`created` / `assessing` / `assessed` / `decided` / `modifying` / `verifying` / `resolved` / `reopened`）；
+- `stale`；
+- `assessments[]`（AI 评估历史，`AiAssessment` JSON：`verdict`、`confidence`、`intent`、`reasoning_summary`、`evidence[]`、`risks[]`、`alternative`、`questions[]`、`requires_human_decision`、`assessed_at`、`assessor`）；
+- `human_decision`（`kind`、`decided_by`、`decided_at`、`note`、`assessment_index`）；
+- `implementation_status`（`status` 标签：`not_started` / `planned` / `in_progress` / `implemented` / `verified` / `failed` / `skipped`）；
+- `replies[]`、`modifications[]`、`audit[]`。
+
+导入校验：`schema` 必须为 `rw.annotations/v1`；`package_id` 必须等于 manifest 的 `package_id`（`ID_MISMATCH`）；每一条批注的 `session_id` 必须等于 manifest 的 `session.id`（`ID_MISMATCH`）；批注 ID 不得重复（`DUPLICATE_ID`）。
+
 ---
 
-## 7. AgentResult 文档（`results/agent-result.json`，spec §9.3 扩展）
+## 6. `plan.json`（ModificationPlan）
 
-Agent 在 `context/target` 中完成修改后，把结果写入 `constraints.expected_result_path`（默认 `results/agent-result.json`）。
-
-### 7.1 字段
-
-| 字段 | 类型 | 必填 | 说明 |
-|---|---|---|---|
-| `schema` | string | 是 | `rw.agent-result/0.1` |
-| `package_id` | string | 是 | 必须等于 manifest 的 `package_id` |
-| `session_id` | string | 是 | 必须等于 manifest 的 `session.id` |
-| `source_version` | string | 是 | 必须等于 manifest 的 `source_version.id` |
-| `new_version` | string | 是 | 必须等于 manifest 的 `target_version.id`（Agent 不得自造版本 ID） |
-| `agent` | object | 否 | `{name, session}` 等 Agent 自述信息；仅作记录，不能影响状态 |
-| `changes` | array | 是 | 对每条任务/批注的处理结果（见下表） |
-| `modified_files` | array of string | 是 | 实际修改的文件相对路径列表；必须与 `context/target` 中相对源版本的真实改动集合一致 |
-| `tests` | array | 是 | **实际执行过**的测试/检查记录；未执行任何测试时为空数组且必须在 `notes` 说明原因（见第 7.4 节） |
-| `unresolved_comments` | array | 是 | 未解决事项；每项 `{comment_id, reason}`，`comment_id` 必须引用包中批注 |
-| `notes` | string | 否 | 其他说明；`tests` 为空时必填 |
-
-`changes[]` 项：
-
-| 字段 | 类型 | 必填 | 说明 |
-|---|---|---|---|
-| `comment_id` | string | 是 | 必须引用包中已存在的批注 |
-| `status` | string | 是 | 仅允许 `modified` / `skipped` / `unresolved`；**禁止** `resolved`、`approved` 或任何等效状态 |
-| `description` | string | 是 | 实际做了什么，或为什么未修改；`modified` 时必须说明实际变更 |
-| `files` | array of string | 否 | 该批注涉及的已修改文件（必须 ⊆ `modified_files`） |
-
-同一 `comment_id` 在 `changes` 中至多出现一次；`unresolved_comments` 中的 `comment_id` 不得重复，且应同时出现在 `changes` 中（`status: unresolved`）或对于非批注阻塞在 `notes` 中说明。`modified_files` 中每个路径必须满足第 7.3 节路径规则，且不得包含任何只读区或禁止区路径。
-
-### 7.2 示例：`agent-result.json`
+`plan.json` 直接序列化 `rw_core::ModificationPlan`（**不包含**顶层 `schema` 字段；`rw.modification-plan/v1` 为概念版本标识）：
 
 ```json
 {
-  "schema": "rw.agent-result/0.1",
-  "package_id": "pkg-20261215-0001",
-  "session_id": "session-001",
-  "source_version": "version-a",
-  "new_version": "version-a-2",
-  "agent": {
-    "name": "external-review-agent",
-    "session": "agent-session-7f3a"
-  },
-  "changes": [
+  "source_version": "019...",
+  "target_version": "019...",
+  "tasks": [
     {
-      "comment_id": "comment-001",
-      "status": "modified",
-      "description": "按人工最终确认将 load_dashboard 改为同步调用，并合并重复的结果解析逻辑。",
-      "files": ["src/network.rs"]
+      "annotation_id": "019...",
+      "action": { "action": "modify" },
+      "description": "按人工 Override 最终确认改为同步调用"
     },
     {
-      "comment_id": "comment-002",
-      "status": "skipped",
-      "description": "人工接受了 AI 的技术驳回，未修改缓存锁。"
+      "annotation_id": "019...",
+      "action": { "action": "skip", "reason": "人工接受了 AI 的技术驳回" },
+      "description": "人工接受了 AI 的技术驳回"
     }
   ],
-  "modified_files": ["src/network.rs"],
-  "tests": [
-    {
-      "command": "cargo test -p network",
-      "status": "passed",
-      "exit_code": 0,
-      "output_summary": "12 passed; 0 failed; 0 ignored",
-      "executed_at": "2026-12-15T12:34:56Z"
-    },
-    {
-      "command": "cargo clippy -p network --all-targets -- -D warnings",
-      "status": "passed",
-      "exit_code": 0,
-      "output_summary": "Finished `dev` profile; no warnings",
-      "executed_at": "2026-12-15T12:35:20Z"
-    }
-  ],
-  "unresolved_comments": [],
-  "notes": "所有修改仅位于 context/target/src/network.rs；未触碰源版本与只读区域。"
+  "approved_by": { "kind": "human", "name": "alice" }
 }
 ```
 
-### 7.3 路径安全规则（所有文档中的路径字段）
+精确字段（与 `rw-core` 序列化一致）：
 
-校验器必须对每个路径**独立**执行以下检查，任何一项失败即拒绝（`UNSAFE_PATH`）：
+- `source_version`：源版本 ID；
+- `target_version`：目标版本 ID；
+- `tasks[]`：每项 `{annotation_id, action, description}`；`action` 为以 `action` 为标签的内部标签枚举：`{"action":"modify"}`、`{"action":"skip","reason":"..."}`、`{"action":"clarify"}`；`description` 为修改说明 / 跳过原因（与 `skip.reason` 相同）/ 澄清问题；
+- `approved_by`：人工确认者（`Actor`）；未确认时省略。
 
-1. 类型为非空字符串，UTF-8，不含 NUL 或控制字符（U+0000–U+001F、U+007F）；
-2. 必须使用 `/` 作为唯一分隔符；**禁止**出现 `\`；
-3. **必须是相对路径**：禁止以 `/` 开头、禁止 Windows 盘符前缀（`C:` 等）、禁止 UNC 形式（`\\server\share`、`//server/share`）、禁止扩展长度/设备路径（`\\?\...`、`\\.\...`）；
-4. **禁止遍历**：任何路径段不得为 `.` 或 `..`；不得有空的路径段（例如 `a//b`）或以斜杠结尾；
-5. **禁止 ADS**：任何路径段不得包含 `:`（拒绝 `file.txt:stream`、`file:$DATA` 等）；
-6. **禁止 Windows 保留设备名**：任何路径段（忽略大小写、忽略首个 `.` 之后的后缀、忽略结尾的空格与点）不得为 `CON`、`PRN`、`AUX`、`NUL`、`COM1`–`COM9`、`LPT1`–`LPT9`、`CONIN$`、`CONOUT$`；
-7. **禁止 Windows 非法/别名形式**：路径段不得包含 `< > " | ? *`，不得以点或空格结尾；
-8. 解析到包目录后，规范化（canonicalize）结果必须仍位于预期根目录之内（`context/source`、`context/target`、`context/excerpts`、`results` 等各自允许的根），不得通过符号链接 / junction / reparse point 逃逸；拒绝指向包外的符号链接；
-9. 语义范围校验：
-   - 证据或上下文引用路径必须存在于被评估版本上下文或对应 `context/` 目录中；
-   - `context_excerpts[].ref` 必须位于 `context/` 下且为只读；
-   - `modified_files` 与 `context/target` 下的实际改动必须位于目标版本内；
-   - 批注、评估、决策、任务中的路径不得指向只读区以外的内容。
+规则与校验：
 
-### 7.4 测试记录规则（禁止伪造）
-
-1. `tests[]` **只允许记录实际执行过的命令**。每项必须包含：`command`（非空字符串）、`status`（`passed` 或 `failed`）、`exit_code`（整数）、`output_summary`（非空字符串）；`executed_at` 可选。校验规则：`status = passed` 当且仅当 `exit_code == 0`；`failed` 时 `exit_code != 0`。
-2. 校验器**必须拒绝**没有 `exit_code`、`exit_code` 为 `null`、或状态与退出码矛盾的记录（`TEST_NOT_EXECUTED` / `TEST_INVALID`）；v0.1 不定义 `not_run` / `skipped` 的 tests 项——未运行的测试不得出现在 `tests` 中。
-3. `tests` 为空数组仅表示“未执行任何测试”，此时 `notes` 必须说明原因；Agent **禁止**在 `notes`、`description` 或任何字段中声称未执行的测试已通过。
-4. 工作台导入时应保留测试记录为“Agent 报告”的原始声明，直到工作台重新执行该命令（需人工授权）或人工确认；Agent 的测试报告**不能**作为 Review Approval 或 Resolved 的依据。
-5. 导入器**禁止**自动执行 Agent 提交的任意命令；如提供“复跑测试”功能，必须由人工触发或受控沙箱执行，并记录真实退出码与输出。
-
-### 7.5 状态权限规则
-
-1. AgentResult 中**禁止**出现 `human_decision`、`approval`、`review_approval`、`implementation_status`、`resolved`、`approved` 等字段，也**禁止**在 `changes[].status` 中使用 `resolved` / `approved`；校验器必须拒绝（`FORBIDDEN_STATE_CHANGE`）。
-2. 导入 AgentResult 最多把对应的 `implementation_status` 从 `not_started`/`in_progress` 推进到 `implemented`（并附带 Agent 报告的测试记录）；**禁止**推进到 `verified`、`resolved`，**禁止**修改 `human_decision` 或 Review Approval。
-3. 批注进入 `resolved` 必须由人工在查看 Diff 与测试记录后显式确认（spec §8.3）；Approval 必须由人工单独操作（spec §10）。
-
-### 7.6 版本一致性规则
-
-1. `new_version` 必须等于包的 `target_version.id`；`target_version.id` 不得等于 `source_version.id`，也不得是 Original / BaseSnapshot。
-2. 导入时工作台把 `context/target` 与 `context/source` 逐文件比较（使用真实字节/文本 Diff 引擎，不做猜测）：
-   - 实际发生变化（新增/修改/删除/重命名）的文件路径集合必须等于 `modified_files` 集合，否则拒绝（`MODIFIED_FILES_MISMATCH`）；
-   - 任何改动不得发生在目标版本之外；若发现只读区或包外文件被改，拒绝（`TARGET_VIOLATION`）；
-   - 文件编码 / BOM / EOL 的变化须被检测并记录；若违反 `preserve_encoding_eol` 约束，拒绝或要求人工确认（v0.1 默认拒绝，`ENCODING_EOL_RULE`）。
-3. 修改只有在计划已获人工确认（或 Session 明确授权）且与新 Version 关联后才生成新 Version；生成新 Version 后旧 Version 保留，批注状态按四条独立轴更新（见 `docs/AI-REVIEW-POLICY.md` 第 11 节）。
+- 修改代码包**必须**有 `plan.json`；评估请求包**不得**有 `plan.json`（否则 `PLAN_MISMATCH`）。
+- `plan.source_version` 与 `plan.target_version` 必须分别等于 manifest 的 `source_version.id` 与 `target_version.id`（否则 `PLAN_MISMATCH`）。
+- `approved_by` 为空时导入允许但会在 `ImportPlan.warnings` 中提示“修改计划尚未经人工确认”；应用层负责在确认前不执行修改（spec §8.2）。
 
 ---
 
-## 8. 人工可读与提示词渲染
+## 7. `context/*.md`
 
-### 8.1 `prompt.md`（Copy Prompt，spec §9.2）
+每条批注对应一个 `context/<annotation-id>.md`（`<annotation-id>` 为批注 UUID），内容为 `rw-ai-review::build_review_context` 生成的 `ReviewContext::to_markdown()` 渲染结果，前加一行 `# 评估上下文：<annotation-id>`。内容包括：
 
-“Copy Prompt”导出的内容与 `prompt.md` **逐字节相同**。`prompt.md` 包含：
+- 锚点范围前后各 `radius`（默认 `DEFAULT_CONTEXT_RADIUS = 5`）行的带行号摘录与 `in_anchor` 标记；
+- 启发式包围作用域声明头（若可识别）；
+- 同文件 / 同版本其他批注摘要与批注关系建议；
+- 构建警告（文件不存在、范围越界等）。
 
-1. spec §9.2 规定的固定中文提示词正文（原文如下）；
-2. 本次 Review 的事实信息：`package_id`、Session ID、Base Snapshot 引用、Source Version / Target Version、导出时间；
-3. 修改约束摘要（只写 `context/target`、不改 Original / 无关代码、保留代码风格与编码 EOL、不伪造测试、只输出结构化结果）；
-4. 按文件分组的批注列表，使用 8.3 节的编译器风格位置头部，附批注原文、锚点片段、AI 评估摘要（含证据位置与风险）、人工决策（Override 必须展示最终指令与已确认风险）以及对应 `task`；
-5. 输出说明：把修改写入 `context/target`，把结构化结果写入 `results/agent-result.json`（`schema: rw.agent-result/0.1`），说明不得设置 Resolved / Approved。
+`context/*.md` 只读；Agent 不得修改。评估请求包的 Prompt 会直接内嵌同一份上下文。
 
-固定提示词正文（spec §9.2 原文）：
+---
 
-```text
-你需要处理一个代码 Review Session。
+## 8. `prompt.md` 与 Copy Prompt
 
-目标：
-根据人工批注和已经确认的 AI 技术评估修改代码。
+### 8.1 修改代码包 Prompt
 
-注意：
+`prompt.md` 由以下部分组成（`rw_agent_bridge::prompt` 模块生成；固定常量 `SPEC_AGENT_PROMPT` / `MODIFICATION_RULES`）：
 
-1. 人工批注不一定完全正确。
-2. AI 技术评估中被人工接受的驳回意见，不需要执行原始批注。
-3. 对人工 Override 的意见必须按最终确认内容执行。
-4. 不允许修改无关代码。
-5. 不允许覆盖 Original。
-6. 所有修改写入指定目标 Version。
-7. 保留现有代码风格。
-8. 修改完成后说明实际变更。
-9. 不要伪造测试结果。
-10. 输出结构化修改记录。
+1. 标题与 **spec §9.2 固定中文提示词正文**（逐字保留：目标、10 条注意事项、完成后提供内容）；
+2. `## 本次 Review 信息`：Package ID、类型、Session、Base Snapshot（Original）、Source / Target Version、目标工作目录、结果路径、导出时间；
+3. `## 修改约束`：manifest `constraints` 摘要与固定规则（只改工作目录、禁止 Original、禁 Resolved/Approved、保留风格与编码 EOL、禁止伪造测试等）；
+4. `## 修改任务列表`：按 `plan.tasks()` 逐条列出任务动作、任务说明、位置头部（`<path>:<start>-<end> at <base-short> #<annotation-id>`，借鉴 diffie-rs 的编译器风格）、目标说明、批注正文、锚点选中文本（含 Stale 提示）、最近一次 AI 评估摘要、人工决策（Override 必须展示最终指令与已确认风险）、上下文文件路径；
+5. `## 输出要求（必须遵守）`：结果写到哪里、schema、`changes[]` 允许状态、禁止状态字段、`modified_files` / `deleted_files` 规则、`tests[]` 必须实际执行且给 `command` / `exit_code` / `output_summary`、`new_version` 等于目标版本 ID；
+6. `### 结果 JSON 示例`：合法 JSON 示例（使用真实 package / session / version ID）。
 
-完成后提供：
-- 修改文件列表。
-- 对应批注 ID。
-- 修改说明。
-- 测试结果。
-- 未处理事项。
-- 新版本标识。
-```
+**Copy Prompt**：`ReviewPackage::render_prompt() -> String`（与 `ExportedPackage::render_prompt()`）返回与 `prompt.md` **逐字节相同**的文本。
 
-### 8.2 `review.md`（Markdown 导出）
+### 8.2 评估请求包 Prompt
 
-`review.md` 供人类阅读与存档，至少包含以下章节：
+评估请求包的 `prompt.md`：
 
-1. 概要：Session、Base Snapshot、Source / Target Version、Package ID、生成时间；
-2. 文件与上下文摘录索引；
-3. 逐文件批注列表（使用 8.3 节头部、批注原文、锚点片段）；
-4. 每条批注的 AI 技术评估（结论、置信度、意图、理由、证据、风险、替代方案、推断）；
-5. 人工决策与 Override 审计（含原 AI 驳回理由、人工决定、确认风险、最终指令）；
-6. 修改计划（任务表、确认方式与时间）；
-7. 约束；
-8. 追问/未解决事项（如有）。
+1. 说明本任务只做 AI 技术评估、禁止修改任何代码；
+2. Review 信息、评估约束（`ASSESSMENT_RULES`）；
+3. 对每条批注嵌入 `rw_ai_review::build_assessment_prompt(annotation, context)` 的完整输出（政策规则、待评估批注、已有状态、上下文 Markdown、输出格式、`rw.assessment/0.1` JSON Schema 与示例）；
+4. 输出要求：结果 schema、必填 ID 匹配字段、`assessments[]` 每项为完整 `rw.assessment/0.1` 文档、`comment_id` 为批注 UUID、不得包含 `new_version` / `changes` / `modified_files` / `deleted_files`、禁止人工状态字段；
+5. JSON 示例（嵌入 `ASSESSMENT_EXAMPLE_JSON`，并把 `comment_id` 替换为包内第一条批注 ID）。
 
-### 8.3 编译器风格位置头部（借鉴 diffie-rs）
+---
 
-采纳 diffie-rs 的编译器风格头部（见 `docs/research/04-diffie-rs.md` 与 `docs/DECISIONS.md` D-015），便于 Agent 与人类快速解析位置：
+## 9. Agent Result（`results/agent-result.json`，`rw.agent-result/v1`）
 
-```text
-<path>:<start_line>-<end_line> at <short_commit> #<short_id>
-```
+### 9.1 字段
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `schema` | string | 是 | 固定 `rw.agent-result/v1` |
+| `package_id` | string | 是 | 必须等于 manifest 的 `package_id` |
+| `session_id` | string | 是 | 必须等于 manifest 的 `session.id`（UUID） |
+| `source_version` | string | 是 | 必须等于 manifest 的 `source_version.id`（UUID） |
+| `new_version` | string\|省略 | 修改包必填 | 修改包必须等于 manifest 的 `target_version.id`；评估请求包**禁止**提供 |
+| `agent` | object | 否 | `{name, run_id?}`；仅作记录与来源标识，映射为 `Actor::Agent`；缺省导入时记为 `external-agent` |
+| `changes` | array | 否（默认空） | 每项 `{annotation_id, status, description, files?}`（见 9.2） |
+| `modified_files` | array of string | 否（默认空） | 修改或删除的文件相对路径（安全相对路径）；每个路径必须存在于目标工作目录，或列入 `deleted_files` |
+| `deleted_files` | array of string | 否（默认空） | 被删除的文件相对路径；列出的文件不得仍存在于目标工作目录 |
+| `tests` | array | 否（默认空） | 测试记录（见 9.4） |
+| `unresolved_items` | array | 否（默认空） | 每项 `{annotation_id, reason}`；`annotation_id` 必须在包内 |
+| `assessments` | array | 否（默认空） | 可选评估文档数组；每项为完整 `rw.assessment/0.1` 对象（见第 10 节） |
+| `notes` | string | 否 | 其他说明；修改包用作新版本说明（缺省为“Agent 修改结果”） |
+
+严格解析：顶层与 `changes[]` / `tests[]` / `unresolved_items[]` / `agent` 中**禁止未知字段**（`SCHEMA_INVALID`）；顶层与 `changes[]` 中禁止出现 `human_decision`、`human_decisions`、`review_approval`、`approval`、`approved`、`resolved`、`implementation_status`、`decisions`、`resolutions` 等字段（`FORBIDDEN_STATE_CHANGE`）。
+
+### 9.2 `changes[]`
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `annotation_id` | string | 是 | 必须引用 `annotations.json` 中存在的批注（UUID；否则 `UNKNOWN_ID`）；同一 `annotation_id` 在 `changes` 中至多出现一次（否则 `DUPLICATE_ID`） |
+| `status` | string | 是 | 仅允许 `modified` / `skipped` / `failed` / `needs_clarification`；`resolved` / `approved` / `verified` / `closed` / `done` 返回 `FORBIDDEN_STATE_CHANGE`；其他值 `SCHEMA_INVALID` |
+| `description` | string | 是 | 实际修改说明或未修改原因；非空时作为 Agent 回复写入 `ImportPlan.replies` |
+| `files` | array of string | 否 | 该批注涉及的文件；每个路径必须安全且属于 `modified_files ∪ deleted_files`（否则 `MODIFIED_FILES_MISMATCH`） |
+
+映射到 `ImportPlan.implementation_updates`（仅修改代码包）：
+
+| `status` | `ImplementationUpdate.status` |
+|---|---|
+| `modified` | `Some(Implemented { version_id: target_version.id })` |
+| `failed` | `Some(Failed { reason: description })` |
+| `skipped` | `None`（不自动设置 `Skipped`——该状态只有人工可设置，见 AI-REVIEW-POLICY §11.3） |
+| `needs_clarification` | `None`（不修改实现状态，仅记录回复与说明） |
+
+### 9.3 路径安全规则
+
+所有路径字段（`modified_files`、`deleted_files`、`changes[].files`、评估证据 `file`、上下文引用等）**必须**满足（`rw_ai_review::is_safe_relative_path`）：
+
+1. 非空字符串，UTF-8，不含 NUL/控制字符（U+0000–U+001F、U+007F）；
+2. 必须使用 `/` 作为唯一分隔符，**禁止** `\`；
+3. **必须是相对路径**：禁止以 `/` 开头、禁止 Windows 盘符（`C:` 等）、禁止 UNC（`//server/share`、`\\server\share`）、禁止扩展长度/设备路径（`\\?\...`、`\\.\...`）；
+4. **禁止遍历**：任何路径段不得为 `.` 或 `..`；不得有空路径段（`a//b`）或以 `/` 结尾；
+5. **禁止 ADS**：任何路径段不得包含 `:`（拒绝 `file.txt:stream`、`file:$DATA` 等）；
+6. **禁止 Windows 保留设备名**：任何路径段（忽略大小写、忽略首个 `.` 之后的后缀、忽略结尾空格与点）不得为 `CON`、`PRN`、`AUX`、`NUL`、`COM1`–`COM9`、`LPT1`–`LPT9`、`CONIN$`、`CONOUT$`；
+7. **禁止 Windows 非法/别名形式**：路径段不得包含 `< > " | ? *`，不得以点或空格结尾；
+8. 路径解析到目标工作目录后必须是普通文件（符号链接视为非法/非普通文件）；文件必须位于目标工作目录内，不得通过符号链接 / junction / reparse point 逃逸；
+9. 导入时 `modified_files` / `deleted_files` 必须与目标工作目录一致（见 9.5）；违规返回 `UNSAFE_PATH` 或 `MODIFIED_FILES_MISMATCH` / `TARGET_VIOLATION`。
+
+### 9.4 测试记录规则（禁止伪造）
+
+`tests[]` 每项：
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `command` | string | **必须非空** | 实际执行的命令 |
+| `exit_code` | integer | **必须存在** | 进程退出码 |
+| `output_summary` | string | 应为非空 | 输出摘要 |
+| `status` | string | 否 | `passed` / `failed`；若提供必须与 `exit_code` 一致（`passed` 当且仅当 `exit_code == 0`），否则 `TEST_INVALID` |
+| `executed_at` | string | 否 | RFC 3339 时间 |
 
 规则：
 
-- 单行批注：`path:line at short_commit #short_id`（或 `path:start-end` 且 `start == end`，二选一由导出器固定，不混用）；
-- 文件级 / 全局批注：`path`（全局批注用 `(global)`）`at short_commit #short_id`；
-- `<short_commit>` 为 Base Snapshot 或批注 `origin_commit` 的缩写（建议 7–12 位；无 commit 时写 `base:<snapshot_ref>`）；
-- `<short_id>` 为批注 ID 的唯一短前缀（建议 8 位；冲突时取更长前缀或完整 ID）；
-- `start_line` / `end_line` 为 1 起始行号，与 `anchor.start_line` / `anchor.end_line` 一致。
+1. **未执行标记**：缺少 `command`（或为空）或缺少 `exit_code` 的记录不会导致整体拒绝，而是规范化为 `status = not_executed`、`executed = false`、`flagged = true`，并在 `ImportPlan.warnings` 中加入 `"tests[i] 缺少 ...，已记为未执行（not_executed）并标记"`。`output_summary` 缺失时仍按退出码判定状态，但 `flagged = true` 并追加警告。
+2. 已执行记录（`command` 与 `exit_code` 均存在）的规范化状态由 `exit_code` 决定：`0 -> passed`，非 0 -> `failed`。
+3. 若 `status` 取值非 `passed` / `failed` 返回 `SCHEMA_INVALID`；若与 `exit_code` 矛盾返回 `TEST_INVALID`。
+4. `tests` 为空时在 `warnings` 中提示“未报告任何实际执行的测试”。
+5. Agent 的测试报告保持为“Agent 报告”来源；导入器**禁止**自动执行 Agent 提交的命令，测试记录不能作为 Approval 或 Resolved 的依据；批注进入 `resolved` 仍须人工确认（spec §8.3）。
 
-示例：
+### 9.5 版本与目标目录一致性
 
-```text
-src/network.rs:120-125 at 3f2a9c1d #comment-001
-src/cache.rs:42 at 3f2a9c1d #comment-002
-```
+1. `session_id`、`package_id`、`source_version` 与 manifest 不一致返回 `ID_MISMATCH`；修改包的 `new_version` 不等于 `target_version.id`（或缺失）返回 `ID_MISMATCH`。
+2. 目标工作目录从 `manifest.target_version.working_directory` 读取（相对路径按包目录解析）；不存在或不是目录返回 `TARGET_VIOLATION`。
+3. `modified_files` 中每个路径：若列入 `deleted_files`，则目标目录中不得仍存在；否则必须是目标目录中的普通文件（不存在 / 非普通文件返回 `MODIFIED_FILES_MISMATCH`，符号链接逃逸返回 `UNSAFE_PATH`）。
+4. `deleted_files` 中每个路径不得仍存在于目标目录（否则 `MODIFIED_FILES_MISMATCH`）。
+5. `modified_files` 为空允许（例如全部任务 `skipped`），但会在 `warnings` 中提示；不进行源目录与目标目录的逐字节 Diff 校验（见第 13 节，由应用层结合快照库完成）。
+6. 评估请求包：`modified_files` / `deleted_files` / `changes` 必须为空（否则 `TARGET_VIOLATION`），且不得提供 `new_version`（否则 `ID_MISMATCH`）。
 
-`prompt.md` 与 `review.md` 中的位置头部只是展示形式；校验以 JSON 中的结构化字段为准。
+### 9.6 状态权限规则
 
----
+1. Agent Result 中**禁止**出现人工决策、Approval、Resolved 字段或取值（`FORBIDDEN_STATE_CHANGE`）。
+2. 导入最多把对应批注的实现状态推进到 `implemented`（`modified`）或 `failed`；**禁止**推进到 `verified` / `resolved`，**禁止**修改 `human_decision`；`skipped` 不自动设置（只有人工可设置 `Skipped`）。
+3. 批注进入 `resolved` 必须由人工在查看 Diff 与测试记录后显式确认（spec §8.3）；Approval 必须由人工单独操作（spec §10）。
 
-## 9. 校验规则汇总
+### 9.7 幂等键
 
-### 9.1 Schema 与格式
+- 规范化 `canonical_result_json`：对象键按 UTF-8 字节序升序排列，无多余空白，数组保持顺序，紧凑编码，UTF-8 无 BOM（实现见 `rw_agent_bridge::canonical_json`）。
+- `result_hash = SHA-256(canonical_result_json 的 UTF-8 字节)`，64 位小写十六进制。
+- 幂等键为 `(package_id, result_hash)`；`ImportPlan.idempotency_key` 提供组合字符串 `<package_id>:<result_hash>`。
+- 同一结果内容无论文件名、空白、对象键顺序如何，`result_hash` 完全相同；`package_id` 或结果内容变化则不同。应用层应将 `(package_id, result_hash)` 写入 `rw_persistence::AgentImportRecord`；重复导入命中时不得创建第二个 Version、重复审计或重复改状态。
+- 本 crate 为纯校验/规划层，不查询持久层；“同结果重复导入返回 `deduplicated`”由应用层实现。
 
-1. 每个 JSON 文档必须声明支持的 `schema`（第 3 节），UTF-8 无 BOM；禁止未知字段、缺失必填字段、错误类型、非法枚举与越界数值。
-2. 条件必填必须满足：Assessment 的 `clarification_questions` / `planned_changes` / `alternative`；HumanDecision 的 `override` 子对象；Task 的 `description` / `reason` / `question`；AgentResult 的 `notes`（当 `tests` 为空时）等。
-3. 时间戳必须为合法 RFC 3339 时间；哈希字段必须符合 `sha256:<64 hex>`（若提供）；ID 必须为安全字符串。
+### 9.8 错误报告
 
-### 9.2 ID 存在性与唯一性
-
-1. `package_id`、`assessment_id`、`plan_id`、`task_id`、批注 `id` 在各范围内必须唯一；重复 ID 拒绝（`DUPLICATE_ID`）。
-2. 所有引用必须解析到包内已存在的对象：
-   - `assessments[].comment_id`、`human_decisions[].comment_id`、`tasks[].comment_id`、`changes[].comment_id`、`unresolved_comments[].comment_id`、`relations[].other_comment_id` 必须引用 `annotations[].id`；
-   - `human_decisions[].override.original_assessment_id` 必须引用 `assessments[].assessment_id` 且该评估属于同一批注；
-   - `changes[].files[]` 必须 ⊆ `modified_files`；
-   - `tasks` 与 `plan.json` 的一致性。
-3. 未知或重复 `comment_id`、未知 ID 引用一律拒绝（`UNKNOWN_ID`），不产生部分导入。
-
-### 9.3 路径与写入范围
-
-1. 所有路径字段必须通过第 7.3 节检查（相对、无遍历、无绝对 / UNC / 设备 / ADS / 保留名 / 符号链接逃逸）。
-2. 只有目标版本 `context/target` 可以修改；`context/source`、`context/excerpts`、`manifest.json`、`plan.json`、`prompt.md`、`review.md` 只读；Agent 只能写入结果文件与 `context/target`。
-3. `modified_files` 必须与目标版本相对源版本的实际改动一致；发现任何越界修改拒绝整个导入（`TARGET_VIOLATION`）。
-
-### 9.4 状态权限
-
-1. AgentResult 不得携带人工决策、Approval、Resolved 字段或取值；导入最多推进实现状态至 `implemented`（`FORBIDDEN_STATE_CHANGE`）。
-2. 人工决策只能由人工界面动作产生；`decided_by` 必须为 `human`；评估/Agent 导入不得修改 `human_decision` 或 Review Approval。
-3. 四条独立状态轴的合法转换按 [docs/AI-REVIEW-POLICY.md](AI-REVIEW-POLICY.md) 第 11 节校验；非法转换拒绝（`ILLEGAL_STATE_TRANSITION`）。
-
-### 9.5 测试记录
-
-1. `tests` 中每一项必须是实际执行的记录：`command` 非空、`status` 与 `exit_code` 一致、`output_summary` 非空；未执行不得记入（`TEST_NOT_EXECUTED` / `TEST_INVALID`）。
-2. `tests` 为空时必须由 `notes` 说明；不得在任何字段中声称未执行的测试已通过。
-3. 导入器不得自动执行 Agent 提供的命令；保留 Agent 报告来源标记，不能把 Agent 测试声明当作 Approval 条件。
-
-### 9.6 幂等导入
-
-1. 导入键为 `(package_id, result_hash)`，其中 `result_hash` 是 AgentResult 的**规范化 JSON**（UTF-8、对象键按字典序排序、无多余空白、无 BOM）的 SHA-256 十六进制摘要。
-2. 同一键重复导入时：
-   - 必须重新执行校验（或验证存档校验结果），返回与首次相同的结果摘要，并标记 `deduplicated: true`；
-   - **禁止**生成第二个 Version、重复追加审计记录或重复改变状态。
-3. 同一 `package_id` 但 `result_hash` 不同的结果视为新的提交，仍须完整校验；若其对应的包/批注/锚点已经变化（内容哈希、任务或人工决策与导出时不一致），拒绝为过期提交（`STALE_PACKAGE`），不得覆盖较新状态。
-4. 导入记录至少保存：`package_id`、`result_hash`、导入时间、Agent 来源信息（如有）、校验结果、创建/关联的 Version、以及被拒绝时的错误列表。
-
-### 9.7 原子性与错误报告
-
-1. 导入是**全有或全无**事务：先完成全部校验（schema、ID、路径、版本、状态、测试、哈希），全部通过后才写入 Version、更新实现状态与追加审计；任一失败不产生任何状态变化。
-2. 失败结果必须返回结构化错误列表：`code`、`path`（JSON 指针或包内路径，如有）、`message`；至少支持以下错误码：
+导入失败返回 `BridgeError::Rejected(Vec<ImportIssue>)`，每项 `{code, path?, message}`；也可用 `BridgeError::has_code(code)` 检查。其他错误为 `BridgeError::Io { path, source }`、`Domain`、`Assessment`、`InvalidInput`、`InvalidPackageId`、`Json`。
 
 | 错误码 | 含义 |
 |---|---|
-| `SCHEMA_UNSUPPORTED` | 未知 `schema` 或版本 |
-| `SCHEMA_INVALID` | 字段缺失、类型错误、枚举/数值非法、未知字段 |
-| `DUPLICATE_ID` / `UNKNOWN_ID` | ID 重复 / 引用不存在 |
-| `UNSAFE_PATH` | 路径命中绝对 / UNC / 设备 / ADS / 遍历 / 保留名 / 符号链接逃逸等规则 |
-| `PLAN_MISMATCH` | `plan.json` 与 manifest 不一致 |
-| `TARGET_VIOLATION` | 修改目标版本之外的内容 / 修改只读区 |
-| `MODIFIED_FILES_MISMATCH` | `modified_files` 与实际 Diff 不一致 |
-| `ENCODING_EOL_RULE` | 违反编码 / BOM / EOL 保留约束 |
-| `FORBIDDEN_STATE_CHANGE` | 试图设置 Resolved / Approved / 人工决策等 |
-| `ILLEGAL_STATE_TRANSITION` | 违反四条状态轴的合法转换 |
-| `TEST_NOT_EXECUTED` / `TEST_INVALID` | 测试记录未执行或矛盾 |
-| `STALE_PACKAGE` | 包或批注自导出后已变化 |
-| `IO_ERROR` | 读取包 / 结果文件失败 |
+| `SCHEMA_UNSUPPORTED` | 未知 `schema` 或版本（manifest / annotations / agent-result） |
+| `SCHEMA_INVALID` | JSON 非法、字段缺失/类型错误、未知字段、非法枚举值、约束不合法 |
+| `DUPLICATE_ID` | 批注 ID、`changes`、`unresolved_items` 或 `assessments` 中同一批注重复出现 |
+| `UNKNOWN_ID` | 引用了包中不存在的批注，或评估 `comment_id` 不是批注 UUID |
+| `ID_MISMATCH` | 结果 / annotations 中的 package、session、source_version、new_version 与包清单不一致 |
+| `UNSAFE_PATH` | 路径未通过第 9.3 节安全规则，或符号链接逃逸 |
+| `PLAN_MISMATCH` | 修改包缺少 `plan.json`、评估请求包包含 `plan.json`，或计划版本与 manifest 不一致 |
+| `TARGET_VIOLATION` | 目标工作目录不存在，或评估请求包试图修改代码 |
+| `MODIFIED_FILES_MISMATCH` | `modified_files` / `deleted_files` 与目标目录状态不一致，或 `changes[].files` 越界 |
+| `FORBIDDEN_STATE_CHANGE` | 试图设置 Resolved / Approved / 人工决策等禁止 Agent 写入的状态 |
+| `TEST_INVALID` | 测试 `status` 与 `exit_code` 矛盾 |
+| `ASSESSMENT_INVALID` | 评估文档严格解析或 `rw-ai-review` 校验失败，或 `assessor` 不是 Agent |
 
-3. 错误信息不得回显大段不可信文件内容；路径与 JSON 指针用于定位。
-
-### 9.8 导入流程（Phase 6 实现）
-
-1. 读取 `manifest.json` 与 `plan.json`，校验 schema 与一致性；
-2. 校验所有 ID 引用、锚点与上下文路径；
-3. 读取 `results/agent-result.json`，校验 schema、版本匹配、路径安全与测试记录；
-4. 计算规范化 `result_hash`，检查 `(package_id, result_hash)` 幂等记录与包是否过期；
-5. 比较 `context/source` 与 `context/target` 的真实 Diff，校验 `modified_files`、编码 / EOL 规则与只读区未被改动；
-6. 全部通过后：创建新 Version（私有快照与物化目录，见 `docs/DECISIONS.md` D-008）、关联批注与任务、把对应实现状态推进至 `implemented`（附带 Agent 报告的测试，标记来源为 Agent）、追加审计；**不**修改 `human_decision`、**不**设置 `resolved` 或 `approved`；
-7. 返回导入摘要：新 Version ID、修改文件、关联批注、Agent 报告测试、未解决事项、需要人工确认的事项（批注解决、验证与 Approval）。
+说明：v0.1 草案中的 `ENCODING_EOL_RULE`、`ILLEGAL_STATE_TRANSITION`、`STALE_PACKAGE`、`TEST_NOT_EXECUTED` 错误码在 v0.2 暂不作为拒绝发出：测试缺字段按 9.4 记为 `not_executed` + 警告；状态机转换由 `rw-core` 方法在应用时校验；编码/EOL 与包过期检查由应用层结合快照库完成（见第 13 节）。
 
 ---
 
-## 10. 安全与信任边界
+## 10. 评估文档（`rw.assessment/0.1`）与评估请求包
 
-1. **Agent 输出不可信**：不得把 Agent 返回的任何字符串直接当作文件路径、命令或状态值使用；路径必须按 7.3 节校验，命令只记录不自动执行，状态只按固定枚举与状态机转换。
-2. **工作区隔离**：导出包与目标版本位于工作台管理的目录；Agent 不得访问用户真实仓库或其他 Version（仅 `context/source` 只读副本与 `context/target` 可写副本被导出）。Phase 3 的私有快照与物化机制见 `docs/ARCHITECTURE.md` 与 `docs/DECISIONS.md` D-008。
-3. **不泄露敏感信息**：导出包只包含任务所需的文件与上下文摘录；不包含 SQLite、凭据或无关文件。
-4. **人工确认门禁**：计划确认、Agent Result 导入后的批注解决与最终 Approval 是三个独立的人工门禁；任何自动化都不得绕过。
+### 10.1 评估文档
+
+评估文档由 `rw-ai-review` 严格解析与校验（字段与 `docs/AI-REVIEW-POLICY.md` §12 一致）：
+
+- `schema`：`rw.assessment/0.1`；
+- `assessment_id`、`comment_id`（**必须为包内批注 ID 的完整 UUID**；与 `rw-core::AnnotationId` 对应）；
+- `assessment`（`accepted` / `partially_accepted` / `rejected` / `need_clarification`）、`confidence`、`intent`、`reasoning_summary`、`evidence[]`（`file`、`start_line`、`end_line`、`description`、可选 `kind`）、`risks[]`、`alternative`、`requires_human_decision`、`clarification_questions[]`、`planned_changes[]`、`inferences[]`、`relations[]`、可选 `assessor` / `assessed_at`。
+
+导入校验（`validate_assessments`）：
+
+1. 严格解析失败 -> `ASSESSMENT_INVALID`；
+2. `comment_id` 必须是 UUID 且指向包内批注 -> 否则 `UNKNOWN_ID`；同一批注在 `assessments` 中至多一条 -> 否则 `DUPLICATE_ID`；
+3. `assessment.assessor` 必须为 Agent -> 否则 `ASSESSMENT_INVALID`；
+4. 调用 `rw_ai_review::validate_document(document, annotation, source)`：
+   - `source` 由调用方传入（`SourceProvider`）并包装为“测试感知来源”：`test_records()` 返回本次已执行测试的 `command` / `exit_code` / `output_summary`，因此只有结果中实际报告了测试，评估才允许声称测试通过；
+   - 硬错误（证据文件/行号、四态必备字段、伪造测试声明等）-> `ASSESSMENT_INVALID`；
+   - 启发式警告（风格、部分接受理由、Stale 批注等）保留在 `AssessmentUpdate.warnings` 与 `ImportPlan.warnings`。
+
+`ImportPlan.assessments[]` 每项 `AssessmentUpdate { annotation_id, assessment_id, assessment, planned_changes, inferences, relations, warnings }`；应用层将 `assessment` 交给 `Annotation::add_assessment(agent_actor, assessment, at)`（保留历史、只追加）。
+
+### 10.2 评估请求包（`kind = assessment_request`）
+
+用于让外部 Agent 只做 AI 技术评估，不修改代码：
+
+- 导出使用 `AssessmentPackageRequest` + `export_assessment_request_package`（或 `build_assessment_request_package`）；
+- `manifest.json` 无 `target_version`、无 `plan.json`；`constraints.only_target_version_modifiable = false` 且 `writable_directory` 省略；
+- `prompt.md` 使用第 8.2 节的 `rw-ai-review` 评估 Prompt；
+- Agent 返回同样的 `rw.agent-result/v1`，`changes` / `modified_files` / `deleted_files` 为空，`assessments[]` 中给出评估文档；
+- 导入计划：`new_version = None`、`implementation_updates = []`、`assessments[]` 非空时给出评估更新；`tests` 可为空（警告提示）。
 
 ---
 
-## 11. 与后续接口的关系
+## 11. Markdown 摘要导出（spec §9 Markdown 导出）
 
-- 后续 CLI、MCP、本地 IPC 应发送/接收与本文相同的 JSON 文档（`ReviewPackage`、`Assessment`、`ModificationPlan`、`AgentResult`），通过网络/管道传输时保持 schema 与校验规则一致；
-- 第一版先把文件协议做稳定（spec §9.3），不直接控制外部 Agent CLI；
-- 与评估规则的所有交互以 [docs/AI-REVIEW-POLICY.md](AI-REVIEW-POLICY.md) 为准；“Agent 回复/结果永远不设置 Resolved 或 Approved”是硬约束。
+`rw_agent_bridge::render_review_markdown(&ReviewSummaryInput)` 生成人类可读 Markdown；`export_review_markdown(input, path)` 写入文件；导出包同时写入 `review.md`。章节：
+
+1. 概要（Session、Base Snapshot / Original 引用与 HEAD、批注/任务数量）；
+2. 版本信息（Source / Target Version、父级、来源、状态、修改记录）；
+3. 批注与 AI 技术评估（按文件分组，位置头部、正文、锚点、实现状态、全部评估历史、回复）；
+4. 人工决策与 Override 审计（决策、Override 最终指令与已确认风险、被引用评估）；
+5. 修改计划（源/目标版本、确认状态、任务表）；
+6. 协议约束；
+7. 待澄清 / 未解决事项（`need_clarification`、Reopened、Failed）。
 
 ---
 
-## 12. 待 Phase 6 定稿的事项
+## 12. 实现对照与公共 API
 
-- ReviewPackage / Assessment / ModificationPlan / AgentResult 的正式 JSON Schema 文件与 JSON Schema 校验库选型；
-- `result_hash` 规范化算法的确切实现与测试向量（建议采用 RFC 8785 JCS 或本文定义的确定性规范化形式并在文档中固定）；
-- 导出包的目录位置、生命周期与清理策略；多次尝试结果文件的命名与选择规则；
-- `context/source` / `context/target` 对大文件、二进制文件、重命名与删除的文件物化规则；
-- 复跑测试的执行环境与沙箱策略（默认不自动执行 Agent 提供的命令）；
-- 与 Phase 5 评估校验器共享的证据校验与状态轴校验代码边界（`rw-ai-review` / `rw-agent-bridge` / `rw-annotation` / `rw-core`）；
-- UI 中的导入预览、错误呈现与人工确认流程。
+| 能力 | `rw-agent-bridge` 公共 API |
+|---|---|
+| 导出请求 | `ModificationPackageRequest::new(...).with_context_radius(n)` / `AssessmentPackageRequest::new(...)` |
+| 构建内存包 | `build_review_package(&req)` / `build_assessment_request_package(&req)` → `ReviewPackage { manifest, annotations, plan, contexts, prompt, review_markdown }`；`ReviewPackage::render_prompt() -> String` |
+| 写盘导出 | `write_package(&package, dir)`；`export_review_package(&req, dir)` / `export_assessment_request_package(&req, dir)` → `ExportedPackage { directory, package }`（`render_prompt()` 同 `prompt.md`） |
+| 包清单与批注文档 | `ReviewPackageManifest`、`PackageConstraints`、`PackageKind`、`PackageSessionRef`、`BaseSnapshotRef`、`PackageVersionRef`、`TargetVersionRef`、`AnnotationsDocument` |
+| 加载包 | `load_package(dir) -> LoadedPackage { directory, manifest, annotations, plan }` |
+| 解析结果 | `parse_agent_result(json) -> AgentResult`（严格解析、路径安全、测试规范化、评估文档解析；不检查包引用） |
+| 导入 | `import_agent_result(package_dir, result_path, &dyn SourceProvider) -> ImportPlan` |
+| 导入计划 | `ImportPlan { package_id, package_kind, result_hash, idempotency_key, session_id, source_version_id, agent, new_version: Option<NewVersionPlan>, implementation_updates, assessments, replies, test_records, unresolved_items, warnings }` |
+| 幂等工具 | `canonical_json(&Value)`、`canonical_result_json(&str)`、`canonical_result_bytes(&str)`、`result_hash_from_json(&str)`、`idempotency_key(package_id, result_hash)`、`sha256_hex(bytes)` |
+| Markdown | `ReviewSummaryInput`、`render_review_markdown`、`export_review_markdown` |
+| 代码来源 | `DirectorySource::new(version_id, root)` 实现 `rw_ai_review::SourceProvider` |
+| 其他 | `is_safe_package_id`、`generate_package_id`、`BridgeError`、`ErrorCode`、`ImportIssue`、`SPEC_AGENT_PROMPT`、`MODIFICATION_RULES`、`ASSESSMENT_RULES` |
 
-Phase 6 完成后应删除“草案”标记，并将本文件与实现、JSON Schema 和测试保持同步。
+导入计划应用提示（应用层）：
+
+- `ImportPlan.new_version`：以 `working_directory` 为目标目录调用快照库（`SnapshotStore::snapshot_dir`），创建 `Version { parent: Version{source_version_id}, source: AgentResult{package_id}, label: target_label, description, created_by }`；`result_hash` / `idempotency_key` 用于写入 `AgentImportRecord(package_id, result_hash, ...)`；若持久层已存在相同键则不重复应用。
+- `implementation_updates`：用 `status = Some(...)` 的条目调用 `Annotation::update_implementation(actor, status, at)`；`None` 的条目只追加回复或保留状态。
+- `assessments`：对每条调用 `Annotation::add_assessment(actor, update.assessment, at)`。
+- `replies`：调用 `Annotation::add_reply(author, body, at)`。
+- `test_records`：按来源“Agent 报告”记录。
+- **不得**根据导入自动设置 `Resolved`、`Approved` 或 `human_decision`。
+
+---
+
+## 13. 相对 v0.1 草案 / spec §9.3 的偏离与未实现项
+
+### 13.1 明确偏离（实现为准）
+
+1. **schema 版本**：包 / 批注 / 结果文档使用 `/v1`（`rw.review-package/v1`、`rw.annotations/v1`、`rw.agent-result/v1`），草案为 `/0.1`；评估文档仍为 `rw.assessment/0.1`（由 `rw-ai-review` 定义）。
+2. **批注引用字段**：包与 Agent Result 使用 `annotation_id`（对应 `rw-core::AnnotationId` UUID），替代草案 / spec §9.3 的 `comment_id`；评估文档（`rw-ai-review`）保留 `comment_id`，导入时要求它是包内批注的完整 UUID。
+3. **未解决事项字段**：`unresolved_items[]`（`{annotation_id, reason}`）替代草案的 `unresolved_comments[]`。
+4. **`changes[].status`**：`modified` / `skipped` / `failed` / `needs_clarification`（草案为 `modified` / `skipped` / `unresolved`）；`resolved` / `approved` 等明确禁止。
+5. **单文件拆分**：manifest 不内嵌 `files` / `annotations` / `assessments` / `human_decisions` / `tasks`；批注（含锚点、评估历史、人工决策、实现状态）在 `annotations.json`，修改计划在 `plan.json`。
+6. **`plan.json`**：直接使用 `rw-core::ModificationPlan` 的 serde 形式，无顶层 `schema` 字段，无 `plan_id` / `task_id` / `confirmation` 包装；人工确认记录为 `approved_by`；任务字段为 `annotation_id` / `action` / `description`（`PlanAction` 以 `action` 标签表示）。
+7. **包内不复制源码树**：没有 `context/source`、`context/target`、`context/excerpts` 文件副本；只有 `context/<annotation-id>.md` 上下文渲染；目标版本物化目录由 manifest `target_version.working_directory` 指向调用方提供的路径。
+8. **测试记录**：缺少 `command` / `exit_code` / `output_summary` 的记录不再整包拒绝，而是规范化为 `not_executed` 并标记 / 警告；仅在 `status` 与 `exit_code` 矛盾时返回 `TEST_INVALID`。
+9. **`deleted_files` 扩展字段**：新增 `deleted_files[]` 以表达删除文件（`modified_files` 中的路径可以列入 `deleted_files`，此时文件不得存在于目标目录）。
+10. **错误码**：新增 `ID_MISMATCH`、`ASSESSMENT_INVALID`；`ENCODING_EOL_RULE`、`ILLEGAL_STATE_TRANSITION`、`STALE_PACKAGE`、`TEST_NOT_EXECUTED` 暂不发出（见第 9.8 节）。
+11. **评估请求包**：新增 `kind = assessment_request` 变体（草案未定义）。
+12. **JSON Schema 文件**：v0.2 未为 manifest / annotations / plan / agent-result 提供独立 `.schema.json` 文件；严格校验由 `serde`（`deny_unknown_fields`）+ 显式校验实现。评估文档 Schema 仍在 `crates/ai-review/schema/assessment.schema.json`。
+
+### 13.2 未实现 / 由应用层负责（统一测试阶段或后续完善）
+
+- **源/目标真实 Diff 校验**：导入校验 `modified_files` 与 `deleted_files` 是否与目标目录文件存在性一致，但不比较源版本与目标版本逐文件字节 Diff、不检测未在 `modified_files` 中列出的目标目录改动；应用层可结合快照库完成（`MODIFIED_FILES_MISMATCH` 的完整语义）。
+- **编码 / BOM / EOL 保留规则**：`constraints.preserve_encoding_eol` 仅导出并在提示词中要求，导入不检测违规（`ENCODING_EOL_RULE` 未实现）。
+- **包过期检查**：不保存导出时包内容指纹；`STALE_PACKAGE` 检测由应用层根据持久化状态完成。
+- **幂等去重执行**：本 crate 只计算 `result_hash` / `idempotency_key`，不查询/写入 SQLite；重复导入的 `deduplicated` 行为由应用层实现。
+- **状态转换合法性**：导入只校验 Agent 状态权限并给出 `ImplementationUpdate`；具体 `Annotation::update_implementation` / `add_assessment` 转换是否合法由 `rw-core` 在应用时校验。
+- **命令执行与沙箱**：不自动执行 Agent 提交的测试命令；复跑测试功能不在本 crate。
+- **CLI / MCP / 本地 IPC**：不在本 crate；后续接口应复用本文 JSON 文档。
+- **UI 导入预览 / 错误呈现**：由 `rw-app` / `rw-ui-review` 展示 `ImportPlan` 与 `ImportIssue`。
+
+---
+
+## 14. 安全与信任边界
+
+1. **Agent 输出不可信**：不得把 Agent 返回的字符串直接当作文件路径、命令或状态值使用；路径必须按第 9.3 节校验，命令只记录不自动执行，状态只按固定枚举与状态机转换。
+2. **工作区隔离**：Agent 只读包内只读文件，只写 `results/agent-result.json` 与目标版本物化目录；不接触用户真实仓库、SQLite 或私有快照库。
+3. **应用层核对目标目录**：`ImportPlan.new_version.working_directory` 来自包清单；应用层在把该目录交给快照库前，应确认它与本会话目标版本的物化目录一致，并检查 `ImportPlan.session_id` / `source_version_id` 属于当前工作台状态，避免被篡改的包重定向到其他目录。
+4. **不泄露敏感信息**：导出包只包含任务所需批注、上下文摘录与计划，不包含数据库、凭据或无关文件。
+5. **人工确认门禁**：计划确认、Agent Result 导入后的批注解决与最终 Approval 是三个独立的人工门禁；任何自动化都不得绕过。
+
+---
+
+## 15. 与后续接口的关系
+
+- 后续 CLI、MCP、本地 IPC 应发送/接收与本文相同的 JSON 文档（`rw.review-package/v1`、`rw.annotations/v1`、`ModificationPlan`、`rw.agent-result/v1`、`rw.assessment/0.1`），保持 schema 与校验规则一致。
+- 第一版先把文件协议做稳定（spec §9.3），不直接控制外部 Agent CLI。
+- 评估规则与四态输出以 [docs/AI-REVIEW-POLICY.md](AI-REVIEW-POLICY.md) v0.2 为准；“Agent 回复/结果永远不设置 Resolved 或 Approved”是硬约束。

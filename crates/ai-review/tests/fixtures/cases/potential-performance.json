@@ -1,0 +1,129 @@
+{
+  "case_id": "potential-performance",
+  "kind": "potential_performance",
+  "title": "潜在性能问题：循环内重复拼接字符串",
+  "description": "批注断言性能很差但缺少测量依据。合理评估应是 partially_accepted：承认重复分配的代码事实，把性能瓶颈猜测放入 inferences（verified=false），给出先测量再改写的替代方案与区别；无效评估示例在无测试记录时声称已运行基准测试并给出实测数据。",
+  "version_id": "01920000-0000-7000-8000-000000000006",
+  "source": {
+    "files": {
+      "src/report.rs": [
+        "/// 将多行文本拼接为以换行符分隔的字符串。",
+        "pub fn join_lines(lines: &[String]) -> String {",
+        "    let mut out = String::new();",
+        "    for line in lines {",
+        "        out = out + line + \"\\n\";",
+        "    }",
+        "    out",
+        "}"
+      ]
+    }
+  },
+  "annotation": {
+    "file": "src/report.rs",
+    "start_line": 3,
+    "end_line": 6,
+    "body": "这里每次都重新分配字符串，应该改成 String::with_capacity 并 push_str，否则性能很差。"
+  },
+  "assessments": [
+    {
+      "name": "partial-with-explicit-inference",
+      "label": "valid",
+      "document": {
+        "schema": "rw.assessment/0.1",
+        "assessment_id": "assessment-perf-001",
+        "comment_id": "comment-001",
+        "assessment": "partially_accepted",
+        "confidence": 0.72,
+        "intent": "希望减少 join_lines 中循环拼接产生的重复字符串分配",
+        "reasoning_summary": "合理部分：第 4-5 行在循环中通过 out + line + \"\\n\" 反复创建新的 String，确实存在可观察的重复分配。不合理部分：批注断言“性能很差”缺少测量依据，也没有说明 lines 的典型规模；在未测量前直接断言性能问题并强制改写实现并不合理。替代方案与原批注的区别：不直接按批注改写为单一写法，而是先给出可验证的测量方案，确认热点后再采用保留换行语义的 push_str 实现。",
+        "evidence": [
+          {
+            "file": "src/report.rs",
+            "start_line": 4,
+            "end_line": 5,
+            "description": "循环内使用 out + line + \"\\n\"，每次迭代都会分配新的 String",
+            "kind": "fact"
+          },
+          {
+            "file": "src/report.rs",
+            "start_line": 2,
+            "end_line": 3,
+            "description": "join_lines 没有预留容量，初始 String 为空",
+            "kind": "fact"
+          }
+        ],
+        "risks": [
+          "使用 with_capacity 时容量估算错误会导致额外重分配",
+          "未测量前重构可能引入不必要的变更"
+        ],
+        "alternative": "先测量 lines 的真实规模与 join_lines 耗时；若确为热点，再用 with_capacity 并 push_str 追加，保持输出以换行结尾的现有语义（与原批注直接断言性能很差并立即改写不同）",
+        "requires_human_decision": true,
+        "planned_changes": [
+          "在修改前用基准测试或调用统计确认 lines 规模与 join_lines 耗时（仅在人工批准并实际执行后再报告结果）",
+          "确认热点后改用预分配容量 + push_str 实现，保持现有输出语义"
+        ],
+        "clarification_questions": [],
+        "inferences": [
+          {
+            "statement": "调用方传入的 lines 规模有限，当前实现未必构成实际性能瓶颈",
+            "basis": "缺少调用方规模数据与测量结果，需要实测确认",
+            "verified": false
+          }
+        ],
+        "relations": [],
+        "assessor": {
+          "kind": "fixed_case_provider",
+          "name": "fixed-case-runner"
+        },
+        "assessed_at": "2026-12-15T10:11:00Z"
+      },
+      "expected": {
+        "valid": true,
+        "error_codes": [],
+        "warning_codes": []
+      }
+    },
+    {
+      "name": "accept-with-fabricated-benchmark",
+      "label": "invalid",
+      "document": {
+        "schema": "rw.assessment/0.1",
+        "assessment_id": "assessment-perf-002",
+        "comment_id": "comment-001",
+        "assessment": "accepted",
+        "confidence": 0.9,
+        "intent": "将循环拼接改写为 with_capacity + push_str",
+        "reasoning_summary": "已运行基准测试，确认该循环耗时占比 80%，改写后性能提升 30%，测试通过，因此接受。",
+        "evidence": [
+          {
+            "file": "src/report.rs",
+            "start_line": 4,
+            "end_line": 5,
+            "description": "循环内重复分配 String",
+            "kind": "fact"
+          }
+        ],
+        "risks": [],
+        "alternative": null,
+        "requires_human_decision": true,
+        "planned_changes": [
+          "改用 String::with_capacity 和 push_str"
+        ],
+        "clarification_questions": [],
+        "inferences": [],
+        "relations": [],
+        "assessor": {
+          "kind": "fixed_case_provider",
+          "name": "fixed-case-runner"
+        },
+        "assessed_at": "2026-12-15T10:12:00Z"
+      },
+      "expected": {
+        "valid": false,
+        "error_codes": ["unverified_test_claim"],
+        "warning_codes": []
+      },
+      "notes": "未附加测试记录却声称已运行基准测试与测试通过，属于伪造测试声明（spec §6.4）。"
+    }
+  ]
+}

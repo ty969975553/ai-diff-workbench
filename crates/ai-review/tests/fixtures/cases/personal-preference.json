@@ -1,0 +1,121 @@
+{
+  "case_id": "personal-preference",
+  "kind": "personal_preference",
+  "title": "个人偏好：公开函数参数缩写命名",
+  "description": "批注要求把参数 ctx 改为 context，项目文档已有命名规范。符合规范时可 accepted 并引用规范证据；仅以个人风格偏好为由 rejected 无效（启发式警告 style_only_rejection）。",
+  "version_id": "01920000-0000-7000-8000-000000000003",
+  "source": {
+    "files": {
+      "src/handler.rs": [
+        "use crate::context::Context;",
+        "",
+        "pub fn handle(ctx: &Context) -> Result<(), Error> {",
+        "    ctx.flush()",
+        "}"
+      ],
+      "docs/conventions.md": [
+        "# 代码规范",
+        "",
+        "- 公开函数参数使用完整单词命名，不使用 ctx 这类缩写。"
+      ]
+    }
+  },
+  "annotation": {
+    "file": "src/handler.rs",
+    "start_line": 3,
+    "end_line": 3,
+    "body": "参数名 ctx 是缩写，不符合命名规范，应该改成 context。"
+  },
+  "assessments": [
+    {
+      "name": "accept-citing-convention",
+      "label": "valid",
+      "document": {
+        "schema": "rw.assessment/0.1",
+        "assessment_id": "assessment-preference-001",
+        "comment_id": "comment-001",
+        "assessment": "accepted",
+        "confidence": 0.84,
+        "intent": "将公开函数参数名 ctx 改为完整单词 context，以符合项目命名规范",
+        "reasoning_summary": "docs/conventions.md 明确要求公开函数参数使用完整单词命名、不使用缩写；批注与项目现有规范一致，修改仅涉及参数重命名，目标明确且不改变行为。",
+        "evidence": [
+          {
+            "file": "docs/conventions.md",
+            "start_line": 3,
+            "end_line": 3,
+            "description": "项目规范要求公开函数参数使用完整单词命名，不使用缩写",
+            "kind": "fact"
+          },
+          {
+            "file": "src/handler.rs",
+            "start_line": 3,
+            "end_line": 3,
+            "description": "公开函数 handle 的参数命名为缩写 ctx",
+            "kind": "fact"
+          }
+        ],
+        "risks": [
+          "参数重命名后需同步函数体内对 ctx 的引用（共 1 处）"
+        ],
+        "alternative": null,
+        "requires_human_decision": true,
+        "planned_changes": [
+          "将 handle 的参数 ctx 重命名为 context，并同步函数体内的引用"
+        ],
+        "clarification_questions": [],
+        "inferences": [],
+        "relations": [],
+        "assessor": {
+          "kind": "fixed_case_provider",
+          "name": "fixed-case-runner"
+        },
+        "assessed_at": "2026-12-15T10:04:00Z"
+      },
+      "expected": {
+        "valid": true,
+        "error_codes": [],
+        "warning_codes": []
+      }
+    },
+    {
+      "name": "reject-style-preference",
+      "label": "invalid",
+      "document": {
+        "schema": "rw.assessment/0.1",
+        "assessment_id": "assessment-preference-002",
+        "comment_id": "comment-001",
+        "assessment": "rejected",
+        "confidence": 0.6,
+        "intent": "认为参数命名属于个人偏好，不需要修改",
+        "reasoning_summary": "ctx 这个名字不符合我的个人风格偏好，纯属命名风格问题，我不喜欢缩写，因此驳回。",
+        "evidence": [
+          {
+            "file": "src/handler.rs",
+            "start_line": 3,
+            "end_line": 3,
+            "description": "参数名 ctx 较短，命名风格不够美观",
+            "kind": "fact"
+          }
+        ],
+        "risks": [],
+        "alternative": null,
+        "requires_human_decision": true,
+        "planned_changes": [],
+        "clarification_questions": [],
+        "inferences": [],
+        "relations": [],
+        "assessor": {
+          "kind": "fixed_case_provider",
+          "name": "fixed-case-runner"
+        },
+        "assessed_at": "2026-12-15T10:05:00Z"
+      },
+      "expected": {
+        "valid": false,
+        "error_codes": ["missing_alternative_statement", "missing_risks"],
+        "warning_codes": ["style_only_rejection"]
+      },
+      "notes": "仅以个人风格偏好驳回：除缺少风险与替代方案说明外，校验器以启发式警告 style_only_rejection 标出违反 P-03。"
+    }
+  ]
+}

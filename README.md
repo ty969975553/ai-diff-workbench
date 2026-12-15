@@ -4,7 +4,7 @@ Windows 11 原生 AI 代码审查工作台。
 
 **产品定位（spec §1）**：AI Code Review Workbench 是一个用 Rust 编写的原生 Windows 11 桌面应用，定位为**面向 AI 编程工作流的交互式代码 Diff、版本对比、人工批注、AI 技术评估和协同 Review 工作台**。人工负责提出问题、表达意图、审查结果和最终决策；AI 负责理解代码、分析批注合理性、提出技术意见、修改代码和验证结果。人工批注不是强制执行的命令，而是需要经过 AI 技术评估的 Review 意见：AI 可以接受、部分接受、质疑或驳回，但必须给出充分的技术依据；最终代码是否通过仍由人工决定，所有最终落地操作都必须经过人工批准。产品不是简单的批注执行器，而是一个 AI 与人工共同参与的代码审查系统。
 
-当前阶段：**框架迭代第 2 轮（应用服务层、会话与版本）**。开发节奏见 DECISIONS D-020（先完成框架功能、保留必要测试，详细测试统一放到最后），阶段计划见 [docs/ROADMAP.md](docs/ROADMAP.md)，决策见 [docs/DECISIONS.md](docs/DECISIONS.md)。
+当前阶段：**框架迭代第 2 轮（应用服务层、会话、版本与 Review 面板）**。开发节奏见 DECISIONS D-020（先完成框架功能、保留必要测试，详细测试统一放到最后），阶段计划见 [docs/ROADMAP.md](docs/ROADMAP.md)，决策见 [docs/DECISIONS.md](docs/DECISIONS.md)。
 
 ---
 
@@ -13,14 +13,16 @@ Windows 11 原生 AI 代码审查工作台。
 已在真实的 Windows 11 + GPUI 0.3.0 / GPUI Kit 1.0.0 应用中集成以下基础能力（**不使用 WebView、CEF 或 Electron**）：
 
 - 原生 GPUI 窗口、深色主题、高 DPI（PerMonitorV2）；中文注释与界面文本可读；
-- 双栏 Diff Viewer（`rw-ui-diff`）：同步 / 独立 / Unified、Word / Char 行内高亮、语法高亮、查找、跳转行、字号调整（`Ctrl+=` / `Ctrl+-` / `Ctrl+0`）、Hunk 导航与接受 / 拒绝 / 撤销、行级批注入口事件；
+- 双栏 Diff Viewer（`rw-ui-diff`）：同步 / 独立 / Unified、Word / Char 行内高亮、语法高亮、查找、跳转行、字号调整（`Ctrl+=` / `Ctrl+-` / `Ctrl+0`）、Hunk 导航与接受 / 拒绝 / 撤销、行级批注入口与行号栏批注标记；
 - 比较模式（两个文件 / 内置示例 / 虚拟化演示）与仓库浏览模式（更改分组、提交历史、提交比较、文件历史）；
 - 应用服务层（`rw-service`，D-022）：`ReviewService` 管理 SQLite、私有快照库、版本物化目录与 Apply journal 恢复；`rw-app` 的 Git / SQLite / 用户工作区访问**全部经由 `rw-service`**（`tools/check.ps1` 的 `arch` 规则强制）；
 - 会话 / 版本栏：会话选择器（列出 / 新建 / 关闭会话）、版本芯片（Original、版本 A、A2…）、新建 / 复制 / 删除（未应用 + 确认）/ 编辑说明 / 打开物化目录 / 回收目录修改为新一轮；
 - 版本对比：左右对比端可选 Original / HEAD / 暂存区 / 任意版本 / 当前工作区，预设 Original↔各版本、上一轮↔当前轮、A↔B、Original↔当前工作区；左侧列出对比变更文件，选中文件后在后台通过 `load_pair` 计算 Diff，并在服务层给出换行符形式提示时自动启用 Ignore EOL；
-- 启动数据目录可配置（`--data-dir`，默认 `%LOCALAPPDATA%\ReviewWorkbench`），启动时恢复未完成的 Apply 事务并在状态栏 / 日志中报告；`--demo-review <dir>` 生成演示仓库、会话、版本与批注并打开。
+- 三栏布局（左侧文件列表 | 中间 Diff Viewer | 右侧 Review 面板，可拖动调整宽度并跨工作区保留；右侧面板可用顶栏「Review 面板」按钮或 `Ctrl+Alt+R` 收起 / 展开）；非会话模式下右侧显示占位提示；
+- Review 面板（`rw-ui-review`，全部数据与操作经 `rw-service` 后台执行）：批注列表与「全部 / 当前文件 / 待人工决策 / 已失效」筛选、四条独立状态轴、AI 技术评估（证据、风险、替代方案、校验警告）、人工决策（接受 AI 建议 / Override / 要求重新评估 / 修改批注 / 暂不处理）、回复、实现状态、关联批注、最终审批；新建批注（行 / 多行 / 选区 / 文件 / 全局，中文输入）、编辑 / 删除 / 回复、AI 评估 JSON 导入（展示 `ValidationReport`，错误阻止导入、警告随评估显示）、审批阶段推进与「请求修改 / 撤销批准 / 批准版本」、版本轮次切换时批注重定位（Moved / Stale，失效批注保留并显示警告）；
+- 启动数据目录可配置（`--data-dir`，默认 `%LOCALAPPDATA%\ReviewWorkbench`），启动时恢复未完成的 Apply 事务并在状态栏 / 日志中报告；`--demo-review <dir>` 生成演示仓库、会话、版本、批注与一份演示 AI 评估（含 1 条校验警告）并打开。
 
-**尚未接入界面**（后续集成步骤 / 统一测试阶段）：右侧 Review Panel 与批注创建 / AI 评估 / 人工决策 / 审批的界面接线、Agent 包导出 / 导入界面、Apply / Undo 界面与命令面板；这些服务能力已在 `rw-service` 与 `rw-ui-review` 中实现。真实输入逐场景验收、性能基准与高 DPI 人工验收推迟到统一测试阶段（D-020）。
+**尚未接入界面**（后续集成步骤 / 统一测试阶段）：Agent Review 包导出 / Agent Result 导入按钮（点击时明确提示尚未接入）、Apply / Undo 界面与命令面板；这些服务能力已在 `rw-service` 中实现。真实输入逐场景验收、性能基准与高 DPI 人工验收推迟到统一测试阶段（D-020）。
 
 实现进度、测试记录与验收证据见 [docs/PROGRESS.md](docs/PROGRESS.md)、[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 与 [docs/DECISIONS.md](docs/DECISIONS.md)。
 
@@ -140,9 +142,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\phase0-acceptance.ps1
 
 ---
 
-## 使用说明（框架迭代第 2 轮：应用服务、会话与版本）
+## 使用说明（框架迭代第 2 轮：应用服务、会话、版本与 Review 面板）
 
-> 本轮在 Round 1（仓库浏览 + 文件比较）基础上接入 `rw-service`：`rw-app` 只通过 `ReviewService` / `RepoHandle` 访问 Git、SQLite 与用户工作区；新增会话 / 版本栏、版本对比与 `--demo-review` 演示。右侧 Review Panel、批注 / AI 评估 / Apply 的界面接线在后续集成步骤完成。
+> 本轮在 Round 1（仓库浏览 + 文件比较）基础上接入 `rw-service`：`rw-app` 只通过 `ReviewService` / `RepoHandle` 访问 Git、SQLite 与用户工作区；新增会话 / 版本栏、版本对比、三栏布局中的 Review Panel（批注、AI 评估导入、人工决策、审批与批注重定位）与 `--demo-review` 演示。
 >
 > **应用数据目录与人工身份**：
 > - 数据目录默认 `%LOCALAPPDATA%\ReviewWorkbench`（SQLite、私有快照库 `store\snapshots.git`、版本物化目录 `versions\`、Apply journal 与日志 `logs\workbench.log`），可用 `--data-dir <path>` 覆盖；`--demo-review <dir>` 未显式给 `--data-dir` 时使用 `<dir>\data`，不会触碰真实应用数据。
@@ -159,7 +161,7 @@ review-workbench.exe <left>                                      # 与空文档�
 review-workbench.exe --samples                                   # 比较内置示例对
 review-workbench.exe [--demo-lines <N>]                          # 两侧各生成 N 行演示文档并比较
 review-workbench.exe [--data-dir <path>] <任意模式>               # 指定应用数据目录
-review-workbench.exe [--data-dir <path>] --demo-review <dir>     # 生成演示仓库/会话/版本并打开会话
+review-workbench.exe [--data-dir <path>] --demo-review <dir>     # 生成演示仓库/会话/版本/批注/AI 评估并打开会话
 review-workbench.exe --help
 ```
 
@@ -172,7 +174,7 @@ review-workbench.exe --help
 | `--samples` | 比较模式：内置示例对 `original.rs` / `modified.rs`（经与真实文件相同的解码流水线） |
 | `--demo-lines <N>` | 比较模式：两侧各生成 N 行（`1..=1000000`）演示文档（含中文、emoji 与超长行）并比较 |
 | `--data-dir <path>` | 应用数据目录（SQLite、私有快照库、版本物化目录、日志）；可与任意模式组合 |
-| `--demo-review <dir>` | 在后台（经 `rw-service`）生成 `<dir>\repo` 演示仓库（3 个源文件、中文注释、CRLF、2 次提交）、演示会话、版本 A/A2 与 B/B2（写入物化目录后回收）以及 2 条批注，完成后自动打开该会话；默认数据目录为 `<dir>\data` |
+| `--demo-review <dir>` | 在后台（经 `rw-service`）生成 `<dir>\repo` 演示仓库（3 个源文件、中文注释、CRLF、2 次提交）、演示会话、版本 A/A2 与 B/B2（写入物化目录后回收）、2 条批注与 1 份演示 AI 评估（内含 1 条 `inference_in_evidence` 校验警告），完成后自动打开该会话、`Original ↔ 版本 A2` 对比并定位 `src/pricing.rs` 与已评估批注；默认数据目录为 `<dir>\data` |
 | `--help, -h` | 打印用法后退出 |
 
 ### 窗口与布局
@@ -182,10 +184,11 @@ review-workbench.exe --help
 - **左侧面板**（可拖动调整宽度，`Ctrl+B` 折叠 / 展开）：
   - 仓库模式有两个标签页：**更改**（按 `已暂存` / `未暂存` / `未跟踪` / `冲突` 分组，每项带状态徽标 `A` / `M` / `D` / `R` / `U`，重命名显示 `← 旧路径`）与 **历史**（提交日志；点击提交列出其变更文件；每行 `A` / `B` 按钮把提交放入比较槽；`文件历史` 列出当前文件的提交历史；`提交 A ↔ 提交 B` 时列出两个提交之间的文件变更）。
   - 比较模式显示左右文件名与操作提示。
-- **中间 Diff Viewer**（`rw-ui-diff::DiffView`）：默认双栏同步模式；标题行显示两侧标题、`+added -deleted ~modified` 统计、Hunk 导航（`Hunk i/N`）、显示模式（双栏 / 独立 / 统一）、选项（显示空白、忽略空白、行内 Word/Char/Off）、接受 / 拒绝 / 撤销 / 重做 Hunk；行悬停操作条提供添加批注 / 查看批注（仅有标记时）/ 接受 Hunk / 拒绝 Hunk / 复制代码 / 复制位置。
+- **中间 Diff Viewer**（`rw-ui-diff::DiffView`）：默认双栏同步模式；标题行显示两侧标题、`+added -deleted ~modified` 统计、Hunk 导航（`Hunk i/N`）、显示模式（双栏 / 独立 / 统一）、选项（显示空白、忽略空白、行内 Word/Char/Off）、接受 / 拒绝 / 撤销 / 重做 Hunk；行悬停操作条提供添加批注 / 查看批注（仅有标记时）/ 接受 Hunk / 拒绝 Hunk / 复制代码 / 复制位置。会话模式下，当前文件上被批注覆盖的行在行号栏显示批注标记。
+- **右侧 Review 面板**（会话模式，可收起）：顶部为审阅工具条（`导入 AI 评估` / `文件批注` / `全局批注` / `收起`）与审批阶段条（当前审批状态、已批准版本、按状态机可用的阶段推进按钮），其下为校验报告 / 重定位结果提示条，主体为 `rw-ui-review::ReviewPanel`。非会话模式显示占位提示；面板宽度在应用会话内保留。
 - **输入栏**：默认隐藏，仅在 `Ctrl+F`（查找）或 `Ctrl+G`（跳转到行）时显示。
-- **状态栏**：当前文件、`+added -deleted ~modified · N Hunk`、左侧与右侧编码及 EOL（含 BOM 标记，二进制显示 `二进制`）、缩放比例、GPU 适配器名称（GPUI 暴露时）、后台任务状态、最后一条消息（错误为红色）。
-- 右侧 Review Panel、批注 / AI 评估 / Apply 界面与命令面板不在本轮接线范围内。
+- **状态栏**：当前文件、`+added -deleted ~modified · N Hunk`、左侧与右侧编码及 EOL（含 BOM 标记，二进制显示 `二进制`）、缩放比例、GPU 适配器名称（GPUI 暴露时）、后台任务状态、最后一条消息（错误为红色；批注 / 评估 / 审批 / 重定位结果也会显示在此）。
+- 三栏（左 / 中 / 右）在应用会话内保持各自宽度；`Ctrl+B` 折叠 / 展开左侧面板，`Ctrl+Alt+R` 或顶栏「Review 面板」按钮收起 / 展开右侧面板。
 
 ### 比较模式
 
@@ -203,7 +206,22 @@ review-workbench.exe --help
 - `文件历史`（顶栏 / 历史标签页按钮）：列出当前文件（或当前选中更改文件）的提交历史；点击历史中的提交会选中该提交并自动打开该文件在该提交中的 Diff。
 - `F5` 重新扫描 HEAD、状态与日志，并刷新当前打开的 Diff 与可见的历史列表。
 - 二进制文件与超限文件显示明确提示而不是 Diff。
-- DiffView 事件：重算请求在后台重算；`添加批注` / `查看批注` 在状态栏提示「批注功能将在集成轮接入」并写入日志；Hunk 接受 / 拒绝 / 撤销 / 重做只保存在内存中（本轮不持久化）。
+- DiffView 事件：重算请求在后台重算；Hunk 接受 / 拒绝 / 撤销 / 重做只保存在内存中；`添加批注` / `查看批注` 仅在会话模式接入 Review 面板，其他模式在状态栏提示「批注仅在会话模式的 Review 面板中可用」。
+
+### Review 面板与批注（会话模式）
+
+- **数据流**：进入会话或每次批注 / 评估 / 决策 / 审批 / 重定位变更后，在后台通过 `rw-service` 读取会话批注、`relations()` 与审批状态，按当前对比涉及的版本谱系（对比版本侧及其祖先轮次，保证历史轮次与失效批注仍可见）过滤后组装为 `ReviewPanelData` 推送到面板；批注作者 / 决策 / 审批身份为启动时解析的人工身份。
+- **添加批注**：
+  - 在 Diff 中悬停代码行点击 `添加批注`（或拖选一段行范围后点击）：右侧 Review 面板自动展开并滚动到新建批注编辑器，带入文件、当前对比侧对应的代码侧（Original / Version）与行范围/选中文本；点击 `创建批注` 后经 `rw-service` 在对应快照上计算锚点并保存。HEAD / 暂存区 / 当前工作区对比侧不支持行锚点（状态栏明确提示）。
+  - 审阅工具条 `文件批注`：为当前文件创建文件级批注；`全局批注`：创建全局 Review 意见。批注需归属当前对比中的版本。
+- **查看批注**：被批注覆盖的行在 Diff 行号栏显示标记；悬停这些行点击 `查看批注` 会在 Review 面板中选中对应批注（并自动展开面板）。
+- **编辑 / 删除 / 回复**：在批注详情中直接操作（编辑保留在批注内；删除经服务层执行，已解决批注需先重新打开；回复只追加对话）。
+- **AI 技术评估导入**：点击编辑器的 `请求 AI 评估` 或审阅工具条 `导入 AI 评估`，通过 GPUI 文件对话框选择 `rw.assessment/0.1` JSON 文件；服务层严格解析并校验（证据文件/行号、结论必备字段、伪造测试声明等）。校验报告显示在面板提示条与状态栏：硬错误阻止导入；仅有警告时评估保存并在 AI 评估详情下显示校验警告（例如 `inference_in_evidence`）。本轮不内置模型，评估只来自外部 Agent 文件协议或演示数据中明确标注的演示来源。
+- **人工决策**：面板按批注状态机启用 `接受 AI 建议` / `坚持原始批注（Override，需填写指令并逐条确认风险）` / `要求进一步解释` / `修改批注` / `暂不处理`，经 `rw-service::record_decision` 持久化；AI 评估、人工决策、实现状态与最终审批四条状态轴分开显示。
+- **最终审批**：审批阶段条补齐人工推进步骤（`标记 AI 评估完成` → `标记修改已实现` → `标记验证已完成` → `开始人工审查`）；进入人工审查后，可在 Review 面板底部「最终审批（人工）」点击 `批准此版本` 或 `请求修改`（已批准时同一意图映射为撤销批准）。审批绝不会自动完成，所有转换以当前人工身份经 `rw-service::update_approval` 持久化。
+- **证据导航**：点击 AI 评估中的证据链接会在当前对比中打开目标文件并把 Diff 滚动到目标行（当前文件未打开时加载完成后再定位）。
+- **版本轮次切换重定位**：当对比右侧切换为同一版本谱系的更新轮次（例如 `A → A2`，包括回收物化目录新建下一轮后自动切换）时，后台调用 `relocate_annotations`：`Moved` 更新锚点，`Ambiguous` / `Stale` 标记失效且不改写锚点；结果计数显示在面板提示条与状态栏，失效批注保留可见并在列表与详情显示警告（不自动重新绑定）。
+- 面板底部 `导出 Review 包` / `导入结果` 按钮当前明确提示「尚未接入界面」；服务层 API 已实现。
 
 ### 快捷键
 
@@ -216,6 +234,7 @@ review-workbench.exe --help
 | `Ctrl+Shift+O` | 选择 Git 仓库目录并打开仓库模式 |
 | `F5` | 刷新（仓库重新扫描并刷新当前 Diff；比较模式重新加载来源） |
 | `Ctrl+B` | 折叠 / 展开左侧面板 |
+| `Ctrl+Alt+R` | 收起 / 展开右侧 Review 面板（会话模式） |
 | `Ctrl+1` / `Ctrl+2` | 聚焦左侧面板 / Diff 视图 |
 | `Ctrl+F` | 打开查找输入栏（查询转发到 DiffView；`Enter` 跳到下一个匹配） |
 | `F3` / `Shift+F3` | 跳到下一个 / 上一个查找命中 |
@@ -248,7 +267,7 @@ Diff 视图（上下文 `DiffView`，需先点击 Diff 区域或按 `Ctrl+2` 聚
 - 同时输出到 **stderr** 与 **`<data-dir>\logs\workbench.log`**（默认 `<data-dir>` = `%LOCALAPPDATA%\ReviewWorkbench`，可用 `--data-dir` 覆盖）。
 - 日志级别由环境变量 `RUST_LOG` 控制，默认 `info`（例如 `$env:RUST_LOG = "debug"`）。
 - 日志桥接 GPUI 使用的 `log`，因此会捕获 `Using GPU: ...`、`Created device with Direct3D 11.x feature level` 等 GPUI 日志行。
-- 关键事件（启动模式、数据目录与人工身份、启动恢复报告、服务就绪、会话 / 版本操作、对比切换、Diff 开始 / 完成 / 失败 / 过期结果丢弃、文件选择、提交选择、批注入口占位、Hunk 决策、字号、查找与跳转行）均带 `target=workbench` 写入日志。
+- 关键事件（启动模式、数据目录与人工身份、启动恢复报告、服务就绪、会话 / 版本操作、对比切换、Diff 开始 / 完成 / 失败 / 过期结果丢弃、文件选择、提交选择、批注创建 / 编辑 / 删除 / 回复 / 决策 / 选中 / 查看、评估导入与校验报告、审批转换、证据定位、批注重定位结果、过期结果丢弃、Hunk 决策、字号、查找与跳转行）均带 `target=workbench` 写入日志。
 - Release 构建是 Windows GUI 子系统，没有控制台窗口；查看日志请阅读日志文件，或使用 debug 构建。
 
 ---

@@ -1227,7 +1227,7 @@ impl Render for Workbench {
         let top_bar = self.render_top_bar(cx);
         let picker_panel = self.render_session_picker_panel(palette, cx);
         let center = self.render_center(palette, cx);
-        let body = if self.left_collapsed || matches!(self.workspace, Workspace::Welcome) {
+        let body = if matches!(self.workspace, Workspace::Welcome) {
             div()
                 .flex_1()
                 .min_h(px(0.0))
@@ -1235,19 +1235,36 @@ impl Render for Workbench {
                 .w_full()
                 .child(center)
         } else {
-            let left = self.render_left_panel(cx);
+            let left_panel = self.render_left_panel(cx);
+            let right_panel = match &self.workspace {
+                Workspace::Session(state) => self.render_review_column(state, palette, cx),
+                _ => self.render_review_placeholder(palette),
+            };
+            let left_visible = !self.left_collapsed;
+            let right_visible = self.review_panel_visible;
             div().flex_1().min_h(px(0.0)).min_w(px(0.0)).w_full().child(
-                h_resizable("workbench-split")
+                h_resizable("workbench-main-split")
+                    .with_state(&self.split_state)
                     .child(
                         resizable_panel()
                             .size(px(300.0))
-                            .size_range(px(200.0)..px(640.0))
-                            .child(left),
+                            .size_range(px(220.0)..px(640.0))
+                            .fixed()
+                            .visible(left_visible)
+                            .child(left_panel),
                     )
                     .child(
                         resizable_panel()
                             .size_range(px(320.0)..px(2000.0))
                             .child(center),
+                    )
+                    .child(
+                        resizable_panel()
+                            .size(px(440.0))
+                            .size_range(px(360.0)..px(760.0))
+                            .fixed()
+                            .visible(right_visible)
+                            .child(right_panel),
                     ),
             )
         };
@@ -1278,6 +1295,7 @@ impl Render for Workbench {
             .on_action(cx.listener(Self::on_increase_font))
             .on_action(cx.listener(Self::on_decrease_font))
             .on_action(cx.listener(Self::on_reset_font))
+            .on_action(cx.listener(Self::on_toggle_review_panel))
             .child(top_bar);
         if let Some(picker_panel) = picker_panel {
             root = root.child(picker_panel);

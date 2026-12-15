@@ -529,6 +529,8 @@ impl Workbench {
                     session_id,
                     count
                 );
+                self.maybe_relocate_for_round_change(cx);
+                self.push_review_panel_data(cx);
                 if reload_diff {
                     self.load_session_changed(current_file, true, cx);
                 } else {

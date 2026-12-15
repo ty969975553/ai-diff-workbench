@@ -133,6 +133,15 @@ impl Workbench {
                 cx,
                 |this, _window, cx| this.prompt_compare_files(cx),
             ))
+            .child(toolbar_button_window(
+                "session-review-toggle",
+                "Review 面板",
+                self.review_panel_visible,
+                true,
+                palette,
+                cx,
+                |this, _window, cx| this.toggle_review_panel(cx),
+            ))
             .child(self.panel_toggle_button(palette, cx))
             .into_any_element()
     }

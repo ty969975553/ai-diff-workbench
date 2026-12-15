@@ -16,6 +16,7 @@ path = "src/main.rs"
 [dependencies]
 gpui-kit.workspace = true
 rw-ui-diff.workspace = true
+rw-ui-review.workspace = true
 rw-diff-engine.workspace = true
 rw-service.workspace = true
 anyhow.workspace = true

@@ -490,7 +490,7 @@ fn root_of(infos: &[VersionInfo], id: VersionId) -> Option<VersionId> {
 }
 
 /// 按标识查找版本摘要。
-fn info_by_id(infos: &[VersionInfo], id: VersionId) -> Option<&VersionInfo> {
+pub(crate) fn info_by_id(infos: &[VersionInfo], id: VersionId) -> Option<&VersionInfo> {
     infos.iter().find(|info| info.id == id)
 }
 

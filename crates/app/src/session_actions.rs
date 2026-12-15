@@ -17,6 +17,7 @@ use rw_service::{
 
 use crate::cli::LaunchMode;
 use crate::diff_job::{JobError, SyntaxSlot};
+use crate::review_model::ReviewState;
 use crate::session_job::{self, SessionBundle, StartupLoaded};
 use crate::session_model::{
     ComparisonChoice, ComparisonPreset, SideSlot, VersionModel, side_label, version_infos,
@@ -135,16 +136,25 @@ impl Workbench {
                 Ok(report) => {
                     tracing::info!(
                         target: "workbench",
-                        "demo data seeded: repo={} session={} versions=A,A2,B,B2 annotations={} ids={:?}",
+                        "demo data seeded: repo={} session={} versions=A,A2,B,B2 annotations={} assessments=1 assessment_warnings={} ids={:?}",
                         report.repo_root.display(),
                         report.session_id,
                         report.annotation_count,
+                        report.assessment_warnings.len(),
                         (report.version_a, report.version_b, report.version_b_round)
                     );
+                    self.pending_session_file = report.preferred_file.clone();
+                    self.pending_selected_annotation = Some(report.pricing_annotation);
+                    self.pending_review_warnings = report
+                        .assessment_warnings
+                        .iter()
+                        .cloned()
+                        .collect::<std::collections::BTreeMap<_, _>>();
                     self.set_status(
                         format!(
-                            "演示数据已生成：{} 个版本、{} 条批注，正在打开会话…",
-                            4, report.annotation_count
+                            "演示数据已生成：4 个版本、{} 条批注、1 条 AI 评估（含 {} 条校验警告），正在打开会话…",
+                            report.annotation_count,
+                            report.assessment_warnings.len()
                         ),
                         false,
                         cx,
@@ -202,6 +212,10 @@ impl Workbench {
             flag.store(true, Ordering::Relaxed);
         }
         self.session_jobs.progress = None;
+        self.session_jobs.session_epoch = self.session_jobs.session_epoch.wrapping_add(1);
+        self.session_jobs.review_generation = self.session_jobs.review_generation.wrapping_add(1);
+        self.session_jobs.relocation_generation =
+            self.session_jobs.relocation_generation.wrapping_add(1);
         self.picker.generation = self.picker.generation.wrapping_add(1);
         self.picker.loading = false;
     }
@@ -594,13 +608,24 @@ impl Workbench {
         }
         match result {
             Ok(bundle) => self.enter_session_bundle(bundle, preferred, cx),
-            Err(JobError::Cancelled) => self.set_task("空闲", cx),
+            Err(JobError::Cancelled) => {
+                self.clear_pending_session_preferences();
+                self.set_task("空闲", cx);
+            }
             Err(JobError::Message(message)) => {
+                self.clear_pending_session_preferences();
                 self.set_task("空闲", cx);
                 tracing::warn!(target: "workbench", "session open failed: {}", message);
                 self.set_status(format!("加载会话失败：{message}"), true, cx);
             }
         }
+    }
+
+    /// 清理为下一次打开会话预留的演示偏好（打开失败时）。
+    fn clear_pending_session_preferences(&mut self) {
+        self.pending_session_file = None;
+        self.pending_selected_annotation = None;
+        self.pending_review_warnings.clear();
     }
 
     /// 用加载好的数据束进入会话模式并开始对比。
@@ -634,6 +659,17 @@ impl Workbench {
         let version_count = versions.len();
         let title = session.title().to_string();
         let session_id = session.id();
+        let review = ReviewState {
+            selected_annotation: self.pending_selected_annotation.take(),
+            warnings: std::mem::take(&mut self.pending_review_warnings),
+            ..ReviewState::default()
+        };
+        let selected_file = self.pending_session_file.take();
+        let last_right_version = match comparison.right() {
+            Side::Version(id) => Some(id),
+            _ => None,
+        };
+        self.session_jobs.session_epoch = self.session_jobs.session_epoch.wrapping_add(1);
         let state = SessionState {
             repo_root: repo_root.clone(),
             project_name,
@@ -644,9 +680,11 @@ impl Workbench {
             comparison,
             changed: Vec::new(),
             changed_loading: false,
-            selected_file: None,
+            selected_file,
             side_selector: None,
             form: None,
+            review,
+            last_right_version,
         };
         self.picker.sessions = sessions;
         self.picker.open = false;
@@ -671,6 +709,7 @@ impl Workbench {
             repo_root.display(),
             version_count
         );
+        self.start_session_review(cx);
         self.load_session_changed(None, true, cx);
     }
 
@@ -750,6 +789,8 @@ impl Workbench {
                     session_id,
                     version_count
                 );
+                self.maybe_relocate_for_round_change(cx);
+                self.refresh_review_panel(cx);
                 self.load_session_changed(current_file, true, cx);
             }
             Err(JobError::Cancelled) => self.set_task("空闲", cx),
@@ -835,12 +876,17 @@ impl Workbench {
         self.after_comparison_changed(cx);
     }
 
-    /// 对比端变化后重新读取变更列表（保留当前文件与近似滚动位置）。
+    /// 对比端变化后清理旧编辑器状态、按需触发轮次批注重定位，并重新读取变更列表。
     pub(crate) fn after_comparison_changed(&mut self, cx: &mut Context<Self>) {
-        let preserve = match &self.workspace {
-            Workspace::Session(state) => state.selected_file.clone(),
+        let preserve = match &mut self.workspace {
+            Workspace::Session(state) => {
+                state.review.clear_composer();
+                state.review.pending_navigation = None;
+                state.selected_file.clone()
+            }
             _ => return,
         };
+        self.maybe_relocate_for_round_change(cx);
         self.load_session_changed(preserve, true, cx);
     }
 
@@ -960,6 +1006,7 @@ impl Workbench {
                     count,
                     target
                 );
+                self.push_review_panel_data(cx);
                 match (target, kind) {
                     (Some(path), Some(kind)) => {
                         self.set_status(format!("{label}：{count} 个文件变更"), false, cx);
@@ -975,11 +1022,13 @@ impl Workbench {
                             return;
                         };
                         state.selected_file = None;
+                        state.review.pending_navigation = None;
                         self.current = None;
                         self.cancel_diff_job();
                         self.diff_view.update(cx, |view, cx| view.clear(cx));
                         self.set_task("空闲", cx);
                         self.set_status(format!("{label}：没有文件变更"), false, cx);
+                        self.push_review_panel_data(cx);
                     }
                 }
             }
@@ -994,12 +1043,14 @@ impl Workbench {
                     state.changed_loading = false;
                     state.changed.clear();
                     state.selected_file = None;
+                    state.review.pending_navigation = None;
                 }
                 self.current = None;
                 self.diff_view.update(cx, |view, cx| view.clear(cx));
                 self.set_task("空闲", cx);
                 tracing::warn!(target: "workbench", "session compare failed: {}", message);
                 self.set_status(format!("读取对比变更失败：{message}"), true, cx);
+                self.push_review_panel_data(cx);
             }
         }
     }
@@ -1013,6 +1064,8 @@ impl Workbench {
     ) {
         if let Workspace::Session(state) = &mut self.workspace {
             state.selected_file = Some(path.clone());
+            state.review.clear_composer();
+            state.review.pending_navigation = None;
         } else {
             return;
         }
@@ -1027,6 +1080,7 @@ impl Workbench {
             kind
         );
         self.start_session_file_diff(path, kind, same_as_current, cx);
+        self.push_review_panel_data(cx);
     }
 
     /// 后台加载会话文件对并计算 Diff（`keep_scroll` 时保留旧 Diff 以维持滚动锚点）。
@@ -1141,9 +1195,16 @@ impl Workbench {
                     },
                     cx,
                 );
+                self.finish_pending_navigation(&path, cx);
             }
-            Err(JobError::Cancelled) => self.set_task("空闲", cx),
-            Err(JobError::Message(message)) => self.on_diff_failed(&message, cx),
+            Err(JobError::Cancelled) => {
+                self.clear_pending_navigation(&path);
+                self.set_task("空闲", cx);
+            }
+            Err(JobError::Message(message)) => {
+                self.clear_pending_navigation(&path);
+                self.on_diff_failed(&message, cx);
+            }
         }
     }
 

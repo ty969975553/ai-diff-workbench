@@ -8,7 +8,8 @@
 use gpui::{
     AnyElement, App, AppContext as _, ClickEvent, Context, ElementId, EventEmitter, FontWeight,
     Hsla, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Render,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, px,
+    ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Window,
+    div, px,
 };
 use gpui_kit::component::{
     ActiveTheme as _, Theme, h_flex,
@@ -91,6 +92,7 @@ pub struct ReviewPanel {
     reply_input: gpui::Entity<TextareaState>,
     edit_body: gpui::Entity<TextareaState>,
     composer_body: gpui::Entity<TextareaState>,
+    scroll_handle: ScrollHandle,
     edit_mode: bool,
     editing_id: Option<AnnotationId>,
     _subscriptions: Vec<Subscription>,
@@ -148,6 +150,7 @@ impl ReviewPanel {
             reply_input,
             edit_body,
             composer_body,
+            scroll_handle: ScrollHandle::new(),
             edit_mode: false,
             editing_id: None,
             _subscriptions: subscriptions,
@@ -167,10 +170,14 @@ impl ReviewPanel {
     /// 注入完整面板数据（批注、关系、当前文件 / 版本、审批状态、新建上下文）。
     pub fn set_data(&mut self, data: ReviewPanelData, cx: &mut Context<Self>) {
         let old_selected = self.model.selected_id();
+        let composer_opened = self.model.data().composer.is_none() && data.composer.is_some();
         self.model.set_data(data);
         if self.model.selected_id() != old_selected || !self.edit_mode_allowed() {
             self.edit_mode = false;
             self.editing_id = None;
+        }
+        if composer_opened {
+            self.scroll_handle.scroll_to_bottom();
         }
         cx.notify();
     }
@@ -182,6 +189,7 @@ impl ReviewPanel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let opened = context.is_some();
         self.model.set_composer(context);
         self.composer_body.update(cx, |state, cx| {
             state.set_value("", window, cx);
@@ -189,6 +197,9 @@ impl ReviewPanel {
                 state.focus(window, cx);
             }
         });
+        if opened {
+            self.scroll_handle.scroll_to_bottom();
+        }
         cx.notify();
     }
 
@@ -746,6 +757,7 @@ impl Render for ReviewPanel {
                     .min_h(px(0.0))
                     .w_full()
                     .overflow_y_scroll()
+                    .track_scroll(&self.scroll_handle)
                     .child(content),
             )
     }

@@ -20,13 +20,15 @@ use gpui::{
     Subscription, Window,
 };
 use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::resizable::ResizableState;
 use gpui_kit::component::{Theme, ThemeMode};
 use rw_diff_engine::{DiffOptions, FileStatus, TextDocument};
 use rw_service::{
-    ChangedPath, CommitInfo, GitHeadInfo, RepoHandle, ReviewService, ReviewSession, TreeChange,
-    Version, VersionId, VersionParent,
+    AnnotationId, ChangedPath, CommitInfo, GitHeadInfo, RepoHandle, ReviewService, ReviewSession,
+    TreeChange, ValidationIssue, Version, VersionId, VersionParent,
 };
-use rw_ui_diff::{DiffSide, DiffView, DiffViewEvent, HunkDecision, LineRange};
+use rw_ui_diff::{DiffSide, DiffView, DiffViewEvent, HunkDecision};
+use rw_ui_review::{ReviewPanel, ReviewPanelEvent};
 
 use crate::app_env::StartupConfig;
 use crate::cli::{APP_NAME, LaunchMode};
@@ -40,6 +42,7 @@ use crate::repo_model::{
     StatusGroup, group_status, target_for_commit_change, target_for_compare_change,
     target_for_status_file,
 };
+use crate::review_model::ReviewState;
 use crate::samples::{DemoVariant, SampleKind};
 use crate::session_model::{ComparisonChoice, SideSlot, VersionModel};
 use crate::status;
@@ -63,6 +66,7 @@ gpui_kit::actions!(
         IncreaseFont,
         DecreaseFont,
         ResetFont,
+        ToggleReviewPanel,
     ]
 );
 
@@ -85,6 +89,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-+", IncreaseFont, Some("Workbench")),
         KeyBinding::new("ctrl--", DecreaseFont, Some("Workbench")),
         KeyBinding::new("ctrl-0", ResetFont, Some("Workbench")),
+        KeyBinding::new("ctrl-alt-r", ToggleReviewPanel, Some("Workbench")),
     ]);
 }
 
@@ -306,6 +311,10 @@ pub(crate) struct SessionState {
     pub side_selector: Option<SideSlot>,
     /// 当前打开的版本操作表单。
     pub form: Option<VersionForm>,
+    /// 右侧 Review 面板状态（快照、新建编辑器、提示、待定位请求等）。
+    pub review: ReviewState,
+    /// 上一次对比右侧的版本（用于检测切换到更新轮次时重定位批注）。
+    pub last_right_version: Option<VersionId>,
 }
 
 /// 会话选择器状态（仓库模式与会话模式共用）。
@@ -373,6 +382,12 @@ pub(crate) struct SessionJobs {
     pub create_cancel: Option<Arc<AtomicBool>>,
     /// 新建会话 / 演示生成进度文本。
     pub progress: Option<String>,
+    /// 会话纪元：进入新会话时递增，用于丢弃旧会话的异步结果。
+    pub session_epoch: u64,
+    /// Review 面板快照刷新代次。
+    pub review_generation: u64,
+    /// 批注重定位任务代次。
+    pub relocation_generation: u64,
 }
 
 /// 工作台根视图。
@@ -409,7 +424,72 @@ pub(crate) struct Workbench {
     pub(crate) session_title_input: Entity<InputState>,
     /// 版本说明 / 新建版本说明输入框。
     pub(crate) version_input: Entity<InputState>,
+    /// 右侧 Review 面板实体（rw-ui-review）。
+    pub(crate) review_panel: Entity<ReviewPanel>,
+    /// 三栏可拖动布局的持久状态（应用会话内保留左右面板宽度）。
+    pub(crate) split_state: Entity<ResizableState>,
+    /// Review 面板是否展开（仅会话模式生效，`Ctrl+Alt+R` / 工具栏切换）。
+    pub(crate) review_panel_visible: bool,
+    /// 下一次打开会话时优先选中的文件（演示数据入口）。
+    pub(crate) pending_session_file: Option<String>,
+    /// 下一次打开会话时优先选中的批注（演示数据入口）。
+    pub(crate) pending_selected_annotation: Option<AnnotationId>,
+    /// 下一次打开会话时预先注入的评估校验警告（演示数据入口）。
+    pub(crate) pending_review_warnings: BTreeMap<AnnotationId, Vec<ValidationIssue>>,
     pub(crate) _subscriptions: Vec<Subscription>,
+}
+
+/// 注册 DiffView、Review 面板与各输入框事件订阅。
+fn subscribe_events(
+    window: &mut Window,
+    cx: &mut Context<Workbench>,
+    diff_view: &Entity<DiffView>,
+    review_panel: &Entity<ReviewPanel>,
+    input_state: &Entity<InputState>,
+    session_title_input: &Entity<InputState>,
+    version_input: &Entity<InputState>,
+) -> Vec<Subscription> {
+    let mut subscriptions = Vec::new();
+    subscriptions.push(cx.subscribe_in(
+        diff_view,
+        &*window,
+        |this, _view, event: &DiffViewEvent, window, cx| {
+            this.on_diff_event(event, window, cx);
+        },
+    ));
+    subscriptions.push(cx.subscribe_in(
+        review_panel,
+        &*window,
+        |this, _panel, event: &ReviewPanelEvent, window, cx| {
+            this.on_review_event(event.clone(), window, cx);
+        },
+    ));
+    subscriptions.push(cx.subscribe_in(
+        input_state,
+        &*window,
+        |this, _input, event: &InputEvent, window, cx| {
+            this.on_input_event(event, window, cx);
+        },
+    ));
+    subscriptions.push(cx.subscribe_in(
+        session_title_input,
+        &*window,
+        |this, _input, event: &InputEvent, _window, cx| {
+            if let InputEvent::PressEnter { .. } = event {
+                this.submit_new_session(cx);
+            }
+        },
+    ));
+    subscriptions.push(cx.subscribe_in(
+        version_input,
+        &*window,
+        |this, _input, event: &InputEvent, _window, cx| {
+            if let InputEvent::PressEnter { .. } = event {
+                this.submit_version_form(cx);
+            }
+        },
+    ));
+    subscriptions
 }
 
 impl Workbench {
@@ -432,40 +512,18 @@ impl Workbench {
             cx.new(|cx| InputState::new(window, cx).placeholder("输入会话标题（支持中文）"));
         let version_input =
             cx.new(|cx| InputState::new(window, cx).placeholder("输入版本说明（可留空）"));
+        let review_panel = cx.new(|cx| ReviewPanel::new(window, cx));
+        let split_state = cx.new(|_| ResizableState::default());
 
-        let mut subscriptions = Vec::new();
-        subscriptions.push(cx.subscribe_in(
+        let subscriptions = subscribe_events(
+            window,
+            cx,
             &diff_view,
-            &*window,
-            |this, _view, event: &DiffViewEvent, _window, cx| {
-                this.on_diff_event(event, cx);
-            },
-        ));
-        subscriptions.push(cx.subscribe_in(
+            &review_panel,
             &input_state,
-            &*window,
-            |this, _input, event: &InputEvent, window, cx| {
-                this.on_input_event(event, window, cx);
-            },
-        ));
-        subscriptions.push(cx.subscribe_in(
             &session_title_input,
-            &*window,
-            |this, _input, event: &InputEvent, _window, cx| {
-                if let InputEvent::PressEnter { .. } = event {
-                    this.submit_new_session(cx);
-                }
-            },
-        ));
-        subscriptions.push(cx.subscribe_in(
             &version_input,
-            &*window,
-            |this, _input, event: &InputEvent, _window, cx| {
-                if let InputEvent::PressEnter { .. } = event {
-                    this.submit_version_form(cx);
-                }
-            },
-        ));
+        );
 
         let scale = window.scale_factor();
         tracing::info!(
@@ -509,6 +567,12 @@ impl Workbench {
             picker: SessionPickerState::default(),
             session_title_input,
             version_input,
+            review_panel,
+            split_state,
+            review_panel_visible: true,
+            pending_session_file: None,
+            pending_selected_annotation: None,
+            pending_review_warnings: BTreeMap::new(),
             _subscriptions: subscriptions,
         };
         workbench.start_launch(config.launch, cx);
@@ -728,6 +792,7 @@ impl Workbench {
             left_syntax,
             right_syntax,
         } = prepared;
+        let session_origin = matches!(origin, DiffOrigin::Session);
         let path = diff.path.clone();
         let old_path = diff.old_path.clone();
         let status = diff.status;
@@ -782,6 +847,13 @@ impl Workbench {
             origin,
             eol_note: eol_note.clone(),
         });
+        if session_origin {
+            self.push_review_panel_data(cx);
+        } else {
+            self.diff_view.update(cx, |view, cx| {
+                view.set_line_markers(rw_ui_diff::LineMarkers::new(), cx);
+            });
+        }
         self.set_task("空闲", cx);
         let summary = status::stats_text(&stats);
         let message = match &eol_note {
@@ -849,16 +921,21 @@ impl Workbench {
     }
 
     /// DiffView 事件处理。
-    fn on_diff_event(&mut self, event: &DiffViewEvent, cx: &mut Context<Self>) {
+    fn on_diff_event(
+        &mut self,
+        event: &DiffViewEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         match event {
             DiffViewEvent::RecomputeRequested { options } => {
                 self.recompute(options.clone(), cx);
             }
             DiffViewEvent::AddAnnotation { side, line_range } => {
-                self.annotation_notice("add", *side, *line_range, cx);
+                self.on_add_annotation(*side, *line_range, window, cx);
             }
             DiffViewEvent::ViewAnnotations { side, line_range } => {
-                self.annotation_notice("view", *side, *line_range, cx);
+                self.on_view_annotations(*side, *line_range, window, cx);
             }
             DiffViewEvent::SelectionChanged { selection } => {
                 tracing::info!(
@@ -879,25 +956,6 @@ impl Workbench {
                 self.set_status(format!("Hunk {hunk_id}：{label}（内存记录）"), false, cx);
             }
         }
-    }
-
-    /// 批注入口占位：状态栏提示并在日志中记录（批注在集成轮接入）。
-    fn annotation_notice(
-        &mut self,
-        action: &str,
-        side: DiffSide,
-        line_range: LineRange,
-        cx: &mut Context<Self>,
-    ) {
-        tracing::info!(
-            target: "workbench",
-            "annotation requested: action={} side={} lines={}..={} (integration round pending)",
-            action,
-            side.label(),
-            line_range.start,
-            line_range.end
-        );
-        self.set_status("批注功能将在集成轮接入", false, cx);
     }
 
     /// 按 DiffView 给出的新选项在后台重新计算当前文件 Diff。

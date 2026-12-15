@@ -7006,6 +7006,7 @@ dependencies = [
  "rw-diff-engine",
  "rw-service",
  "rw-ui-diff",
+ "rw-ui-review",
  "tempfile",
  "tracing",
  "tracing-subscriber",

@@ -1133,6 +1133,98 @@ fn row_element_id(base: &'static str, row: usize, tag: &'static str) -> ElementI
     (row_id, tag).into()
 }
 
+/// 选中按钮悬停时与前景的最低对比度（WCAG AA）。
+const MIN_ACTIVE_HOVER_CONTRAST: f32 = 4.5;
+/// 选中按钮悬停背景的亮度调整幅度（保持色相 / 饱和度）。
+const ACTIVE_HOVER_LIGHTNESS_DELTA: f32 = 0.06;
+
+fn srgb_to_linear(component: f32) -> f32 {
+    let component = component.clamp(0.0, 1.0);
+    if component <= 0.040_45 {
+        component / 12.92
+    } else {
+        ((component + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+/// 把 0..=1 的 HSL 转为 sRGB 分量（0..=1）。
+fn hsl_to_rgb(color: Hsla) -> (f32, f32, f32) {
+    let h = color.h.rem_euclid(1.0);
+    let s = color.s.clamp(0.0, 1.0);
+    let l = color.l.clamp(0.0, 1.0);
+    if s <= f32::EPSILON {
+        return (l, l, l);
+    }
+    let q = if l < 0.5 {
+        l * (1.0 + s)
+    } else {
+        l + s - l * s
+    };
+    let p = 2.0 * l - q;
+    let channel = |offset: f32| {
+        let mut t = h + offset;
+        if t < 0.0 {
+            t += 1.0;
+        }
+        if t > 1.0 {
+            t -= 1.0;
+        }
+        if t < 1.0 / 6.0 {
+            p + (q - p) * 6.0 * t
+        } else if t < 0.5 {
+            q
+        } else if t < 2.0 / 3.0 {
+            p + (q - p) * (2.0 / 3.0 - t) * 6.0
+        } else {
+            p
+        }
+    };
+    (channel(1.0 / 3.0), channel(0.0), channel(-1.0 / 3.0))
+}
+
+fn relative_luminance(color: Hsla) -> f32 {
+    let (r, g, b) = hsl_to_rgb(color);
+    0.2126 * srgb_to_linear(r) + 0.7152 * srgb_to_linear(g) + 0.0722 * srgb_to_linear(b)
+}
+
+/// WCAG 相对对比度（1..=21）。
+fn contrast_ratio(a: Hsla, b: Hsla) -> f32 {
+    let la = relative_luminance(a);
+    let lb = relative_luminance(b);
+    let (lighter, darker) = if la >= lb { (la, lb) } else { (lb, la) };
+    (lighter + 0.05) / (darker + 0.05)
+}
+
+/// 选中（active）按钮悬停时的背景色。
+///
+/// 绝不切换到深色普通 hover 背景，否则会与深色 active 前景形成不可读组合（UA-03）；
+/// 改为在蓝色系内按前景明暗方向微调亮度，并保证对比度不降低且满足最低可读阈值，
+/// 若两个方向都不满足则回退为原 active 背景（仍保有颜色，只是悬停不变色）。
+fn active_hover_background(active_bg: Hsla, active_fg: Hsla) -> Hsla {
+    let base_ratio = contrast_ratio(active_bg, active_fg);
+    let lighten = Hsla {
+        l: (active_bg.l + ACTIVE_HOVER_LIGHTNESS_DELTA).min(0.98),
+        ..active_bg
+    };
+    let darken = Hsla {
+        l: (active_bg.l - ACTIVE_HOVER_LIGHTNESS_DELTA).max(0.02),
+        ..active_bg
+    };
+    let fg_is_darker = relative_luminance(active_fg) < relative_luminance(active_bg);
+    let candidates = if fg_is_darker {
+        [lighten, darken]
+    } else {
+        [darken, lighten]
+    };
+    for candidate in candidates {
+        let ratio = contrast_ratio(candidate, active_fg);
+        if ratio >= MIN_ACTIVE_HOVER_CONTRAST && ratio >= base_ratio {
+            return candidate;
+        }
+    }
+    active_bg
+}
+
 /// 构造工具栏 / 悬停操作条按钮：点击时不冒泡，经 `WeakEntity` 更新视图。
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn toolbar_button(
@@ -1156,7 +1248,11 @@ pub(crate) fn toolbar_button(
     } else {
         theme.muted_text.opacity(0.45)
     };
-    let hover_bg = theme.button_hover_bg;
+    let hover_bg = if active {
+        active_hover_background(theme.button_active_bg, theme.button_active_fg)
+    } else {
+        theme.button_hover_bg
+    };
     let border = theme.border;
     let label: SharedString = label.into();
     let mut el = div()
@@ -1295,7 +1391,10 @@ fn render_hover_bar(
 
 #[cfg(test)]
 mod tests {
-    use super::{MIN_INLINE_TEXT_LIGHTNESS, readable_on_inline_bg};
+    use super::{
+        MIN_ACTIVE_HOVER_CONTRAST, MIN_INLINE_TEXT_LIGHTNESS, active_hover_background,
+        contrast_ratio, readable_on_inline_bg,
+    };
     use gpui::Hsla;
 
     #[test]
@@ -1321,5 +1420,45 @@ mod tests {
             a: 1.0,
         };
         assert_eq!(readable_on_inline_bg(bright), bright);
+    }
+
+    #[test]
+    fn ua_03_active_button_hover_keeps_readable_contrast() {
+        // 主题 active 蓝（RGB 96,165,250）与深色 active 前景（近 #0d1117）。
+        let active_blue = Hsla {
+            h: 0.592,
+            s: 0.938,
+            l: 0.678,
+            a: 1.0,
+        };
+        let active_fg = Hsla {
+            h: 0.583,
+            s: 0.28,
+            l: 0.07,
+            a: 1.0,
+        };
+        let dark_hover = Hsla {
+            h: 0.0,
+            s: 0.0,
+            l: 0.125,
+            a: 1.0,
+        };
+        let base_contrast = contrast_ratio(active_blue, active_fg);
+        assert!(base_contrast >= MIN_ACTIVE_HOVER_CONTRAST);
+        // 旧的深色 hover 背景与深色 active 前景几乎不可读，验证测试本身能识别问题。
+        assert!(contrast_ratio(dark_hover, active_fg) < MIN_ACTIVE_HOVER_CONTRAST);
+
+        let hover = active_hover_background(active_blue, active_fg);
+        assert_ne!(hover, dark_hover);
+        assert_ne!(hover, active_fg);
+        let hover_contrast = contrast_ratio(hover, active_fg);
+        assert!(
+            hover_contrast >= MIN_ACTIVE_HOVER_CONTRAST,
+            "hover contrast {hover_contrast} must stay readable"
+        );
+        assert!(hover_contrast >= base_contrast);
+        // 仍停留在蓝色系（色相保持）并给出可见的悬停反馈。
+        assert!((hover.h - active_blue.h).abs() < f32::EPSILON);
+        assert_ne!(hover, active_blue);
     }
 }

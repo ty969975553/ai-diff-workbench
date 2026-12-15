@@ -19,11 +19,15 @@ use gpui_kit::component::{
 use rw_annotation::LineRange;
 use rw_core::{AnchorSide, AnnotationId};
 
-use crate::data::{AnnotationKind, NewAnnotationContext, ReviewPanelData, ReviewPanelEvent};
+use crate::data::{
+    AnnotationKind, NewAnnotationContext, ReviewPanelData, ReviewPanelEvent,
+    ReviewPanelLifecycleEvent,
+};
 use crate::format;
 use crate::model::{
     AnnotationDetailView, AnnotationFilter, AnnotationRowView, ApprovalView, BadgeTone,
-    ComposerView, EvidenceView, FilterTabView, OverrideFormView, ReviewPanelModel,
+    ComposerView, EvidenceView, FilterTabView, ImplementationUpdateKind, OverrideFormView,
+    ReviewPanelModel,
 };
 
 /// 从 GPUI Kit 主题派生的面板调色板。
@@ -92,6 +96,7 @@ pub struct ReviewPanel {
     reply_input: gpui::Entity<TextareaState>,
     edit_body: gpui::Entity<TextareaState>,
     composer_body: gpui::Entity<TextareaState>,
+    implementation_reason: gpui::Entity<TextareaState>,
     scroll_handle: ScrollHandle,
     edit_mode: bool,
     editing_id: Option<AnnotationId>,
@@ -126,12 +131,18 @@ impl ReviewPanel {
                 .rows(3)
                 .placeholder("写下你的批注（支持中文输入）…")
         });
+        let implementation_reason = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .rows(1)
+                .placeholder("标记失败 / 人工跳过时填写原因…")
+        });
         let inputs = [
             override_instruction.clone(),
             reassess_question.clone(),
             reply_input.clone(),
             edit_body.clone(),
             composer_body.clone(),
+            implementation_reason.clone(),
         ];
         let mut subscriptions = Vec::with_capacity(inputs.len());
         for input in &inputs {
@@ -150,6 +161,7 @@ impl ReviewPanel {
             reply_input,
             edit_body,
             composer_body,
+            implementation_reason,
             scroll_handle: ScrollHandle::new(),
             edit_mode: false,
             editing_id: None,
@@ -169,9 +181,34 @@ impl ReviewPanel {
 
     /// 注入完整面板数据（批注、关系、当前文件 / 版本、审批状态、新建上下文）。
     pub fn set_data(&mut self, data: ReviewPanelData, cx: &mut Context<Self>) {
+        self.apply_data(data, None, cx);
+    }
+
+    /// 注入完整面板数据并显式选中指定批注（不发出 [`ReviewPanelEvent::SelectAnnotation`]）。
+    ///
+    /// 用于新建批注后立即把列表高亮与详情卡切换到新批注；即使该批注尚未出现在 `data`
+    /// 中也会记为待选，后续 `set_data` 包含它时自动选中并同步详情卡。
+    pub fn set_data_and_select(
+        &mut self,
+        data: ReviewPanelData,
+        selected: AnnotationId,
+        cx: &mut Context<Self>,
+    ) {
+        self.apply_data(data, Some(selected), cx);
+    }
+
+    fn apply_data(
+        &mut self,
+        data: ReviewPanelData,
+        selected: Option<AnnotationId>,
+        cx: &mut Context<Self>,
+    ) {
         let old_selected = self.model.selected_id();
         let composer_opened = self.model.data().composer.is_none() && data.composer.is_some();
         self.model.set_data(data);
+        if let Some(id) = selected {
+            let _ = self.model.request_selection(id);
+        }
         if self.model.selected_id() != old_selected || !self.edit_mode_allowed() {
             self.edit_mode = false;
             self.editing_id = None;
@@ -217,8 +254,13 @@ impl ReviewPanel {
     }
 
     /// 程序化选中一条批注（不发出 [`ReviewPanelEvent::SelectAnnotation`]）。
+    ///
+    /// 可在该批注尚未出现在当前面板数据中时调用（例如新建批注成功后）：此时记为待选，
+    /// 旧详情卡立即让位（不会残留上一条批注），后续 `set_data` 包含它时自动选中并同步详情。
     pub fn select_annotation(&mut self, id: AnnotationId, cx: &mut Context<Self>) {
-        if self.model.select(id) {
+        let old_selected = self.model.selected_id();
+        let _ = self.model.request_selection(id);
+        if self.model.selected_id() != old_selected {
             self.edit_mode = false;
             self.editing_id = None;
         }
@@ -244,6 +286,17 @@ impl ReviewPanel {
         cx.notify();
     }
 
+    fn emit_lifecycle_event(
+        &mut self,
+        event: Option<ReviewPanelLifecycleEvent>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(event) = event {
+            cx.emit(event);
+        }
+        cx.notify();
+    }
+
     // ---- 事件处理 --------------------------------------------------------
 
     fn handle_select(&mut self, id: AnnotationId, window: &mut Window, cx: &mut Context<Self>) {
@@ -263,6 +316,7 @@ impl ReviewPanel {
             &self.override_instruction,
             &self.reassess_question,
             &self.edit_body,
+            &self.implementation_reason,
         ] {
             input.update(cx, |state, cx| state.set_value("", window, cx));
         }
@@ -427,6 +481,31 @@ impl ReviewPanel {
     fn handle_request_assessment(&mut self, cx: &mut Context<Self>) {
         let event = self.model.build_request_assessment_event();
         self.emit_event(event, cx);
+    }
+
+    fn handle_resolve(&mut self, cx: &mut Context<Self>) {
+        let event = self.model.build_resolve_event();
+        self.emit_lifecycle_event(event, cx);
+    }
+
+    fn handle_reopen(&mut self, cx: &mut Context<Self>) {
+        let event = self.model.build_reopen_event();
+        self.emit_lifecycle_event(event, cx);
+    }
+
+    fn handle_implementation_update(
+        &mut self,
+        kind: ImplementationUpdateKind,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let reason = self.implementation_reason.read(cx).value().to_string();
+        let event = self.model.build_implementation_update_event(kind, &reason);
+        if event.is_some() && kind.requires_reason() {
+            self.implementation_reason
+                .update(cx, |state, cx| state.set_value("", window, cx));
+        }
+        self.emit_lifecycle_event(event, cx);
     }
 
     fn handle_export(&mut self, cx: &mut Context<Self>) {
@@ -703,7 +782,7 @@ impl ReviewPanel {
             col = col.child(self.render_audit_card(&detail, palette, cx));
             col = col.child(self.render_replies_card(&detail, palette, cx));
             if detail.relations.is_empty() {
-                col = col.child(self.render_implementation_card(&detail, palette));
+                col = col.child(self.render_implementation_card(&detail, palette, cx));
             } else {
                 col = col.child(
                     h_flex()
@@ -714,7 +793,7 @@ impl ReviewPanel {
                             div()
                                 .flex_1()
                                 .min_w(px(0.0))
-                                .child(self.render_implementation_card(&detail, palette)),
+                                .child(self.render_implementation_card(&detail, palette, cx)),
                         )
                         .child(
                             div()
@@ -737,6 +816,19 @@ impl ReviewPanel {
 }
 
 impl EventEmitter<ReviewPanelEvent> for ReviewPanel {}
+
+impl EventEmitter<ReviewPanelLifecycleEvent> for ReviewPanel {}
+
+fn implementation_button_id(kind: ImplementationUpdateKind) -> &'static str {
+    match kind {
+        ImplementationUpdateKind::Planned => "rw-review-impl-plan",
+        ImplementationUpdateKind::StartProgress => "rw-review-impl-start",
+        ImplementationUpdateKind::MarkImplemented => "rw-review-impl-implemented",
+        ImplementationUpdateKind::MarkVerified => "rw-review-impl-verified",
+        ImplementationUpdateKind::MarkFailed => "rw-review-impl-failed",
+        ImplementationUpdateKind::Skip => "rw-review-impl-skip",
+    }
+}
 
 impl Render for ReviewPanel {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -1335,6 +1427,22 @@ impl ReviewPanel {
                 palette,
                 cx.listener(|this, _: &ClickEvent, _window, cx| this.handle_defer(cx)),
             ))
+            .child(action_button(
+                "rw-review-resolve",
+                "人工解决",
+                ButtonLook::Primary,
+                actions.resolve,
+                palette,
+                cx.listener(|this, _: &ClickEvent, _window, cx| this.handle_resolve(cx)),
+            ))
+            .child(action_button(
+                "rw-review-reopen",
+                "重新打开",
+                ButtonLook::Secondary,
+                actions.reopen,
+                palette,
+                cx.listener(|this, _: &ClickEvent, _window, cx| this.handle_reopen(cx)),
+            ))
             .into_any_element()
     }
 
@@ -1641,6 +1749,7 @@ impl ReviewPanel {
         &self,
         detail: &AnnotationDetailView,
         palette: &Palette,
+        cx: &mut Context<Self>,
     ) -> AnyElement {
         let implementation = &detail.implementation;
         let title = h_flex()
@@ -1671,7 +1780,99 @@ impl ReviewPanel {
                 palette,
             ));
         }
+        content = content.child(self.render_implementation_actions(detail, palette, cx));
         card(palette).child(content).into_any_element()
+    }
+
+    fn render_implementation_actions(
+        &self,
+        detail: &AnnotationDetailView,
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let actions = detail.implementation_actions;
+        let reason = self.implementation_reason.read(cx).value().to_string();
+        let mut content = v_flex()
+            .w_full()
+            .gap(px(4.0))
+            .child(small_text(detail.implementation_hint.clone(), palette));
+        let mut buttons = h_flex().w_full().flex_wrap().gap(px(5.0));
+        for kind in [
+            ImplementationUpdateKind::Planned,
+            ImplementationUpdateKind::StartProgress,
+            ImplementationUpdateKind::MarkImplemented,
+            ImplementationUpdateKind::MarkVerified,
+        ] {
+            let enabled = actions.allows(kind)
+                && self
+                    .model
+                    .build_implementation_update_event(kind, &reason)
+                    .is_some();
+            buttons = buttons.child(action_button(
+                implementation_button_id(kind),
+                kind.label(),
+                ButtonLook::Secondary,
+                enabled,
+                palette,
+                cx.listener(move |this, _: &ClickEvent, window, cx| {
+                    this.handle_implementation_update(kind, window, cx);
+                }),
+            ));
+        }
+        content = content.child(buttons);
+        if actions.mark_failed || actions.skip {
+            let failed_enabled = self
+                .model
+                .build_implementation_update_event(ImplementationUpdateKind::MarkFailed, &reason)
+                .is_some();
+            let skip_enabled = self
+                .model
+                .build_implementation_update_event(ImplementationUpdateKind::Skip, &reason)
+                .is_some();
+            content = content
+                .child(label_text("失败 / 跳过原因（必填）", palette))
+                .child(
+                    Textarea::new(&self.implementation_reason)
+                        .h(px(28.0))
+                        .w_full()
+                        .aria_label("失败或跳过原因"),
+                )
+                .child(
+                    h_flex()
+                        .w_full()
+                        .flex_wrap()
+                        .gap(px(5.0))
+                        .child(action_button(
+                            "rw-review-impl-failed",
+                            ImplementationUpdateKind::MarkFailed.label(),
+                            ButtonLook::Danger,
+                            failed_enabled,
+                            palette,
+                            cx.listener(|this, _: &ClickEvent, window, cx| {
+                                this.handle_implementation_update(
+                                    ImplementationUpdateKind::MarkFailed,
+                                    window,
+                                    cx,
+                                );
+                            }),
+                        ))
+                        .child(action_button(
+                            "rw-review-impl-skip",
+                            ImplementationUpdateKind::Skip.label(),
+                            ButtonLook::Ghost,
+                            skip_enabled,
+                            palette,
+                            cx.listener(|this, _: &ClickEvent, window, cx| {
+                                this.handle_implementation_update(
+                                    ImplementationUpdateKind::Skip,
+                                    window,
+                                    cx,
+                                );
+                            }),
+                        )),
+                );
+        }
+        content.into_any_element()
     }
 
     fn render_relations_card(

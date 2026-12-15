@@ -13,7 +13,8 @@
 //! - `inline`：基于 `similar` 3.3.0 的 Word / Character 行内高亮（阈值 0.4、
 //!   UTF-8 字节范围、大行字节上限）。
 //! - `hunk_id`：稳定 hunk ID（SHA-256，只依赖路径与被修改行）。
-//! - `syntax`：基于 `syntect` + two-face 的 GPUI 无关语法高亮（[`SyntaxHighlighter`]）。
+//! - `syntax`：基于 `syntect` + two-face 的 GPUI 无关语法高亮（[`SyntaxHighlighter`]），
+//!   以及视口懒增量高亮（[`IncrementalHighlighter`]：检查点 + 每行 span 缓存，D-005）。
 //!
 //! GUI 永远不会接触 `gix-imara-diff` / `similar` / `syntect` 的类型。
 //! 所有耗时入口都是纯同步函数，调用方应放到后台线程执行；Diff 与语法高亮均
@@ -49,7 +50,8 @@ pub use model::{
     SideBySideRowKind, UnifiedRow, is_whitespace_only_change,
 };
 pub use syntax::{
-    DEFAULT_SYNTAX_THEME, HighlightCheckpoint, HighlightedDocument, LineHighlighter,
+    DEFAULT_SYNTAX_CHECKPOINT_INTERVAL, DEFAULT_SYNTAX_THEME, HighlightCheckpoint,
+    HighlightedDocument, HighlightedRange, IncrementalHighlighter, LineHighlighter,
     MAX_SYNTAX_LINE_LIMIT, Syntax, SyntaxColor, SyntaxError, SyntaxHighlighter, SyntaxSpan,
 };
 pub use text::{

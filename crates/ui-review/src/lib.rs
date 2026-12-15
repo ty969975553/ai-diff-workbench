@@ -23,14 +23,15 @@ pub mod panel;
 
 pub use data::{
     AnnotationEntry, AnnotationKind, ApprovalAction, NewAnnotationContext, ReviewPanelData,
-    ReviewPanelEvent,
+    ReviewPanelEvent, ReviewPanelLifecycleEvent,
 };
 pub use model::{
     APPROVAL_NEVER_AUTOMATIC_NOTE, AnnotationDetailView, AnnotationFilter, AnnotationRowView,
     AssessmentView, AuditEntryView, AxisBadge, BadgeTone, BadgeView, CONFIDENCE_DISCLAIMER,
     ComposerTypeOption, ComposerView, DecisionActions, DecisionView, EvidenceView, FilterTabView,
-    ImplementationView, ModificationView, OverrideFormView, RelationView, ReplyView,
-    ReviewPanelModel, RiskAcknowledgementView, ValidationIssueView,
+    ImplementationActions, ImplementationUpdateKind, ImplementationView, ModificationView,
+    OverrideFormView, RelationView, ReplyView, ReviewPanelModel, RiskAcknowledgementView,
+    ValidationIssueView,
 };
 pub use panel::ReviewPanel;
 pub use rw_annotation::LineRange;

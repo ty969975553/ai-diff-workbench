@@ -22,14 +22,15 @@ pub mod model;
 pub mod whitespace;
 
 pub use code_pane::{CodePane, CodePaneEvent, eol_label, header_metadata};
-pub use decisions::{HunkDecision, HunkDecisionChange, HunkDecisionSet};
+pub use decisions::{HunkDecision, HunkDecisionChange, HunkDecisionSet, ScopedHunkDecisionStore};
 pub use diff_model::{
-    DiffDisplayMode, DiffFindMatch, DiffListId, DiffScrollTarget, DiffSide, DiffViewModel,
-    DiffViewStatus, LineMarkers, LineRange, LineSelection, SideLineInfo,
+    DEFAULT_SYNTAX_PREFETCH_LINES, DEFAULT_SYNTAX_VIEWPORT_MARGIN_LINES, DiffDisplayMode,
+    DiffFindMatch, DiffListId, DiffScrollTarget, DiffSide, DiffViewModel, DiffViewStatus,
+    LineMarkers, LineRange, LineSelection, SideLineInfo,
 };
 pub use diff_view::{
     CopySelection, CycleInlineMode, DiffView, DiffViewEvent, KEY_CONTEXT, NextHunk, PreviousHunk,
-    RedoHunkDecision, ToggleIgnoreWhitespace, ToggleSyncMode, ToggleUnified,
+    RedoHunkDecision, SyntaxRangeRequested, ToggleIgnoreWhitespace, ToggleSyncMode, ToggleUnified,
     ToggleWhitespaceDisplay, UndoHunkDecision, bind_keys,
 };
 pub use model::{

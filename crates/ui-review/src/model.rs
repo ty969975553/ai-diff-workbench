@@ -16,7 +16,7 @@ use rw_core::{
 
 use crate::data::{
     AnnotationEntry, AnnotationKind, ApprovalAction, NewAnnotationContext, ReviewPanelData,
-    ReviewPanelEvent,
+    ReviewPanelEvent, ReviewPanelLifecycleEvent,
 };
 use crate::format;
 
@@ -314,7 +314,7 @@ pub struct RelationView {
     pub conflicting_terms: Vec<String>,
 }
 
-/// 人工决策按钮的启用状态（严格对齐 `rw-core::Annotation::decide` 与 `edit_body`）。
+/// 人工决策按钮的启用状态（严格对齐 `rw-core::Annotation::decide`、`resolve`、`reopen` 与 `edit_body`）。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DecisionActions {
     /// 接受 AI 建议（AgreeWithAi）是否可用。
@@ -331,6 +331,97 @@ pub struct DecisionActions {
     pub delete: bool,
     /// 请求（重新）AI 评估钩子是否可用。
     pub request_assessment: bool,
+    /// 人工确认解决（Resolve）是否可用；严格对齐 `Annotation::resolve` 的状态机。
+    pub resolve: bool,
+    /// 人工重新打开（Reopen）是否可用；仅 `Resolved` 状态可用。
+    pub reopen: bool,
+}
+
+/// 人工实现状态更新操作种类（用于面板按钮与事件构造）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ImplementationUpdateKind {
+    /// 列入修改计划（`ImplementationStatus::Planned`）。
+    Planned,
+    /// 开始 / 回到进行中（`ImplementationStatus::InProgress`）。
+    StartProgress,
+    /// 人工标记已实现（`ImplementationStatus::Implemented`，关联当前版本）。
+    MarkImplemented,
+    /// 人工标记已验证（`ImplementationStatus::Verified`，关联实现 / 当前版本）。
+    MarkVerified,
+    /// 标记修改失败（`ImplementationStatus::Failed`，需要原因）。
+    MarkFailed,
+    /// 人工跳过（`ImplementationStatus::Skipped`，需要原因；仅人工）。
+    Skip,
+}
+
+impl ImplementationUpdateKind {
+    /// 界面展示的全部实现状态操作（按按钮顺序）。
+    pub const ALL: [Self; 6] = [
+        Self::Planned,
+        Self::StartProgress,
+        Self::MarkImplemented,
+        Self::MarkVerified,
+        Self::MarkFailed,
+        Self::Skip,
+    ];
+
+    /// 中文按钮标签。
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Planned => "列入计划",
+            Self::StartProgress => "开始修改",
+            Self::MarkImplemented => "标记已实现",
+            Self::MarkVerified => "标记已验证",
+            Self::MarkFailed => "标记失败",
+            Self::Skip => "人工跳过",
+        }
+    }
+
+    /// 是否需要人工填写原因（失败 / 跳过）。
+    pub const fn requires_reason(self) -> bool {
+        matches!(self, Self::MarkFailed | Self::Skip)
+    }
+}
+
+/// 人工实现状态操作按钮的启用状态（严格对齐 `rw-core::Annotation::update_implementation`）。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ImplementationActions {
+    /// 列入修改计划（Planned）是否可用。
+    pub plan: bool,
+    /// 开始 / 回到进行中（InProgress）是否可用。
+    pub start_progress: bool,
+    /// 人工标记已实现（Implemented，关联当前版本）是否可用。
+    pub mark_implemented: bool,
+    /// 人工标记已验证（Verified）是否可用。
+    pub mark_verified: bool,
+    /// 标记修改失败（Failed）是否可用。
+    pub mark_failed: bool,
+    /// 人工跳过（Skipped）是否可用。
+    pub skip: bool,
+}
+
+impl ImplementationActions {
+    /// 是否存在任何可用的人工实现状态操作。
+    pub fn any(self) -> bool {
+        self.plan
+            || self.start_progress
+            || self.mark_implemented
+            || self.mark_verified
+            || self.mark_failed
+            || self.skip
+    }
+
+    /// 指定人工实现状态操作是否可用。
+    pub fn allows(self, kind: ImplementationUpdateKind) -> bool {
+        match kind {
+            ImplementationUpdateKind::Planned => self.plan,
+            ImplementationUpdateKind::StartProgress => self.start_progress,
+            ImplementationUpdateKind::MarkImplemented => self.mark_implemented,
+            ImplementationUpdateKind::MarkVerified => self.mark_verified,
+            ImplementationUpdateKind::MarkFailed => self.mark_failed,
+            ImplementationUpdateKind::Skip => self.skip,
+        }
+    }
 }
 
 /// Override 风险确认项。
@@ -404,6 +495,10 @@ pub struct AnnotationDetailView {
     pub relations: Vec<RelationView>,
     /// 人工决策 / 编辑 / 删除等动作启用状态。
     pub actions: DecisionActions,
+    /// 人工实现状态操作启用状态。
+    pub implementation_actions: ImplementationActions,
+    /// 实现状态区提示文字（说明当前为何可用或不可用）。
+    pub implementation_hint: String,
     /// 决策区提示文字（说明当前为何可用或不可用）。
     pub decision_hint: String,
     /// Override 表单是否打开。
@@ -479,6 +574,7 @@ pub struct ReviewPanelModel {
     data: ReviewPanelData,
     filter: AnnotationFilter,
     selected: Option<AnnotationId>,
+    pending_selection: Option<AnnotationId>,
     composer_kind: AnnotationKind,
     audit_expanded: bool,
     override_open: bool,
@@ -499,6 +595,7 @@ impl ReviewPanelModel {
             data: ReviewPanelData::new(),
             filter: AnnotationFilter::All,
             selected: None,
+            pending_selection: None,
             composer_kind: AnnotationKind::Global,
             audit_expanded: false,
             override_open: false,
@@ -514,12 +611,15 @@ impl ReviewPanelModel {
 
     /// 设置数据并保持/修正选择与表单状态。
     ///
-    /// - 若 `data.selected_annotation` 指定了存在的批注，则选中它；
+    /// - 若 `data.selected_annotation` 指定了存在的批注，则选中它（并清除待选请求）；
+    /// - 否则若存在待选请求（见 [`ReviewPanelModel::request_selection`]）且该批注已出现，则选中它；
     /// - 否则保留当前仍存在的选择；当前选择无效或为空时自动选中首个可见批注；
+    /// - 待选批注尚未出现在数据中时视为“待选”：[`ReviewPanelModel::selected_id`] 返回该 ID，
+    ///   详情为空，避免短暂显示上一条批注的旧详情；
     /// - 选中批注变化时关闭表单并折叠审计区；
     /// - 新建上下文变化时重置批注类型为该上下文的默认类型。
     pub fn set_data(&mut self, data: ReviewPanelData) {
-        let old_selected = self.selected;
+        let old_selected = self.selected_id();
         let prev_composer = self.data.composer.clone();
         let explicit = data.selected_annotation;
         let new_composer = data.composer.clone();
@@ -528,19 +628,36 @@ impl ReviewPanelModel {
             && self.contains(id)
         {
             self.selected = Some(id);
+            self.pending_selection = None;
+        } else if let Some(pending) = self.pending_selection
+            && self.contains(pending)
+        {
+            self.selected = Some(pending);
+            self.pending_selection = None;
         }
-        if self.selected.is_some_and(|id| !self.contains(id)) {
-            self.selected = None;
+        if self.pending_selection.is_none() {
+            if self.selected.is_some_and(|id| !self.contains(id)) {
+                self.selected = None;
+            }
+            if self.selected.is_none() {
+                self.selected = self.first_visible_id();
+            }
         }
-        if self.selected.is_none() {
-            self.selected = self.first_visible_id();
-        }
-        if self.selected != old_selected {
+        if self.selected_id() != old_selected {
             self.reset_selection_state();
         }
         self.sync_composer_kind(prev_composer.as_ref(), new_composer.as_ref());
         let risk_count = self.selected_risk_count();
         self.risk_acknowledged.resize(risk_count, false);
+    }
+
+    /// 设置数据并显式请求选中指定批注。
+    ///
+    /// 等价于先 [`ReviewPanelModel::set_data`] 再 [`ReviewPanelModel::request_selection`]：
+    /// 批注已存在时立即选中并同步详情；尚未出现在数据中时记为待选，下一次数据包含它时自动选中。
+    pub fn set_data_and_select(&mut self, data: ReviewPanelData, selected: AnnotationId) {
+        self.set_data(data);
+        let _ = self.request_selection(selected);
     }
 
     fn sync_composer_kind(
@@ -573,17 +690,28 @@ impl ReviewPanelModel {
         if self.filter == filter {
             return false;
         }
-        let old_selected = self.selected;
+        let old_selected = self.selected_id();
         self.filter = filter;
-        if self.selected.is_none_or(|id| {
-            !self
+        if let Some(pending) = self.pending_selection
+            && self.contains(pending)
+            && !self
                 .filtered_sorted_entries()
                 .iter()
-                .any(|e| e.annotation.id() == id)
-        }) {
+                .any(|entry| entry.annotation.id() == pending)
+        {
+            self.pending_selection = None;
+        }
+        if self.pending_selection.is_none()
+            && self.selected.is_none_or(|id| {
+                !self
+                    .filtered_sorted_entries()
+                    .iter()
+                    .any(|e| e.annotation.id() == id)
+            })
+        {
             self.selected = self.first_visible_id();
         }
-        if self.selected != old_selected {
+        if self.selected_id() != old_selected {
             self.reset_selection_state();
             true
         } else {
@@ -596,22 +724,64 @@ impl ReviewPanelModel {
         if !self.contains(id) {
             return false;
         }
-        if self.selected == Some(id) {
-            return false;
-        }
+        let old_selected = self.selected_id();
+        let old_slot = self.selected;
+        self.pending_selection = None;
         self.selected = Some(id);
+        let changed = old_selected != Some(id) || old_slot != Some(id);
+        if changed {
+            self.reset_selection_state();
+        }
+        changed
+    }
+
+    /// 请求选中指定批注，可在数据刷新前调用（例如新建批注后立即选中新批注）。
+    ///
+    /// - 若批注已在当前数据中：立即选中并同步详情卡，返回 `true`；
+    /// - 若尚未出现：记为待选（[`ReviewPanelModel::selected_id`] 返回该 ID、详情为空，
+    ///   不会停留在旧批注），下一次 [`ReviewPanelModel::set_data`] 包含它时自动选中并同步详情卡，
+    ///   返回 `false`。
+    pub fn request_selection(&mut self, id: AnnotationId) -> bool {
+        if self.contains(id) {
+            let _ = self.select(id);
+            return true;
+        }
+        let old_selected = self.selected_id();
+        self.pending_selection = Some(id);
+        if old_selected != Some(id) {
+            self.reset_selection_state();
+        }
+        false
+    }
+
+    /// 当前待选批注（已请求但尚未出现在数据中）。
+    pub fn pending_selection(&self) -> Option<AnnotationId> {
+        self.pending_selection
+    }
+
+    /// 清除待选请求；返回是否确实清除了待选状态。
+    pub fn clear_pending_selection(&mut self) -> bool {
+        let Some(pending) = self.pending_selection.take() else {
+            return false;
+        };
+        if self.selected.is_some_and(|id| !self.contains(id)) {
+            self.selected = None;
+        }
+        if self.selected.is_none() && !self.contains(pending) {
+            self.selected = self.first_visible_id();
+        }
         self.reset_selection_state();
         true
     }
 
-    /// 当前选中的批注标识。
+    /// 当前选中的批注标识；存在待选请求时返回待选 ID。
     pub fn selected_id(&self) -> Option<AnnotationId> {
-        self.selected
+        self.pending_selection.or(self.selected)
     }
 
     /// 当前选中的批注条目。
     pub fn selected_entry(&self) -> Option<&AnnotationEntry> {
-        let id = self.selected?;
+        let id = self.selected_id()?;
         self.data
             .annotations
             .iter()
@@ -951,6 +1121,61 @@ impl ReviewPanelModel {
         })
     }
 
+    /// 构造人工 Resolve 事件；当前状态不允许人工解决时为 `None`。
+    pub fn build_resolve_event(&self) -> Option<ReviewPanelLifecycleEvent> {
+        let annotation = self.selected_annotation()?;
+        if !decision_actions(annotation).resolve {
+            return None;
+        }
+        Some(ReviewPanelLifecycleEvent::ResolveAnnotation {
+            annotation: annotation.id(),
+        })
+    }
+
+    /// 构造人工 Reopen 事件；仅 `Resolved` 状态可用，否则为 `None`。
+    pub fn build_reopen_event(&self) -> Option<ReviewPanelLifecycleEvent> {
+        let annotation = self.selected_annotation()?;
+        if !decision_actions(annotation).reopen {
+            return None;
+        }
+        Some(ReviewPanelLifecycleEvent::ReopenAnnotation {
+            annotation: annotation.id(),
+        })
+    }
+
+    /// 当前选中批注的人工实现状态操作启用状态。
+    pub fn implementation_actions(&self) -> ImplementationActions {
+        self.selected_annotation()
+            .map_or_else(ImplementationActions::default, |annotation| {
+                implementation_actions(annotation, self.data.current_version)
+            })
+    }
+
+    /// 构造人工实现状态更新事件；按领域状态机与当前版本校验。
+    ///
+    /// - 失败 / 跳过需要非空原因（自动去除首尾空白），否则返回 `None`；
+    /// - 标记已实现 / 已验证需要当前版本（已验证优先沿用已关联实现版本），否则返回 `None`；
+    /// - 当前生命周期或实现状态转换不允许该操作时返回 `None`。
+    pub fn build_implementation_update_event(
+        &self,
+        kind: ImplementationUpdateKind,
+        reason: &str,
+    ) -> Option<ReviewPanelLifecycleEvent> {
+        let annotation = self.selected_annotation()?;
+        if !implementation_action_enabled(kind, annotation, self.data.current_version) {
+            return None;
+        }
+        let status =
+            implementation_target_status(kind, annotation, self.data.current_version, reason)?;
+        if kind.requires_reason() && reason.trim().is_empty() {
+            return None;
+        }
+        Some(ReviewPanelLifecycleEvent::UpdateImplementation {
+            annotation: annotation.id(),
+            status,
+        })
+    }
+
     /// 构造审批“请求修改”事件；仅在 HumanReview 或 Approved 状态可用。
     pub fn build_approval_request_changes_event(&self) -> Option<ReviewPanelEvent> {
         let view = self.approval_view();
@@ -1047,7 +1272,7 @@ impl ReviewPanelModel {
         let stale = is_entry_stale(entry).then(|| BadgeView::new("已失效", BadgeTone::Warning));
         AnnotationRowView {
             id: annotation.id(),
-            selected: self.selected == Some(annotation.id()),
+            selected: self.selected_id() == Some(annotation.id()),
             location: format::location_label(annotation.target()),
             kind_label: format::target_kind_label(annotation.target()),
             body_preview: format::preview_text(annotation.body(), 96),
@@ -1110,6 +1335,8 @@ impl ReviewPanelModel {
             })
             .collect();
         let implementation = build_implementation(annotation, &self.data.version_labels);
+        let implementation_actions = implementation_actions(annotation, self.data.current_version);
+        let implementation_hint = implementation_hint(annotation, self.data.current_version);
         let relations = build_relations(annotation.id(), &self.data);
         let override_open = self.override_open && actions.override_original;
         let override_form =
@@ -1140,6 +1367,8 @@ impl ReviewPanelModel {
             implementation,
             relations,
             actions,
+            implementation_actions,
+            implementation_hint,
             decision_hint: decision_hint(annotation),
             override_open,
             override_form,
@@ -1213,13 +1442,225 @@ fn decision_actions(annotation: &Annotation) -> DecisionActions {
                 | AnnotationStatus::Assessed
                 | AnnotationStatus::Decided
         ),
+        resolve: can_human_resolve(annotation),
+        reopen: annotation.status() == AnnotationStatus::Resolved,
     }
+}
+
+/// 镜像 `rw-core::Annotation::resolve` 的人工解决前提（含实现是否属于当前决策）。
+fn can_human_resolve(annotation: &Annotation) -> bool {
+    let implementation_done = matches!(
+        annotation.implementation_status(),
+        ImplementationStatus::Implemented { .. } | ImplementationStatus::Verified { .. }
+    ) && annotation.implementation_matches_current_decision();
+    match annotation.status() {
+        AnnotationStatus::Verifying => implementation_done,
+        AnnotationStatus::Decided => {
+            implementation_done
+                || match annotation.human_decision().map(|decision| &decision.kind) {
+                    Some(DecisionKind::Defer) => true,
+                    Some(DecisionKind::AgreeWithAi) => {
+                        let assessment = annotation
+                            .decision_assessment()
+                            .or_else(|| annotation.latest_assessment());
+                        matches!(
+                            assessment.map(|item| item.verdict),
+                            Some(AssessmentVerdict::Rejected)
+                        )
+                    }
+                    _ => false,
+                }
+        }
+        _ => false,
+    }
+}
+
+/// 镜像 `rw-core` 的实现状态转换表（`validate_implementation_transition`）。
+fn implementation_transition_allowed(
+    from: &ImplementationStatus,
+    to: &ImplementationStatus,
+) -> bool {
+    use ImplementationStatus::{
+        Failed, Implemented, InProgress, NotStarted, Planned, Skipped, Verified,
+    };
+    let allowed = matches!(
+        (from, to),
+        (
+            NotStarted | Planned | InProgress,
+            Planned | InProgress | Implemented { .. } | Failed { .. } | Skipped { .. },
+        ) | (
+            Implemented { .. },
+            Implemented { .. } | InProgress | Verified { .. }
+        ) | (Verified { .. }, Verified { .. } | InProgress)
+            | (
+                Failed { .. },
+                Planned | InProgress | Failed { .. } | Skipped { .. }
+            )
+            | (Skipped { .. }, InProgress)
+    );
+    if !allowed {
+        return false;
+    }
+    if let (
+        Implemented {
+            version_id: implemented,
+        },
+        Verified {
+            version_id: verified,
+        },
+    ) = (from, to)
+        && implemented != verified
+    {
+        return false;
+    }
+    true
+}
+
+/// 人工更新实现状态必须处于这些生命周期状态（镜像 `Annotation::update_implementation`）。
+fn implementation_lifecycle_allows(annotation: &Annotation) -> bool {
+    matches!(
+        annotation.status(),
+        AnnotationStatus::Decided
+            | AnnotationStatus::Modifying
+            | AnnotationStatus::Verifying
+            | AnnotationStatus::Reopened
+    )
+}
+
+/// 构造目标实现状态但不校验原因是否非空（供按钮启用判断与事件构造共用）。
+fn implementation_target_status(
+    kind: ImplementationUpdateKind,
+    annotation: &Annotation,
+    current_version: Option<VersionId>,
+    reason: &str,
+) -> Option<ImplementationStatus> {
+    match kind {
+        ImplementationUpdateKind::Planned => Some(ImplementationStatus::Planned),
+        ImplementationUpdateKind::StartProgress => Some(ImplementationStatus::InProgress),
+        ImplementationUpdateKind::MarkImplemented => Some(ImplementationStatus::Implemented {
+            version_id: current_version?,
+        }),
+        ImplementationUpdateKind::MarkVerified => {
+            let version_id = annotation
+                .implementation_status()
+                .version_id()
+                .or(current_version)?;
+            Some(ImplementationStatus::Verified { version_id })
+        }
+        ImplementationUpdateKind::MarkFailed => {
+            let reason = reason.trim();
+            if reason.is_empty() {
+                return None;
+            }
+            Some(ImplementationStatus::Failed {
+                reason: reason.to_string(),
+            })
+        }
+        ImplementationUpdateKind::Skip => {
+            let reason = reason.trim();
+            if reason.is_empty() {
+                return None;
+            }
+            Some(ImplementationStatus::Skipped {
+                reason: reason.to_string(),
+            })
+        }
+    }
+}
+
+fn implementation_action_enabled(
+    kind: ImplementationUpdateKind,
+    annotation: &Annotation,
+    current_version: Option<VersionId>,
+) -> bool {
+    if !implementation_lifecycle_allows(annotation) {
+        return false;
+    }
+    let from = annotation.implementation_status();
+    let target = match kind {
+        ImplementationUpdateKind::MarkFailed => ImplementationStatus::Failed {
+            reason: String::new(),
+        },
+        ImplementationUpdateKind::Skip => ImplementationStatus::Skipped {
+            reason: String::new(),
+        },
+        other => match implementation_target_status(other, annotation, current_version, "") {
+            Some(status) => status,
+            None => return false,
+        },
+    };
+    from != &target && implementation_transition_allowed(from, &target)
+}
+
+fn implementation_actions(
+    annotation: &Annotation,
+    current_version: Option<VersionId>,
+) -> ImplementationActions {
+    ImplementationActions {
+        plan: implementation_action_enabled(
+            ImplementationUpdateKind::Planned,
+            annotation,
+            current_version,
+        ),
+        start_progress: implementation_action_enabled(
+            ImplementationUpdateKind::StartProgress,
+            annotation,
+            current_version,
+        ),
+        mark_implemented: implementation_action_enabled(
+            ImplementationUpdateKind::MarkImplemented,
+            annotation,
+            current_version,
+        ),
+        mark_verified: implementation_action_enabled(
+            ImplementationUpdateKind::MarkVerified,
+            annotation,
+            current_version,
+        ),
+        mark_failed: implementation_action_enabled(
+            ImplementationUpdateKind::MarkFailed,
+            annotation,
+            current_version,
+        ),
+        skip: implementation_action_enabled(
+            ImplementationUpdateKind::Skip,
+            annotation,
+            current_version,
+        ),
+    }
+}
+
+fn implementation_hint(annotation: &Annotation, current_version: Option<VersionId>) -> String {
+    if annotation.is_resolved() {
+        return "批注已解决；如需继续处理，请由人工重新打开。".to_string();
+    }
+    if !implementation_lifecycle_allows(annotation) {
+        return "作出人工决策后，可手动更新实现状态或由 AI 更新实现进度。".to_string();
+    }
+    let actions = implementation_actions(annotation, current_version);
+    if !actions.any() {
+        return "当前实现状态没有可用的人工更新操作。".to_string();
+    }
+    if current_version.is_none() && !actions.mark_verified {
+        return "人工可更新实现状态；标记已实现 / 已验证需要当前版本，失败 / 跳过需要填写原因。"
+            .to_string();
+    }
+    "人工可更新实现状态；失败 / 跳过需要填写原因，标记已验证需基于已实现状态并关联同一版本。"
+        .to_string()
 }
 
 fn decision_hint(annotation: &Annotation) -> String {
     let status = annotation.status();
     if annotation.is_resolved() {
         return "批注已解决；如需继续处理，请先由人工重新打开。".to_string();
+    }
+    if can_human_resolve(annotation) {
+        return match status {
+            AnnotationStatus::Verifying => {
+                "修改已实现 / 已验证，等待人工确认解决（Resolve）。".to_string()
+            }
+            _ => "人工可确认解决（Resolve），或继续由 AI 修改 / 补充说明。".to_string(),
+        };
     }
     if annotation.latest_assessment().is_none() {
         return match status {
@@ -2249,6 +2690,384 @@ mod tests {
                 annotation: first_id,
                 decision: DecisionKind::AgreeWithAi,
             })
+        );
+    }
+
+    #[test]
+    fn ub_02_request_selection_keeps_pending_until_annotation_arrives() {
+        let first = make_annotation("src/a.rs", 1, "第一条", 1);
+        let first_id = first.id();
+        let second = make_annotation("src/b.rs", 8, "第二条", 2);
+        let second_id = second.id();
+        let mut model = model_with(vec![AnnotationEntry::new(first.clone())]);
+        assert_eq!(model.selected_id(), Some(first_id));
+        // 新批注尚未出现在数据中：记为待选，绝不继续显示旧批注详情或高亮旧行。
+        assert!(!model.request_selection(second_id));
+        assert_eq!(model.pending_selection(), Some(second_id));
+        assert_eq!(model.selected_id(), Some(second_id));
+        assert!(model.detail().is_none());
+        assert!(model.list_rows().iter().all(|row| !row.selected));
+        assert!(model.build_edit_event("新正文").is_none());
+
+        // 用仍然滞后的数据刷新（模拟 push 旧快照）：待选保持，不会被旧选择覆盖。
+        model.set_data(
+            ReviewPanelData::new().with_annotations(vec![AnnotationEntry::new(first.clone())]),
+        );
+        assert_eq!(model.selected_id(), Some(second_id));
+        assert_eq!(model.pending_selection(), Some(second_id));
+        assert!(model.detail().is_none());
+
+        // 新快照包含新批注：自动选中并同步详情卡与列表高亮。
+        model.set_data(ReviewPanelData::new().with_annotations(vec![
+            AnnotationEntry::new(first),
+            AnnotationEntry::new(second),
+        ]));
+        assert_eq!(model.pending_selection(), None);
+        assert_eq!(model.selected_id(), Some(second_id));
+        assert_eq!(model.detail().expect("detail").id, second_id);
+        let rows = model.list_rows();
+        let selected_rows: Vec<_> = rows.iter().filter(|row| row.selected).collect();
+        assert_eq!(selected_rows.len(), 1);
+        assert_eq!(selected_rows[0].id, second_id);
+        assert_eq!(selected_rows[0].location, "src/b.rs : 8");
+    }
+
+    #[test]
+    fn ub_02_set_data_and_select_syncs_detail_immediately() {
+        let first = make_annotation("src/a.rs", 1, "第一条", 1);
+        let first_id = first.id();
+        let second = make_annotation("src/b.rs", 8, "第二条", 2);
+        let second_id = second.id();
+        let mut model = model_with(vec![AnnotationEntry::new(first.clone())]);
+        assert_eq!(model.selected_id(), Some(first_id));
+        let data = ReviewPanelData::new().with_annotations(vec![
+            AnnotationEntry::new(first),
+            AnnotationEntry::new(second),
+        ]);
+        model.set_data_and_select(data, second_id);
+        assert_eq!(model.pending_selection(), None);
+        assert_eq!(model.selected_id(), Some(second_id));
+        assert_eq!(model.detail().expect("detail").id, second_id);
+        assert!(
+            model
+                .list_rows()
+                .iter()
+                .any(|row| row.id == second_id && row.selected)
+        );
+
+        // 选回有效批注后，待选与清晰选中均正确切换；清除待选恢复之前的有效选择。
+        assert!(!model.request_selection(AnnotationId::new()));
+        assert!(model.pending_selection().is_some());
+        assert!(model.detail().is_none());
+        assert!(model.clear_pending_selection());
+        assert_eq!(model.selected_id(), Some(second_id));
+        assert_eq!(model.detail().expect("detail").id, second_id);
+    }
+
+    #[test]
+    fn rm_01_resolve_and_reopen_follow_domain_state_machine() {
+        let alice = Actor::human("alice");
+        let mut annotation = assessed(AssessmentVerdict::Accepted, vec![]);
+        let id = annotation.id();
+        annotation
+            .decide(&alice, DecisionKind::AgreeWithAi, None, at(3_000))
+            .expect("agree");
+        let version_id = VersionId::new();
+        let data_for = |annotation: &Annotation| {
+            ReviewPanelData::new()
+                .with_annotations(vec![AnnotationEntry::new(annotation.clone())])
+                .with_current_version(version_id)
+                .with_version_label(version_id, "A")
+        };
+        let mut model = ReviewPanelModel::new();
+        model.set_data(data_for(&annotation));
+
+        let detail = model.detail().expect("detail");
+        assert!(!detail.actions.resolve);
+        assert!(!detail.actions.reopen);
+        assert!(model.build_resolve_event().is_none());
+        assert!(model.build_reopen_event().is_none());
+        assert!(detail.implementation_actions.plan);
+        assert!(detail.implementation_actions.start_progress);
+        assert!(detail.implementation_actions.mark_implemented);
+        assert!(!detail.implementation_actions.mark_verified);
+        assert!(detail.implementation_actions.mark_failed);
+        assert!(detail.implementation_actions.skip);
+        assert!(
+            model
+                .build_implementation_update_event(ImplementationUpdateKind::MarkFailed, "  ")
+                .is_none()
+        );
+        assert!(
+            model
+                .build_implementation_update_event(ImplementationUpdateKind::Skip, "")
+                .is_none()
+        );
+
+        let implemented_event = model
+            .build_implementation_update_event(ImplementationUpdateKind::MarkImplemented, "")
+            .expect("implemented event");
+        assert_eq!(
+            implemented_event,
+            ReviewPanelLifecycleEvent::UpdateImplementation {
+                annotation: id,
+                status: ImplementationStatus::Implemented { version_id },
+            }
+        );
+        annotation
+            .update_implementation(
+                &alice,
+                ImplementationStatus::Implemented { version_id },
+                at(4_000),
+            )
+            .expect("mark implemented");
+        model.set_data(data_for(&annotation));
+        let detail = model.detail().expect("detail");
+        assert_eq!(annotation.status(), AnnotationStatus::Verifying);
+        assert!(detail.actions.resolve);
+        assert!(!detail.actions.reopen);
+        assert_eq!(
+            model.build_resolve_event(),
+            Some(ReviewPanelLifecycleEvent::ResolveAnnotation { annotation: id })
+        );
+        assert!(
+            model
+                .build_implementation_update_event(ImplementationUpdateKind::MarkVerified, "")
+                .is_some()
+        );
+
+        annotation.resolve(&alice, at(5_000)).expect("resolve");
+        model.set_data(data_for(&annotation));
+        let detail = model.detail().expect("detail");
+        assert_eq!(annotation.status(), AnnotationStatus::Resolved);
+        assert!(detail.actions.reopen);
+        assert!(!detail.actions.resolve);
+        assert!(!detail.actions.edit_annotation);
+        assert!(!detail.actions.delete);
+        assert!(!detail.implementation_actions.any());
+        assert!(detail.decision_hint.contains("已解决"));
+        assert!(model.build_resolve_event().is_none());
+        assert_eq!(
+            model.build_reopen_event(),
+            Some(ReviewPanelLifecycleEvent::ReopenAnnotation { annotation: id })
+        );
+
+        annotation.reopen(&alice, at(6_000)).expect("reopen");
+        model.set_data(data_for(&annotation));
+        let detail = model.detail().expect("detail");
+        assert_eq!(annotation.status(), AnnotationStatus::Reopened);
+        assert!(!detail.actions.reopen);
+        assert!(!detail.actions.resolve);
+        assert!(detail.implementation_actions.plan);
+        assert!(
+            model
+                .build_implementation_update_event(ImplementationUpdateKind::StartProgress, "")
+                .is_some()
+        );
+    }
+
+    #[test]
+    fn rm_01_resolve_available_for_defer_and_ai_rejected_decisions() {
+        let alice = Actor::human("alice");
+        let mut deferred = assessed(AssessmentVerdict::Accepted, vec![]);
+        deferred
+            .decide(&alice, DecisionKind::Defer, None, at(3_000))
+            .expect("defer");
+        let model = model_with(vec![AnnotationEntry::new(deferred)]);
+        assert!(model.detail().expect("detail").actions.resolve);
+        assert!(model.build_resolve_event().is_some());
+        assert!(model.build_reopen_event().is_none());
+
+        let mut accepted_rejection = assessed(AssessmentVerdict::Rejected, vec!["风险"]);
+        accepted_rejection
+            .decide(&alice, DecisionKind::AgreeWithAi, None, at(3_000))
+            .expect("agree rejected");
+        let model = model_with(vec![AnnotationEntry::new(accepted_rejection)]);
+        assert!(model.detail().expect("detail").actions.resolve);
+        assert!(model.build_resolve_event().is_some());
+        assert!(model.build_reopen_event().is_none());
+    }
+
+    #[test]
+    fn rm_01_implementation_actions_follow_domain_transitions() {
+        let alice = Actor::human("alice");
+        let version_id = VersionId::new();
+        let mut annotation = assessed(AssessmentVerdict::Accepted, vec![]);
+        annotation
+            .decide(&alice, DecisionKind::AgreeWithAi, None, at(3_000))
+            .expect("agree");
+        let data_for = |annotation: &Annotation| {
+            ReviewPanelData::new()
+                .with_annotations(vec![AnnotationEntry::new(annotation.clone())])
+                .with_current_version(version_id)
+        };
+        let mut model = ReviewPanelModel::new();
+        model.set_data(data_for(&annotation));
+
+        annotation
+            .update_implementation(&alice, ImplementationStatus::InProgress, at(4_000))
+            .expect("in progress");
+        model.set_data(data_for(&annotation));
+        let actions = model.implementation_actions();
+        assert!(actions.plan);
+        assert!(!actions.start_progress);
+        assert!(actions.mark_implemented);
+        assert!(!actions.mark_verified);
+        assert!(actions.mark_failed);
+        assert!(actions.skip);
+
+        annotation
+            .update_implementation(
+                &alice,
+                ImplementationStatus::Implemented { version_id },
+                at(5_000),
+            )
+            .expect("implemented");
+        model.set_data(data_for(&annotation));
+        let actions = model.implementation_actions();
+        assert!(!actions.plan);
+        assert!(actions.start_progress);
+        assert!(!actions.mark_implemented);
+        assert!(actions.mark_verified);
+        assert!(!actions.mark_failed);
+        assert!(!actions.skip);
+        assert!(
+            model
+                .build_implementation_update_event(ImplementationUpdateKind::MarkVerified, "")
+                .is_some()
+        );
+
+        annotation
+            .update_implementation(
+                &alice,
+                ImplementationStatus::Verified { version_id },
+                at(6_000),
+            )
+            .expect("verified");
+        model.set_data(data_for(&annotation));
+        let actions = model.implementation_actions();
+        assert!(!actions.plan);
+        assert!(actions.start_progress);
+        assert!(!actions.mark_implemented);
+        assert!(!actions.mark_verified);
+        assert!(!actions.mark_failed);
+        assert!(!actions.skip);
+
+        annotation
+            .update_implementation(&alice, ImplementationStatus::InProgress, at(7_000))
+            .expect("back to in progress");
+        model.set_data(data_for(&annotation));
+        let actions = model.implementation_actions();
+        assert!(actions.plan);
+        assert!(!actions.start_progress);
+        assert!(actions.mark_implemented);
+        assert!(!actions.mark_verified);
+        assert!(actions.mark_failed);
+        assert!(actions.skip);
+    }
+
+    #[test]
+    fn rm_01_implementation_actions_after_failure_and_skip() {
+        let alice = Actor::human("alice");
+        let version_id = VersionId::new();
+        let mut annotation = assessed(AssessmentVerdict::Accepted, vec![]);
+        annotation
+            .decide(&alice, DecisionKind::AgreeWithAi, None, at(3_000))
+            .expect("agree");
+        let data_for = |annotation: &Annotation| {
+            ReviewPanelData::new()
+                .with_annotations(vec![AnnotationEntry::new(annotation.clone())])
+                .with_current_version(version_id)
+        };
+        let mut model = ReviewPanelModel::new();
+        annotation
+            .update_implementation(
+                &alice,
+                ImplementationStatus::Failed {
+                    reason: "boom".to_string(),
+                },
+                at(4_000),
+            )
+            .expect("failed");
+        model.set_data(data_for(&annotation));
+        let actions = model.implementation_actions();
+        assert!(actions.plan);
+        assert!(actions.start_progress);
+        assert!(!actions.mark_implemented);
+        assert!(!actions.mark_verified);
+        assert!(actions.mark_failed);
+        assert!(actions.skip);
+        assert_eq!(
+            model.build_implementation_update_event(
+                ImplementationUpdateKind::MarkFailed,
+                "  编译失败  "
+            ),
+            Some(ReviewPanelLifecycleEvent::UpdateImplementation {
+                annotation: annotation.id(),
+                status: ImplementationStatus::Failed {
+                    reason: "编译失败".to_string(),
+                },
+            })
+        );
+        assert!(
+            model
+                .build_implementation_update_event(ImplementationUpdateKind::MarkFailed, " ")
+                .is_none()
+        );
+
+        annotation
+            .update_implementation(
+                &alice,
+                ImplementationStatus::Skipped {
+                    reason: "人工接受驳回".to_string(),
+                },
+                at(5_000),
+            )
+            .expect("skipped");
+        model.set_data(data_for(&annotation));
+        let actions = model.implementation_actions();
+        assert!(!actions.plan);
+        assert!(actions.start_progress);
+        assert!(!actions.mark_implemented);
+        assert!(!actions.mark_verified);
+        assert!(!actions.mark_failed);
+        assert!(!actions.skip);
+        assert!(
+            model
+                .build_implementation_update_event(ImplementationUpdateKind::Skip, "again")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn rm_01_mark_verified_without_current_version_uses_linked_version() {
+        let alice = Actor::human("alice");
+        let version_id = VersionId::new();
+        let mut annotation = assessed(AssessmentVerdict::Accepted, vec![]);
+        annotation
+            .decide(&alice, DecisionKind::AgreeWithAi, None, at(3_000))
+            .expect("agree");
+        annotation
+            .update_implementation(
+                &alice,
+                ImplementationStatus::Implemented { version_id },
+                at(4_000),
+            )
+            .expect("implemented");
+        let model = model_with(vec![AnnotationEntry::new(annotation.clone())]);
+        assert!(model.implementation_actions().mark_verified);
+        assert_eq!(
+            model.build_implementation_update_event(ImplementationUpdateKind::MarkVerified, ""),
+            Some(ReviewPanelLifecycleEvent::UpdateImplementation {
+                annotation: annotation.id(),
+                status: ImplementationStatus::Verified { version_id },
+            })
+        );
+        // 无当前版本时不能凭空标记“已实现”
+        assert!(
+            model
+                .build_implementation_update_event(ImplementationUpdateKind::MarkImplemented, "")
+                .is_none()
         );
     }
 

@@ -7,7 +7,7 @@
 //! 本模块只依赖标准库、[`crate::model`] 的查找实现与 `rw-diff-engine` 的领域类型，
 //! 不引入任何 GPUI 类型。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -24,6 +24,11 @@ use crate::model::{
 
 /// 水平滚动范围估算中额外的左右内边距（逻辑像素）。
 const HORIZONTAL_PADDING_PX: f32 = 36.0;
+
+/// 视口懒语法高亮的默认上下预取边距（行）。
+pub const DEFAULT_SYNTAX_VIEWPORT_MARGIN_LINES: usize = 40;
+/// 视口懒语法高亮请求在可见区间之外额外预取的块大小（行）。
+pub const DEFAULT_SYNTAX_PREFETCH_LINES: usize = 128;
 
 /// 差异所属的一侧（文档侧）。左侧是原始文档，右侧是新文档。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -266,6 +271,25 @@ struct ScrollAnchor {
     right: Option<usize>,
 }
 
+#[derive(Clone, Debug, Default)]
+struct LazySyntax {
+    spans: BTreeMap<usize, Vec<SyntaxSpan>>,
+}
+
+impl LazySyntax {
+    fn clear(&mut self) {
+        self.spans.clear();
+    }
+
+    fn contains(&self, line: usize) -> bool {
+        self.spans.contains_key(&line)
+    }
+
+    fn spans(&self, line: usize) -> &[SyntaxSpan] {
+        self.spans.get(&line).map_or(&[], Vec::as_slice)
+    }
+}
+
 /// Diff Viewer 的完整视图模型（与 GPUI 无关）。
 ///
 /// 持有已加载的 [`FileDiff`] 与两侧文档、显示模式、滚动位置、选区、查找、语法高亮、
@@ -281,6 +305,10 @@ pub struct DiffViewModel {
     right: Option<Arc<TextDocument>>,
     left_syntax: Option<HighlightedDocument>,
     right_syntax: Option<HighlightedDocument>,
+    left_lazy_syntax: LazySyntax,
+    right_lazy_syntax: LazySyntax,
+    syntax_coverage: [Option<Range<usize>>; 2],
+    decision_scope: Option<String>,
     options: DiffOptions,
     display_mode: DiffDisplayMode,
     last_split_mode: DiffDisplayMode,
@@ -331,6 +359,10 @@ impl DiffViewModel {
             right: None,
             left_syntax: None,
             right_syntax: None,
+            left_lazy_syntax: LazySyntax::default(),
+            right_lazy_syntax: LazySyntax::default(),
+            syntax_coverage: [None, None],
+            decision_scope: None,
             options: DiffOptions::default(),
             display_mode: DiffDisplayMode::SideBySide,
             last_split_mode: DiffDisplayMode::SideBySide,
@@ -399,6 +431,9 @@ impl DiffViewModel {
     /// 若此前已有 Diff，会通过滚动锚点尽量保持当前顶部行位置（例如宿主按新的
     /// [`DiffOptions`] 重新计算 Diff 后回传）；同一路径的 hunk 决策按稳定 hunk ID 保留。
     /// 切换文件时请先 [`DiffViewModel::clear`] 或直接传入新路径（决策会被清空）。
+    ///
+    /// 决策作用域会保持调用 [`DiffViewModel::set_decision_scope`] 设置的值；跨版本 / 跨对比
+    /// 切换同一路径时应改用 [`DiffViewModel::set_diff_scoped`] 传入作用域键。
     pub fn set_diff(
         &mut self,
         diff: FileDiff,
@@ -408,9 +443,54 @@ impl DiffViewModel {
         right_title: impl Into<String>,
         path: impl Into<String>,
     ) {
+        self.apply_diff(
+            diff,
+            left,
+            right,
+            left_title.into(),
+            right_title.into(),
+            path.into(),
+        );
+    }
+
+    /// 设置完整 Diff 并同时指定决策作用域键（如「对比标识 + 版本 ID + 路径」）。
+    ///
+    /// 作用域键变化时立即清空当前决策与撤销 / 重做历史，即使文件路径相同也不会把
+    /// 一个版本 / 对比的 hunk 决策泄漏到另一个（spec §3.2 第 13–14 项、§11、§20.8）。
+    /// `scope == None` 表示清除作用域键（恢复旧的仅按路径行为）。
+    #[allow(clippy::too_many_arguments)]
+    pub fn set_diff_scoped(
+        &mut self,
+        diff: FileDiff,
+        left: Arc<TextDocument>,
+        right: Arc<TextDocument>,
+        left_title: impl Into<String>,
+        right_title: impl Into<String>,
+        path: impl Into<String>,
+        scope: Option<&str>,
+    ) {
+        let _ = self.set_decision_scope(scope.map(str::to_string));
+        self.apply_diff(
+            diff,
+            left,
+            right,
+            left_title.into(),
+            right_title.into(),
+            path.into(),
+        );
+    }
+
+    fn apply_diff(
+        &mut self,
+        diff: FileDiff,
+        left: Arc<TextDocument>,
+        right: Arc<TextDocument>,
+        left_title: String,
+        right_title: String,
+        requested_path: String,
+    ) {
         let anchor = self.capture_anchor();
         let previous_hunk_id = self.current_hunk_id();
-        let requested_path = path.into();
         let new_path = if requested_path.is_empty() {
             diff.path.clone()
         } else {
@@ -420,24 +500,46 @@ impl DiffViewModel {
         if !same_file {
             self.decisions.clear();
         }
-        // 同一文件按新选项重算 Diff 时两侧文档不变，保留已注入的语法高亮。
-        let kept_left_syntax = if same_file
+        // 同一文件按新选项重算 Diff 时两侧文档不变，保留已注入的语法高亮与懒加载缓存。
+        let same_left_doc = same_file
             && self
                 .left
                 .as_ref()
-                .is_some_and(|existing| Arc::ptr_eq(existing, &left))
-        {
+                .is_some_and(|existing| Arc::ptr_eq(existing, &left));
+        let same_right_doc = same_file
+            && self
+                .right
+                .as_ref()
+                .is_some_and(|existing| Arc::ptr_eq(existing, &right));
+        let kept_left_syntax = if same_left_doc {
             self.left_syntax.take()
         } else {
             None
         };
-        let kept_right_syntax = if same_file
-            && self
-                .right
-                .as_ref()
-                .is_some_and(|existing| Arc::ptr_eq(existing, &right))
-        {
+        let kept_right_syntax = if same_right_doc {
             self.right_syntax.take()
+        } else {
+            None
+        };
+        let kept_left_lazy = if same_left_doc {
+            std::mem::take(&mut self.left_lazy_syntax)
+        } else {
+            self.left_lazy_syntax.clear();
+            LazySyntax::default()
+        };
+        let kept_right_lazy = if same_right_doc {
+            std::mem::take(&mut self.right_lazy_syntax)
+        } else {
+            self.right_lazy_syntax.clear();
+            LazySyntax::default()
+        };
+        let kept_left_coverage = if same_left_doc {
+            self.syntax_coverage[0].take()
+        } else {
+            None
+        };
+        let kept_right_coverage = if same_right_doc {
+            self.syntax_coverage[1].take()
         } else {
             None
         };
@@ -448,11 +550,15 @@ impl DiffViewModel {
         self.diff = Some(diff);
         self.left = Some(left);
         self.right = Some(right);
-        self.left_title = left_title.into();
-        self.right_title = right_title.into();
+        self.left_title = left_title;
+        self.right_title = right_title;
         self.path = new_path;
         self.left_syntax = kept_left_syntax;
         self.right_syntax = kept_right_syntax;
+        self.left_lazy_syntax = kept_left_lazy;
+        self.right_lazy_syntax = kept_right_lazy;
+        self.syntax_coverage[0] = kept_left_coverage;
+        self.syntax_coverage[1] = kept_right_coverage;
         self.left_rows = derived.left_rows;
         self.right_rows = derived.right_rows;
         self.unified_rows = derived.unified_rows;
@@ -465,6 +571,7 @@ impl DiffViewModel {
         self.status = DiffViewStatus::Ready;
         self.selection = None;
         self.pending_scrolls.clear();
+        self.prune_decisions_to_current_diff();
         self.current_hunk = previous_hunk_id.and_then(|id| {
             self.diff
                 .as_ref()?
@@ -545,6 +652,10 @@ impl DiffViewModel {
         self.right = None;
         self.left_syntax = None;
         self.right_syntax = None;
+        self.left_lazy_syntax.clear();
+        self.right_lazy_syntax.clear();
+        self.syntax_coverage = [None, None];
+        self.decision_scope = None;
         self.left_rows.clear();
         self.right_rows.clear();
         self.unified_rows.clear();
@@ -982,30 +1093,360 @@ impl DiffViewModel {
 
     // ---- 语法高亮与批注标记 -----------------------------------------------
 
-    /// 设置某一侧的语法高亮结果（由宿主在后台用 `rw_diff_engine::SyntaxHighlighter` 计算）。
+    /// 设置某一侧的完整文档语法高亮结果（由宿主在后台用 `rw_diff_engine::SyntaxHighlighter` 计算）。
+    ///
+    /// 会清空该侧已有的视口懒高亮缓存与请求覆盖范围：完整结果优先，除非它被跳过 / 截断。
     pub fn set_syntax(&mut self, side: DiffSide, highlighted: HighlightedDocument) {
         match side {
-            DiffSide::Left => self.left_syntax = Some(highlighted),
-            DiffSide::Right => self.right_syntax = Some(highlighted),
+            DiffSide::Left => {
+                self.left_syntax = Some(highlighted);
+                self.left_lazy_syntax.clear();
+                self.syntax_coverage[0] = None;
+            }
+            DiffSide::Right => {
+                self.right_syntax = Some(highlighted);
+                self.right_lazy_syntax.clear();
+                self.syntax_coverage[1] = None;
+            }
         }
     }
 
-    /// 清除两侧语法高亮（回退为纯文本）。
+    /// 注入某一侧一段连续行的增量语法 span（视口懒高亮后台计算完成后回传）。
+    ///
+    /// `start_line` 为 0 开始的行下标，`spans[i]` 对应 `start_line + i` 行；空行应传空 `Vec`。
+    /// 超出该侧文档总行数的部分会被忽略。
+    pub fn set_syntax_spans(
+        &mut self,
+        side: DiffSide,
+        start_line: usize,
+        spans: Vec<Vec<SyntaxSpan>>,
+    ) {
+        let total = match side {
+            DiffSide::Left => self.left.as_ref().map(|doc| doc.line_count()),
+            DiffSide::Right => self.right.as_ref().map(|doc| doc.line_count()),
+        };
+        let Some(total) = total else {
+            return;
+        };
+        let lazy = match side {
+            DiffSide::Left => &mut self.left_lazy_syntax,
+            DiffSide::Right => &mut self.right_lazy_syntax,
+        };
+        for (offset, line_spans) in spans.into_iter().enumerate() {
+            let line = start_line.saturating_add(offset);
+            if line >= total {
+                break;
+            }
+            lazy.spans.insert(line, line_spans);
+        }
+    }
+
+    /// 清除某一侧的视口懒高亮缓存与请求覆盖范围（不改变完整文档高亮）。
+    pub fn clear_syntax_spans(&mut self, side: DiffSide) {
+        match side {
+            DiffSide::Left => {
+                self.left_lazy_syntax.clear();
+                self.syntax_coverage[0] = None;
+            }
+            DiffSide::Right => {
+                self.right_lazy_syntax.clear();
+                self.syntax_coverage[1] = None;
+            }
+        }
+    }
+
+    /// 清除两侧语法高亮（完整结果与懒加载缓存；回退为纯文本）。
     pub fn clear_syntax(&mut self) {
         self.left_syntax = None;
         self.right_syntax = None;
+        self.left_lazy_syntax.clear();
+        self.right_lazy_syntax.clear();
+        self.syntax_coverage = [None, None];
+    }
+
+    /// 某一侧是否已有完整、未跳过 / 未截断的整文档语法高亮。
+    ///
+    /// 为 `false` 时视图可通过 [`DiffViewModel::plan_syntax_requests`] 请求可视区间的懒高亮。
+    pub fn syntax_ready_for_side(&self, side: DiffSide) -> bool {
+        let full = match side {
+            DiffSide::Left => self.left_syntax.as_ref(),
+            DiffSide::Right => self.right_syntax.as_ref(),
+        };
+        full.is_some_and(|doc| !doc.skipped && !doc.truncated)
+    }
+
+    /// 该侧某一行是否已有语法 span（完整高亮覆盖 / 已跳过则回退懒缓存，或已写入懒缓存）。
+    fn has_syntax_for_line(&self, side: DiffSide, line: usize) -> bool {
+        let full = match side {
+            DiffSide::Left => self.left_syntax.as_ref(),
+            DiffSide::Right => self.right_syntax.as_ref(),
+        };
+        if let Some(doc) = full.filter(|doc| !doc.skipped)
+            && doc.spans.get(line).is_some()
+        {
+            return true;
+        }
+        match side {
+            DiffSide::Left => self.left_lazy_syntax.contains(line),
+            DiffSide::Right => self.right_lazy_syntax.contains(line),
+        }
     }
 
     /// 某一侧某一行（0 开始）的语法 span；未提供或已跳过 highlight 时为空切片。
     pub fn syntax_spans(&self, side: DiffSide, line: usize) -> &[SyntaxSpan] {
-        let highlighted = match side {
+        let full = match side {
             DiffSide::Left => self.left_syntax.as_ref(),
             DiffSide::Right => self.right_syntax.as_ref(),
         };
-        highlighted
+        if let Some(spans) = full
             .filter(|doc| !doc.skipped)
             .and_then(|doc| doc.spans.get(line))
-            .map_or(&[], Vec::as_slice)
+        {
+            return spans.as_slice();
+        }
+        match side {
+            DiffSide::Left => self.left_lazy_syntax.spans(line),
+            DiffSide::Right => self.right_lazy_syntax.spans(line),
+        }
+    }
+
+    fn side_line_count(&self, side: DiffSide) -> usize {
+        match side {
+            DiffSide::Left => self.left.as_ref().map_or(0, |doc| doc.line_count()),
+            DiffSide::Right => self.right.as_ref().map_or(0, |doc| doc.line_count()),
+        }
+    }
+
+    /// 计算一段列表行范围在当前显示模式下对应的两侧文档行范围（已加上上下 `margin` 行并钳制）。
+    ///
+    /// 返回每侧至多一个 `[start_line, end_line)`（0 开始）；未就绪、二进制或空行范围返回空。
+    pub fn visible_line_ranges(
+        &self,
+        list: DiffListId,
+        rows: Range<usize>,
+        margin: usize,
+    ) -> Vec<(DiffSide, Range<usize>)> {
+        if !self.is_ready() || self.is_binary() || rows.start >= rows.end {
+            return Vec::new();
+        }
+        let mut left_bounds: Option<(usize, usize)> = None;
+        let mut right_bounds: Option<(usize, usize)> = None;
+        let include = |bounds: &mut Option<(usize, usize)>, line: usize| match bounds {
+            Some((min, max)) => {
+                if line < *min {
+                    *min = line;
+                }
+                if line > *max {
+                    *max = line;
+                }
+            }
+            None => *bounds = Some((line, line)),
+        };
+        match list {
+            DiffListId::Shared => {
+                for row in rows {
+                    let Some(diff_row) = self.sbs_row(row) else {
+                        continue;
+                    };
+                    if let Some(line) = diff_row.left {
+                        include(&mut left_bounds, line);
+                    }
+                    if let Some(line) = diff_row.right {
+                        include(&mut right_bounds, line);
+                    }
+                }
+            }
+            DiffListId::Unified => {
+                for row in rows {
+                    let Some(unified) = self.unified_rows.get(row) else {
+                        continue;
+                    };
+                    let old = unified
+                        .old_line
+                        .and_then(|line| usize::try_from(line).ok())
+                        .and_then(|line| line.checked_sub(1));
+                    let new = unified
+                        .new_line
+                        .and_then(|line| usize::try_from(line).ok())
+                        .and_then(|line| line.checked_sub(1));
+                    if let Some(line) = old {
+                        include(&mut left_bounds, line);
+                    }
+                    if let Some(line) = new {
+                        include(&mut right_bounds, line);
+                    }
+                }
+            }
+            DiffListId::Left => {
+                let total = self.side_line_count(DiffSide::Left);
+                let start = rows.start.min(total);
+                let end = rows.end.min(total);
+                if start < end {
+                    left_bounds = Some((start, end - 1));
+                }
+            }
+            DiffListId::Right => {
+                let total = self.side_line_count(DiffSide::Right);
+                let start = rows.start.min(total);
+                let end = rows.end.min(total);
+                if start < end {
+                    right_bounds = Some((start, end - 1));
+                }
+            }
+        }
+        let mut ranges = Vec::with_capacity(2);
+        for (side, bounds) in [
+            (DiffSide::Left, left_bounds),
+            (DiffSide::Right, right_bounds),
+        ] {
+            let Some((min, max)) = bounds else {
+                continue;
+            };
+            let total = self.side_line_count(side);
+            let start = min.saturating_sub(margin);
+            let end = max.saturating_add(1).saturating_add(margin).min(total);
+            if start < end {
+                ranges.push((side, start..end));
+            }
+        }
+        ranges
+    }
+
+    /// 为当前可见行规划视口懒语法高亮请求，并更新已请求覆盖范围。
+    ///
+    /// - `rows` 为虚拟列表当前渲染的行区间；两侧各扩展 `margin` 行后再补充 `prefetch` 行预取；
+    /// - 已有完整语法高亮（[`DiffViewModel::syntax_ready_for_side`]）或所需行已全部在缓存 /
+    ///   已请求覆盖范围内时不产生请求；
+    /// - 返回的区间为 0 开始的 `[start_line, end_line)`，宿主计算后通过
+    ///   [`DiffViewModel::set_syntax_spans`] 回传即可。
+    pub fn plan_syntax_requests(
+        &mut self,
+        list: DiffListId,
+        rows: Range<usize>,
+        margin: usize,
+        prefetch: usize,
+    ) -> Vec<(DiffSide, Range<usize>)> {
+        let visible = self.visible_line_ranges(list, rows, margin);
+        let mut requests = Vec::new();
+        for (side, needed) in visible {
+            if self.syntax_ready_for_side(side) {
+                continue;
+            }
+            let total = self.side_line_count(side);
+            if total == 0 || needed.start >= needed.end {
+                continue;
+            }
+            let Some((first, last)) = self.missing_syntax_bounds(side, needed) else {
+                continue;
+            };
+            let target = first..last.saturating_add(1);
+            let index = match side {
+                DiffSide::Left => 0,
+                DiffSide::Right => 1,
+            };
+            let coverage = self.syntax_coverage[index].clone();
+            let Some(cov) = coverage else {
+                let start = target.start.saturating_sub(prefetch);
+                let end = target.end.saturating_add(prefetch).min(total);
+                let request = start..end;
+                self.syntax_coverage[index] = Some(request.clone());
+                requests.push((side, request));
+                continue;
+            };
+            if cov.start <= target.start && target.end <= cov.end {
+                continue;
+            }
+            if target.end < cov.start || target.start > cov.end {
+                let start = target.start.saturating_sub(prefetch);
+                let end = target.end.saturating_add(prefetch).min(total);
+                let request = start..end;
+                self.syntax_coverage[index] = Some(request.clone());
+                requests.push((side, request));
+                continue;
+            }
+            let mut new_start = cov.start;
+            let mut new_end = cov.end;
+            let extend_left = target.start < cov.start;
+            let extend_right = target.end > cov.end;
+            if extend_left && extend_right {
+                new_start = target.start.saturating_sub(prefetch);
+                new_end = target.end.saturating_add(prefetch).min(total);
+                requests.push((side, new_start..new_end));
+            } else if extend_left {
+                new_start = target.start.saturating_sub(prefetch);
+                requests.push((side, new_start..cov.start));
+            } else if extend_right {
+                new_end = target.end.saturating_add(prefetch).min(total);
+                requests.push((side, cov.end..new_end));
+            }
+            if new_start != cov.start || new_end != cov.end {
+                self.syntax_coverage[index] = Some(new_start..new_end);
+            }
+        }
+        requests
+    }
+
+    fn missing_syntax_bounds(&self, side: DiffSide, range: Range<usize>) -> Option<(usize, usize)> {
+        let end = range.end.min(self.side_line_count(side));
+        if range.start >= end {
+            return None;
+        }
+        let first = (range.start..end).find(|line| !self.has_syntax_for_line(side, *line))?;
+        let last = (range.start..end)
+            .rev()
+            .find(|line| !self.has_syntax_for_line(side, *line))
+            .unwrap_or(first);
+        Some((first, last))
+    }
+
+    /// 设置决策作用域键（例如「对比标识 + 版本 ID + 路径」）。
+    ///
+    /// 键发生变化时清空当前决策与撤销 / 重做历史，防止同一路径的决策在不同版本或对比之间
+    /// 泄漏；返回作用域键是否发生变化。
+    pub fn set_decision_scope(&mut self, scope: Option<String>) -> bool {
+        if self.decision_scope == scope {
+            return false;
+        }
+        self.decision_scope = scope;
+        self.decisions.clear();
+        true
+    }
+
+    /// 当前决策作用域键；未设置时为 `None`。
+    pub fn decision_scope(&self) -> Option<&str> {
+        self.decision_scope.as_deref()
+    }
+
+    /// 清除决策作用域键（若与当前不同则同时清空当前决策）。
+    pub fn clear_decision_scope(&mut self) -> bool {
+        self.set_decision_scope(None)
+    }
+
+    /// 丢弃当前 Diff 中不存在的 Hunk 决策（例如切换版本或重算选项后）；返回移除数量。
+    ///
+    /// 撤销 / 重做历史中涉及被移除 Hunk 的项也会一并丢弃。
+    pub fn prune_decisions_to_current_diff(&mut self) -> usize {
+        let Some(diff) = self.diff.as_ref() else {
+            let removed = self.decisions.decided_count();
+            self.decisions.clear();
+            return removed;
+        };
+        let valid: BTreeSet<&str> = diff.hunks.iter().map(|hunk| hunk.id.as_str()).collect();
+        self.decisions
+            .retain(|hunk_id| valid.contains(hunk_id))
+            .len()
+    }
+
+    /// 当前 Diff 中已接受的稳定 Hunk ID（只包含当前 Diff 实际存在的 hunk）。
+    pub fn accepted_hunk_ids(&self) -> Vec<String> {
+        let Some(diff) = self.diff.as_ref() else {
+            return Vec::new();
+        };
+        diff.hunks
+            .iter()
+            .filter(|hunk| self.decisions.decision(&hunk.id) == HunkDecision::Accepted)
+            .map(|hunk| hunk.id.clone())
+            .collect()
     }
 
     /// 设置宿主提供的行级批注标记表。
@@ -2470,5 +2911,187 @@ mod tests {
             Some(2),
             "unified row should point at new line 2"
         );
+    }
+
+    #[test]
+    fn rq_03_decisions_are_scoped_and_pruned_to_current_diff() {
+        let old: String = (1..=40).map(|i| format!("line {i}\n")).collect();
+        let mut lines: Vec<String> = (1..=40).map(|i| format!("line {i}")).collect();
+        lines[4] = "line 5 changed".to_string();
+        lines[25] = "line 26 changed".to_string();
+        let new = lines.join("\n") + "\n";
+        let (diff, left, right) = diff_files(&old, &new);
+        let path = "src/lib.rs";
+        let scope_a = "comparison:Original<->A|version:A|path:src/lib.rs";
+        let scope_b = "comparison:Original<->B|version:B|path:src/lib.rs";
+        let mut model = DiffViewModel::new();
+        model.set_diff_scoped(
+            diff,
+            Arc::clone(&left),
+            Arc::clone(&right),
+            "Original",
+            "A",
+            path,
+            Some(scope_a),
+        );
+        assert_eq!(model.decision_scope(), Some(scope_a));
+        let hunk_id = model
+            .diff()
+            .and_then(|diff| diff.hunks.first())
+            .map(|hunk| hunk.id.clone())
+            .expect("first hunk");
+        model
+            .set_hunk_decision(&hunk_id, HunkDecision::Accepted)
+            .expect("accept in A");
+        assert_eq!(model.accepted_hunk_ids(), vec![hunk_id.clone()]);
+        assert_eq!(model.hunk_decision(0), HunkDecision::Accepted);
+
+        // 同一路径但不同版本作用域：决策被清空，绝不泄漏到版本 B。
+        let (diff_b, left_b, right_b) = diff_files(&old, &new);
+        model.set_diff_scoped(
+            diff_b,
+            left_b,
+            right_b,
+            "Original",
+            "B",
+            path,
+            Some(scope_b),
+        );
+        assert_eq!(model.decision_scope(), Some(scope_b));
+        assert_eq!(model.hunk_decision(0), HunkDecision::Undecided);
+        assert!(model.accepted_hunk_ids().is_empty());
+        assert!(!model.decisions().can_undo());
+
+        // 同一路径同一作用域重算 Diff：保留仍然存在的 hunk 决策，但丢弃不存在的 ID。
+        model
+            .set_hunk_decision(&hunk_id, HunkDecision::Accepted)
+            .expect("accept in B");
+        model
+            .set_hunk_decision("no-such-hunk-id", HunkDecision::Accepted)
+            .expect("ghost decision");
+        let (diff_recompute, left_r, right_r) = diff_files(&old, &new);
+        model.set_diff_scoped(
+            diff_recompute,
+            left_r,
+            right_r,
+            "Original",
+            "B",
+            path,
+            Some(scope_b),
+        );
+        assert_eq!(model.hunk_decision(0), HunkDecision::Accepted);
+        assert_eq!(
+            model.decisions().decision("no-such-hunk-id"),
+            HunkDecision::Undecided
+        );
+        assert_eq!(model.accepted_hunk_ids(), vec![hunk_id]);
+
+        // 修改作用域键同样清空决策（即使不重设 Diff）。
+        assert!(model.set_decision_scope(Some(
+            "comparison:Original<->C|version:C|path:src/lib.rs".into()
+        )));
+        assert_eq!(model.hunk_decision(0), HunkDecision::Undecided);
+        assert!(!model.set_decision_scope(Some(
+            "comparison:Original<->C|version:C|path:src/lib.rs".into()
+        )));
+    }
+
+    #[test]
+    fn pf_1_visible_ranges_and_lazy_syntax_requests() {
+        use rw_diff_engine::{HighlightedDocument, Syntax, SyntaxColor, SyntaxSpan};
+        let old: String = (1..=200)
+            .map(|i| format!("let old_{i}: usize = {i};\n"))
+            .collect();
+        let mut lines: Vec<String> = (1..=200)
+            .map(|i| format!("let new_{i}: usize = {i};"))
+            .collect();
+        lines[10] = "let changed = true;".to_string();
+        let new = lines.join("\n") + "\n";
+        let mut model = model_for(&old, &new);
+
+        // 独立模式：可见行范围按文档行扩展上下 margin 并钳制。
+        let ranges = model.visible_line_ranges(DiffListId::Left, 10..15, 3);
+        assert_eq!(ranges, vec![(DiffSide::Left, 7..18)]);
+        assert_eq!(
+            model.visible_line_ranges(DiffListId::Left, 198..220, 5),
+            vec![(DiffSide::Left, 193..200)]
+        );
+        // 同步模式覆盖两侧可见行。
+        let shared = model.visible_line_ranges(DiffListId::Shared, 0..10, 2);
+        assert_eq!(shared.len(), 2);
+        assert_eq!(shared[0].0, DiffSide::Left);
+        assert_eq!(shared[1].0, DiffSide::Right);
+
+        // 首次请求：两侧各请求 0..32（可见 0..12 + 预取 20），重复调用不重复请求。
+        let first = model.plan_syntax_requests(DiffListId::Shared, 0..10, 2, 20);
+        assert_eq!(
+            first,
+            vec![(DiffSide::Left, 0..32), (DiffSide::Right, 0..32),]
+        );
+        assert!(
+            model
+                .plan_syntax_requests(DiffListId::Shared, 0..10, 2, 20)
+                .is_empty()
+        );
+
+        // 回传懒高亮 span 后，可见行全部命中缓存，不再请求。
+        let span = SyntaxSpan {
+            start: 0,
+            end: 3,
+            foreground: SyntaxColor::new(10, 20, 30),
+            bold: false,
+            italic: false,
+        };
+        model.set_syntax_spans(DiffSide::Left, 0, vec![vec![span]; 32]);
+        model.set_syntax_spans(DiffSide::Right, 0, vec![vec![]; 32]);
+        assert_eq!(model.syntax_spans(DiffSide::Left, 5), &[span]);
+        assert!(model.syntax_spans(DiffSide::Right, 5).is_empty());
+        assert!(
+            model
+                .plan_syntax_requests(DiffListId::Shared, 0..10, 2, 20)
+                .is_empty()
+        );
+
+        // 跳到远处区间：与之前的覆盖不相交，两侧请求带前后预取的新区间。
+        let far = model.plan_syntax_requests(DiffListId::Shared, 100..110, 2, 20);
+        assert_eq!(
+            far,
+            vec![(DiffSide::Left, 78..132), (DiffSide::Right, 78..132),]
+        );
+        assert!(
+            far.iter()
+                .all(|(_, range)| range.start >= 78 && range.end <= 200)
+        );
+
+        // 完整结果被跳过（例如超过旧上限）时仍规划懒高亮；完整结果可用时不再请求。
+        let skipped = HighlightedDocument {
+            syntax: Syntax {
+                name: "Rust".into(),
+                scope: "source.rust".into(),
+            },
+            spans: Vec::new(),
+            total_lines: 200,
+            skipped: true,
+            truncated: false,
+        };
+        model.set_syntax(DiffSide::Left, skipped);
+        assert!(!model.syntax_ready_for_side(DiffSide::Left));
+        model.set_syntax_spans(DiffSide::Left, 0, vec![vec![span]; 32]);
+        assert_eq!(model.syntax_spans(DiffSide::Left, 3), &[span]);
+
+        let full = HighlightedDocument {
+            syntax: Syntax {
+                name: "Rust".into(),
+                scope: "source.rust".into(),
+            },
+            spans: vec![vec![span]; 200],
+            total_lines: 200,
+            skipped: false,
+            truncated: false,
+        };
+        model.set_syntax(DiffSide::Left, full);
+        assert!(model.syntax_ready_for_side(DiffSide::Left));
+        let requests = model.plan_syntax_requests(DiffListId::Shared, 120..124, 2, 20);
+        assert!(requests.iter().all(|(side, _)| *side != DiffSide::Left));
     }
 }

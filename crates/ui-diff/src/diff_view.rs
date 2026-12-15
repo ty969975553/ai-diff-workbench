@@ -21,11 +21,14 @@ use gpui::{
     UniformListScrollHandle, WeakEntity, Window, canvas, div, point, px, uniform_list,
 };
 use gpui_kit::component::ActiveTheme as _;
-use rw_diff_engine::{DiffOptions, FileDiff, HighlightedDocument, InlineMode, TextDocument};
+use rw_diff_engine::{
+    DiffOptions, FileDiff, HighlightedDocument, InlineMode, SyntaxSpan, TextDocument,
+};
 
 use crate::decisions::{HunkDecision, HunkDecisionChange};
 use crate::diff_model::{
-    DiffDisplayMode, DiffListId, DiffSide, DiffViewModel, DiffViewStatus, LineRange, LineSelection,
+    DEFAULT_SYNTAX_PREFETCH_LINES, DEFAULT_SYNTAX_VIEWPORT_MARGIN_LINES, DiffDisplayMode,
+    DiffListId, DiffSide, DiffViewModel, DiffViewStatus, LineRange, LineSelection,
 };
 use crate::diff_render::{self, DiffLayout, DiffTheme, RowRenderEnv};
 use crate::model::{row_height_px, top_row_for_offset};
@@ -113,6 +116,20 @@ pub enum DiffViewEvent {
     },
 }
 
+/// DiffView 向宿主发出的视口懒语法高亮请求（独立事件类型，保持既有 [`DiffViewEvent`] 兼容）。
+///
+/// 宿主收到后应在后台用 `rw_diff_engine::IncrementalHighlighter` 计算指定侧
+/// `[start_line, end_line)` 的逐行 span，并调用 [`DiffView::set_syntax_spans`] 回传。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SyntaxRangeRequested {
+    /// 需要高亮的代码侧。
+    pub side: DiffSide,
+    /// 起始行下标（0 开始，包含）。
+    pub start_line: usize,
+    /// 结束行下标（0 开始，不包含）。
+    pub end_line: usize,
+}
+
 /// 双栏 / 独立 / Unified Diff Viewer 视图（GPUI Entity）。
 pub struct DiffView {
     focus_handle: FocusHandle,
@@ -124,6 +141,7 @@ pub struct DiffView {
     hovered: Option<(DiffListId, usize)>,
     measured_width: f32,
     measured_height: f32,
+    pending_syntax_requests: Vec<(DiffSide, usize, usize)>,
 }
 
 impl DiffView {
@@ -139,6 +157,7 @@ impl DiffView {
             hovered: None,
             measured_width: 0.0,
             measured_height: 0.0,
+            pending_syntax_requests: Vec::new(),
         }
     }
 
@@ -168,6 +187,29 @@ impl DiffView {
         self.model
             .set_diff(diff, left, right, left_title, right_title, file_path);
         self.hovered = None;
+        self.pending_syntax_requests.clear();
+        cx.notify();
+    }
+
+    /// 设置完整 Diff 与两侧文档，并指定 hunk 决策作用域键（见 [`DiffViewModel::set_diff_scoped`]）。
+    ///
+    /// 作用域键变化时即使路径相同也会清空旧决策，避免版本 / 对比间的 hunk 决策泄漏。
+    #[allow(clippy::too_many_arguments)]
+    pub fn set_diff_scoped(
+        &mut self,
+        diff: FileDiff,
+        left: Arc<TextDocument>,
+        right: Arc<TextDocument>,
+        left_title: impl Into<String>,
+        right_title: impl Into<String>,
+        file_path: impl Into<String>,
+        scope: Option<&str>,
+        cx: &mut Context<Self>,
+    ) {
+        self.model
+            .set_diff_scoped(diff, left, right, left_title, right_title, file_path, scope);
+        self.hovered = None;
+        self.pending_syntax_requests.clear();
         cx.notify();
     }
 
@@ -175,6 +217,7 @@ impl DiffView {
     pub fn clear(&mut self, cx: &mut Context<Self>) {
         self.model.clear();
         self.hovered = None;
+        self.pending_syntax_requests.clear();
         cx.notify();
     }
 
@@ -182,6 +225,7 @@ impl DiffView {
     pub fn set_loading(&mut self, cx: &mut Context<Self>) {
         self.model.set_loading();
         self.hovered = None;
+        self.pending_syntax_requests.clear();
         cx.notify();
     }
 
@@ -189,6 +233,7 @@ impl DiffView {
     pub fn set_error(&mut self, message: impl Into<String>, cx: &mut Context<Self>) {
         self.model.set_error(message);
         self.hovered = None;
+        self.pending_syntax_requests.clear();
         cx.notify();
     }
 
@@ -200,6 +245,22 @@ impl DiffView {
         cx: &mut Context<Self>,
     ) {
         self.model.set_syntax(side, highlighted);
+        self.pending_syntax_requests
+            .retain(|(pending_side, _, _)| *pending_side != side);
+        cx.notify();
+    }
+
+    /// 注入某一侧一段连续行的增量语法 span（响应 [`SyntaxRangeRequested`] 事件）。
+    ///
+    /// `start_line` 为 0 开始的行下标，`spans[i]` 对应 `start_line + i` 行。
+    pub fn set_syntax_spans(
+        &mut self,
+        side: DiffSide,
+        start_line: usize,
+        spans: Vec<Vec<SyntaxSpan>>,
+        cx: &mut Context<Self>,
+    ) {
+        self.model.set_syntax_spans(side, start_line, spans);
         cx.notify();
     }
 
@@ -750,6 +811,39 @@ impl DiffView {
         }
     }
 
+    /// 根据虚拟列表当前渲染的行范围规划视口懒语法高亮请求并排队。
+    fn collect_syntax_requests(&mut self, list: DiffListId, rows: Range<usize>) {
+        let requests = self.model.plan_syntax_requests(
+            list,
+            rows,
+            DEFAULT_SYNTAX_VIEWPORT_MARGIN_LINES,
+            DEFAULT_SYNTAX_PREFETCH_LINES,
+        );
+        for (side, range) in requests {
+            let entry = (side, range.start, range.end);
+            if !self.pending_syntax_requests.contains(&entry) {
+                self.pending_syntax_requests.push(entry);
+            }
+        }
+    }
+
+    /// 在当前帧结束后发出排队的语法区间请求，避免在渲染过程中同步回调宿主。
+    fn flush_syntax_requests(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.pending_syntax_requests.is_empty() {
+            return;
+        }
+        let requests = std::mem::take(&mut self.pending_syntax_requests);
+        cx.defer_in(window, move |_view, _window, cx| {
+            for (side, start_line, end_line) in requests {
+                cx.emit(SyntaxRangeRequested {
+                    side,
+                    start_line,
+                    end_line,
+                });
+            }
+        });
+    }
+
     fn reset_horizontal_offsets(&mut self) {
         let handles = [
             &self.side_scroll,
@@ -1100,8 +1194,10 @@ impl DiffView {
         let processor = cx.processor(
             move |this: &mut Self,
                   range: Range<usize>,
-                  _window: &mut Window,
+                  window: &mut Window,
                   cx: &mut Context<Self>| {
+                this.collect_syntax_requests(DiffListId::Shared, range.clone());
+                this.flush_syntax_requests(window, cx);
                 let layout = DiffLayout::from_model(&this.model);
                 let env = RowRenderEnv {
                     model: &this.model,
@@ -1169,8 +1265,10 @@ impl DiffView {
         let processor = cx.processor(
             move |this: &mut Self,
                   range: Range<usize>,
-                  _window: &mut Window,
+                  window: &mut Window,
                   cx: &mut Context<Self>| {
+                this.collect_syntax_requests(list_id, range.clone());
+                this.flush_syntax_requests(window, cx);
                 let layout = DiffLayout::from_model(&this.model);
                 let env = RowRenderEnv {
                     model: &this.model,
@@ -1210,8 +1308,10 @@ impl DiffView {
         let processor = cx.processor(
             move |this: &mut Self,
                   range: Range<usize>,
-                  _window: &mut Window,
+                  window: &mut Window,
                   cx: &mut Context<Self>| {
+                this.collect_syntax_requests(DiffListId::Unified, range.clone());
+                this.flush_syntax_requests(window, cx);
                 let layout = DiffLayout::from_model(&this.model);
                 let env = RowRenderEnv {
                     model: &this.model,
@@ -1259,6 +1359,8 @@ impl Focusable for DiffView {
 }
 
 impl EventEmitter<DiffViewEvent> for DiffView {}
+
+impl EventEmitter<SyntaxRangeRequested> for DiffView {}
 
 impl Render for DiffView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {

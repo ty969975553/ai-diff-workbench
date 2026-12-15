@@ -154,6 +154,39 @@ impl HunkDecisionSet {
         self.decisions.iter().map(|(id, d)| (id.as_str(), *d))
     }
 
+    /// 仅保留满足 `keep` 的 hunk 决策，并丢弃涉及被移除 hunk 的撤销 / 重做历史。
+    ///
+    /// 用于切换版本 / 重算 Diff 后清理当前 Diff 中不存在的 Hunk 决策，防止过期决策
+    /// 被渲染或进入 Apply 范围。返回被移除的 `(hunk_id, 原决策)`（按 ID 字典序）。
+    pub fn retain(&mut self, keep: impl Fn(&str) -> bool) -> Vec<(String, HunkDecision)> {
+        let removed: Vec<(String, HunkDecision)> = self
+            .decisions
+            .iter()
+            .filter(|(id, _)| !keep(id.as_str()))
+            .map(|(id, decision)| (id.clone(), *decision))
+            .collect();
+        for (id, _) in &removed {
+            self.decisions.remove(id);
+        }
+        self.undo_stack.retain(|entry| keep(&entry.hunk_id));
+        self.redo_stack.retain(|entry| keep(&entry.hunk_id));
+        removed
+    }
+
+    /// 以给定决策列表覆盖当前集合（清空撤销 / 重做历史）。
+    ///
+    /// `Undecided` 或重复 ID 会被忽略；用于从按作用域保存的决策恢复。
+    pub fn replace_entries(&mut self, entries: &[(String, HunkDecision)]) {
+        self.decisions.clear();
+        self.undo_stack.clear();
+        self.redo_stack.clear();
+        for (hunk_id, decision) in entries {
+            if decision.is_decided() {
+                self.decisions.insert(hunk_id.clone(), *decision);
+            }
+        }
+    }
+
     fn count(&self, decision: HunkDecision) -> usize {
         self.decisions.values().filter(|d| **d == decision).count()
     }
@@ -164,6 +197,93 @@ impl HunkDecisionSet {
         } else {
             self.decisions.insert(hunk_id.to_string(), decision);
         }
+    }
+}
+
+/// 按调用方提供的作用域键隔离的 hunk 决策存储。
+///
+/// 作用域键应包含对比标识、版本 ID 与文件路径（例如 `comparison:Original<->B|version:B|path:src/lib.rs`），
+/// 使同一路径在不同版本 / 对比下的决策互不泄漏（spec §3.2 第 13–14 项、§11、§20.8）。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ScopedHunkDecisionStore {
+    scopes: BTreeMap<String, HunkDecisionSet>,
+}
+
+impl ScopedHunkDecisionStore {
+    /// 创建空存储。
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// 查询某作用域下某个 hunk 的决策；未记录时返回 [`HunkDecision::Undecided`]。
+    pub fn decision(&self, scope: &str, hunk_id: &str) -> HunkDecision {
+        self.scopes
+            .get(scope)
+            .map_or(HunkDecision::Undecided, |set| set.decision(hunk_id))
+    }
+
+    /// 设置某作用域下某个 hunk 的决策；状态确实变化时返回变更结果。
+    pub fn set(
+        &mut self,
+        scope: &str,
+        hunk_id: &str,
+        decision: HunkDecision,
+    ) -> Option<HunkDecisionChange> {
+        self.scopes
+            .entry(scope.to_string())
+            .or_default()
+            .set(hunk_id, decision)
+    }
+
+    /// 接受某作用域下某个 hunk；无变化时返回 `None`。
+    pub fn accept(&mut self, scope: &str, hunk_id: &str) -> Option<HunkDecisionChange> {
+        self.set(scope, hunk_id, HunkDecision::Accepted)
+    }
+
+    /// 拒绝某作用域下某个 hunk；无变化时返回 `None`。
+    pub fn reject(&mut self, scope: &str, hunk_id: &str) -> Option<HunkDecisionChange> {
+        self.set(scope, hunk_id, HunkDecision::Rejected)
+    }
+
+    /// 某作用域的完整决策集合（未记录时为 `None`）。
+    pub fn decisions(&self, scope: &str) -> Option<&HunkDecisionSet> {
+        self.scopes.get(scope)
+    }
+
+    /// 某作用域的已决定条目副本（按 hunk ID 字典序）；未记录时为空。
+    pub fn entries(&self, scope: &str) -> Vec<(String, HunkDecision)> {
+        self.scopes.get(scope).map_or_else(Vec::new, |set| {
+            set.iter()
+                .map(|(id, decision)| (id.to_string(), decision))
+                .collect()
+        })
+    }
+
+    /// 用给定条目覆盖某作用域的决策（清空该作用域的撤销 / 重做历史）。
+    pub fn replace_scope(&mut self, scope: &str, entries: &[(String, HunkDecision)]) {
+        if entries.iter().all(|(_, decision)| !decision.is_decided()) {
+            self.scopes.remove(scope);
+            return;
+        }
+        self.scopes
+            .entry(scope.to_string())
+            .or_default()
+            .replace_entries(entries);
+    }
+
+    /// 移除某作用域的全部决策。
+    pub fn remove_scope(&mut self, scope: &str) -> Option<HunkDecisionSet> {
+        self.scopes.remove(scope)
+    }
+
+    /// 清空全部作用域的决策。
+    pub fn clear(&mut self) {
+        self.scopes.clear();
+    }
+
+    /// 已记录的作用域数量。
+    pub fn scope_count(&self) -> usize {
+        self.scopes.len()
     }
 }
 
@@ -229,5 +349,43 @@ mod tests {
         assert!(!set.can_undo());
         assert!(!set.can_redo());
         assert_eq!(set.decided_count(), 0);
+    }
+
+    #[test]
+    fn retain_drops_absent_hunks_and_their_history() {
+        let mut set = HunkDecisionSet::new();
+        set.accept("keep").expect("accept keep");
+        set.accept("gone").expect("accept gone");
+        let removed = set.retain(|id| id == "keep");
+        assert_eq!(removed, vec![("gone".to_string(), HunkDecision::Accepted)]);
+        assert_eq!(set.decision("gone"), HunkDecision::Undecided);
+        assert_eq!(set.decision("keep"), HunkDecision::Accepted);
+        // 撤销历史中涉及已移除 hunk 的项也被丢弃
+        assert_eq!(set.undo().map(|change| change.hunk_id), Some("keep".into()));
+        assert!(!set.can_undo());
+    }
+
+    #[test]
+    fn rq_03_scoped_store_isolates_versions_and_comparisons() {
+        let scope_a = "comparison:Original<->A|version:A|path:src/lib.rs";
+        let scope_b = "comparison:Original<->B|version:B|path:src/lib.rs";
+        let scope_other_path = "comparison:Original<->A|version:A|path:src/other.rs";
+        let mut store = ScopedHunkDecisionStore::new();
+        store.accept(scope_a, "hunk-same").expect("accept in A");
+        store.reject(scope_b, "hunk-same").expect("reject in B");
+        assert_eq!(store.decision(scope_a, "hunk-same"), HunkDecision::Accepted);
+        assert_eq!(store.decision(scope_b, "hunk-same"), HunkDecision::Rejected);
+        assert_eq!(
+            store.decision(scope_other_path, "hunk-same"),
+            HunkDecision::Undecided
+        );
+        assert!(store.entries(scope_other_path).is_empty());
+        assert_eq!(store.scope_count(), 2);
+
+        store.replace_scope(scope_b, &[]);
+        assert!(store.decisions(scope_b).is_none());
+        assert_eq!(store.decision(scope_a, "hunk-same"), HunkDecision::Accepted);
+        store.remove_scope(scope_a);
+        assert_eq!(store.scope_count(), 0);
     }
 }

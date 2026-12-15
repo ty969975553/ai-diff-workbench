@@ -7,7 +7,10 @@ use std::collections::BTreeMap;
 
 use rw_ai_review::{AnnotationRelation, ValidationIssue};
 use rw_annotation::LineRange;
-use rw_core::{AnchorSide, Annotation, AnnotationId, DecisionKind, ReviewApproval, VersionId};
+use rw_core::{
+    AnchorSide, Annotation, AnnotationId, DecisionKind, ImplementationStatus, ReviewApproval,
+    VersionId,
+};
 
 /// 新建批注的类型（spec §5.2）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -358,4 +361,29 @@ pub enum ReviewPanelEvent {
     ExportPackage,
     /// 请求导入 Agent Result（宿主调用导入流程的钩子按钮）。
     ImportResult,
+}
+
+/// 人工生命周期 / 实现状态操作事件（独立事件类型，保持既有 [`ReviewPanelEvent`] 兼容）。
+///
+/// 面板不修改持久状态，也不调用服务层；宿主订阅 [`ReviewPanelLifecycleEvent`] 后经
+/// `rw-service` / `rw-core` 以人工身份校验并持久化，再调用 `set_data` 回传更新后的数据。
+#[derive(Clone, Debug, PartialEq)]
+pub enum ReviewPanelLifecycleEvent {
+    /// 人工确认解决批注（仅人工；宿主调用领域 `Annotation::resolve` 并持久化）。
+    ResolveAnnotation {
+        /// 目标批注标识。
+        annotation: AnnotationId,
+    },
+    /// 人工重新打开已解决批注（仅人工；宿主调用领域 `Annotation::reopen` 并持久化）。
+    ReopenAnnotation {
+        /// 目标批注标识。
+        annotation: AnnotationId,
+    },
+    /// 人工手动更新实现状态（仅人工；宿主调用领域 `Annotation::update_implementation` 并持久化）。
+    UpdateImplementation {
+        /// 目标批注标识。
+        annotation: AnnotationId,
+        /// 已通过领域状态机校验的目标实现状态（失败 / 跳过原因包含在状态中）。
+        status: ImplementationStatus,
+    },
 }

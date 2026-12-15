@@ -33,6 +33,8 @@ pub struct ModificationPackageRequest<'a> {
     source: &'a dyn SourceProvider,
     created_at: Timestamp,
     context_radius: usize,
+    /// 调用方提供的每个文件的 Original → 版本 Diff 文本（相对路径 → Diff）。
+    file_diffs: BTreeMap<String, String>,
 }
 
 impl<'a> ModificationPackageRequest<'a> {
@@ -60,12 +62,25 @@ impl<'a> ModificationPackageRequest<'a> {
             source,
             created_at,
             context_radius: DEFAULT_CONTEXT_RADIUS,
+            file_diffs: BTreeMap::new(),
         }
     }
 
     /// 设置上下文摘录半径。
     pub const fn with_context_radius(mut self, radius: usize) -> Self {
         self.context_radius = radius;
+        self
+    }
+
+    /// 为指定文件提供 Original 与当前版本之间的 Diff 文本（由调用方计算）。
+    pub fn with_file_diff(mut self, file: impl Into<String>, diff_text: impl Into<String>) -> Self {
+        self.file_diffs.insert(file.into(), diff_text.into());
+        self
+    }
+
+    /// 批量设置每个文件的 Original → 版本 Diff 文本（由调用方计算）。
+    pub fn with_file_diffs(mut self, file_diffs: BTreeMap<String, String>) -> Self {
+        self.file_diffs = file_diffs;
         self
     }
 }
@@ -79,6 +94,8 @@ pub struct AssessmentPackageRequest<'a> {
     source: &'a dyn SourceProvider,
     created_at: Timestamp,
     context_radius: usize,
+    /// 调用方提供的每个文件的 Original → 版本 Diff 文本（相对路径 → Diff）。
+    file_diffs: BTreeMap<String, String>,
 }
 
 impl<'a> AssessmentPackageRequest<'a> {
@@ -100,12 +117,25 @@ impl<'a> AssessmentPackageRequest<'a> {
             source,
             created_at,
             context_radius: DEFAULT_CONTEXT_RADIUS,
+            file_diffs: BTreeMap::new(),
         }
     }
 
     /// 设置上下文摘录半径。
     pub const fn with_context_radius(mut self, radius: usize) -> Self {
         self.context_radius = radius;
+        self
+    }
+
+    /// 为指定文件提供 Original 与当前版本之间的 Diff 文本（由调用方计算）。
+    pub fn with_file_diff(mut self, file: impl Into<String>, diff_text: impl Into<String>) -> Self {
+        self.file_diffs.insert(file.into(), diff_text.into());
+        self
+    }
+
+    /// 批量设置每个文件的 Original → 版本 Diff 文本（由调用方计算）。
+    pub fn with_file_diffs(mut self, file_diffs: BTreeMap<String, String>) -> Self {
+        self.file_diffs = file_diffs;
         self
     }
 }
@@ -209,8 +239,12 @@ pub fn build_review_package(
         )),
         constraints: PackageConstraints::for_modification(&working_directory),
     };
-    let (contexts, _, context_paths) =
-        build_contexts(request.annotations, request.source, request.context_radius);
+    let (contexts, _, context_paths) = build_contexts(
+        request.annotations,
+        request.source,
+        request.context_radius,
+        &request.file_diffs,
+    );
     let prompt = modification_prompt(&manifest, request.annotations, request.plan, &context_paths);
     let review_markdown = render_review_markdown(&ReviewSummaryInput {
         session: request.session,
@@ -251,8 +285,12 @@ pub fn build_assessment_request_package(
         target_version: None,
         constraints: PackageConstraints::for_assessment(),
     };
-    let (contexts, context_map, context_paths) =
-        build_contexts(request.annotations, request.source, request.context_radius);
+    let (contexts, context_map, context_paths) = build_contexts(
+        request.annotations,
+        request.source,
+        request.context_radius,
+        &request.file_diffs,
+    );
     let prompt =
         assessment_request_prompt(&manifest, request.annotations, &context_map, &context_paths);
     let review_markdown = render_review_markdown(&ReviewSummaryInput {
@@ -308,12 +346,20 @@ fn build_contexts(
     annotations: &[Annotation],
     source: &dyn SourceProvider,
     radius: usize,
+    file_diffs: &BTreeMap<String, String>,
 ) -> ContextMaps {
-    let options = ContextOptions::new().with_radius(radius);
     let mut artifacts = Vec::with_capacity(annotations.len());
     let mut contexts = BTreeMap::new();
     let mut paths = BTreeMap::new();
     for annotation in annotations {
+        let file_diff = annotation
+            .target()
+            .file()
+            .and_then(|file| file_diffs.get(file));
+        let mut options = ContextOptions::new().with_radius(radius);
+        if let Some(diff_text) = file_diff {
+            options = options.with_file_diff(diff_text.as_str());
+        }
         let context = build_review_context(annotation, annotations, source, &options);
         let file_name = format!("{CONTEXT_DIR}/{}.md", annotation.id());
         let markdown = format!(

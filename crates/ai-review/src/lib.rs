@@ -54,7 +54,7 @@ pub use schema::{
 pub use validation::{
     InMemorySource, SourceProvider, TestRecord, ValidationCode, ValidationIssue, ValidationReport,
     contains_test_claim, is_safe_relative_path, parse_and_validate, text_contains_any, validate,
-    validate_document,
+    validate_document, validate_document_with_authorization, validate_with_authorization,
 };
 pub use wire::{
     AssessmentDocument, DeclaredRelation, DeclaredRelationKind, Inference, parse_assessment,

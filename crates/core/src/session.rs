@@ -8,8 +8,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::actor::Actor;
 use crate::approval::ReviewApproval;
+use crate::authorization::SessionAuthorization;
 use crate::error::DomainError;
-use crate::ids::{SessionId, VersionId};
+use crate::ids::{AnnotationId, SessionId, VersionId};
 use crate::snapshot::BaseSnapshot;
 use crate::time::Timestamp;
 
@@ -48,6 +49,9 @@ pub struct ReviewSession {
     version_ids: Vec<VersionId>,
     #[serde(default)]
     approval: ReviewApproval,
+    /// Session 级自动执行授权策略；默认所有批注都必须等待人工确认（spec §6.2 A、§8.2）。
+    #[serde(default)]
+    authorization: SessionAuthorization,
     status: SessionStatus,
 }
 
@@ -67,6 +71,7 @@ impl ReviewSession {
             base,
             version_ids: Vec::new(),
             approval: ReviewApproval::new(),
+            authorization: SessionAuthorization::default(),
             status: SessionStatus::Active,
         }
     }
@@ -114,6 +119,45 @@ impl ReviewSession {
     /// 会话状态。
     pub const fn status(&self) -> SessionStatus {
         self.status
+    }
+
+    /// Session 级自动执行授权策略（默认要求人工逐条确认）。
+    pub fn authorization(&self) -> &SessionAuthorization {
+        &self.authorization
+    }
+
+    /// 指定批注是否已被 Session 显式授权自动执行（默认 `false`）。
+    pub fn allows_auto_execution(&self, annotation_id: AnnotationId) -> bool {
+        self.authorization.allows_auto_execution(annotation_id)
+    }
+
+    /// 人工显式授权列出的批注可自动执行（仅人工可设置；覆盖之前的策略）。
+    ///
+    /// 授权列表会去重并排序；授权只影响 `accepted` 评估的 `requires_human_decision = false`
+    /// 与计划推导，不会跳过人工的 Resolve / Approval。
+    pub fn authorize_auto_execution(
+        &mut self,
+        actor: &Actor,
+        annotation_ids: Vec<AnnotationId>,
+        at: Timestamp,
+    ) -> Result<(), DomainError> {
+        actor.require_human("authorize automatic execution")?;
+        let mut annotation_ids = annotation_ids;
+        annotation_ids.sort();
+        annotation_ids.dedup();
+        self.authorization = SessionAuthorization::AutoExecuteAuthorized {
+            annotation_ids,
+            authorized_by: actor.clone(),
+            authorized_at: at,
+        };
+        Ok(())
+    }
+
+    /// 人工取消自动执行授权，恢复“所有批注必须等待人工确认”的默认策略。
+    pub fn require_human_confirmation(&mut self, actor: &Actor) -> Result<(), DomainError> {
+        actor.require_human("reset automatic execution authorization")?;
+        self.authorization = SessionAuthorization::HumanConfirmationRequired;
+        Ok(())
     }
 
     /// 登记一个版本到会话（幂等）。
@@ -233,5 +277,56 @@ mod tests {
         let back: ReviewSession = serde_json::from_str(&json).unwrap();
         assert_eq!(back, session);
         assert_eq!(back.base().original_ref(), "snapshot-working-tree");
+    }
+
+    #[test]
+    fn rm_10_session_authorization_defaults_to_human_confirmation_and_is_human_controlled() {
+        let base = sample_base_snapshot();
+        let mut session = ReviewSession::new(
+            "Review demo",
+            "E:/repo",
+            base,
+            Timestamp::from_unix_millis(1_000),
+        );
+        let agent = Actor::agent("reviewer", None);
+        let alice = Actor::human("alice");
+        let annotation_id = AnnotationId::new();
+        assert!(session.authorization().is_human_confirmation_required());
+        assert!(!session.allows_auto_execution(annotation_id));
+
+        assert!(matches!(
+            session.authorize_auto_execution(
+                &agent,
+                vec![annotation_id],
+                Timestamp::from_unix_millis(2)
+            ),
+            Err(DomainError::ActorNotAllowed { .. })
+        ));
+        session
+            .authorize_auto_execution(
+                &alice,
+                vec![annotation_id, annotation_id],
+                Timestamp::from_unix_millis(2),
+            )
+            .unwrap();
+        assert!(session.allows_auto_execution(annotation_id));
+        assert!(!session.allows_auto_execution(AnnotationId::new()));
+        assert_eq!(
+            session.authorization().authorized_by(),
+            Some(&Actor::human("alice"))
+        );
+        assert_eq!(
+            session.authorization().authorized_annotations(),
+            &[annotation_id]
+        );
+
+        let json = serde_json::to_string(&session).unwrap();
+        let back: ReviewSession = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, session);
+
+        assert!(session.require_human_confirmation(&agent).is_err());
+        session.require_human_confirmation(&alice).unwrap();
+        assert!(session.authorization().is_human_confirmation_required());
+        assert!(!session.allows_auto_execution(annotation_id));
     }
 }

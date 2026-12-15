@@ -8,11 +8,11 @@ use std::path::{Path, PathBuf};
 
 use rw_ai_review::{
     AssessmentDocument, DeclaredRelation, Inference, SourceProvider, TestRecord as AiTestRecord,
-    validate_document,
+    validate_document_with_authorization,
 };
 use rw_core::{
     Actor, AiAssessment, Annotation, AnnotationId, ImplementationStatus, ModificationPlan,
-    SessionId, VersionId,
+    PlanAction, PlanTask, SessionAuthorization, SessionId, VersionId,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -39,6 +39,47 @@ pub struct LoadedPackage {
     pub annotations: Vec<Annotation>,
     /// 修改计划（仅修改代码包）。
     pub plan: Option<ModificationPlan>,
+}
+
+impl LoadedPackage {
+    /// 包内修改计划任务列表（评估请求包或缺失计划时为空）。
+    pub fn plan_tasks(&self) -> &[PlanTask] {
+        self.plan.as_ref().map_or(&[], ModificationPlan::tasks)
+    }
+
+    /// 修改计划的确认人（未确认或评估请求包为 `None`）。
+    pub fn plan_approved_by(&self) -> Option<&Actor> {
+        self.plan.as_ref().and_then(|plan| plan.approved_by())
+    }
+
+    /// 修改计划是否已由人工确认（`approved_by` 必须为 Human）。
+    pub fn plan_is_approved(&self) -> bool {
+        self.plan_approved_by().is_some_and(Actor::is_human)
+    }
+}
+
+/// Agent Result 导入选项。
+///
+/// 默认按“必须人工确认”的 Session 授权策略导入；只有调用方显式传入 Session 授权策略，
+/// 才允许导入 `requires_human_decision = false` 的已授权 `accepted` 评估，或导入未经人工确认
+/// 但全部任务均已授权自动执行的修改计划。
+#[derive(Debug, Clone, Default)]
+pub struct ImportOptions {
+    /// Session 级自动执行授权策略（默认 [`SessionAuthorization::HumanConfirmationRequired`]）。
+    pub authorization: SessionAuthorization,
+}
+
+impl ImportOptions {
+    /// 默认导入选项：必须人工确认。
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// 使用指定 Session 授权策略。
+    pub fn with_authorization(mut self, authorization: SessionAuthorization) -> Self {
+        self.authorization = authorization;
+        self
+    }
 }
 
 /// 导入后应创建的新版本描述（“从目标目录生成新版本”的参数）。
@@ -170,10 +211,26 @@ pub fn load_package(package_dir: &Path) -> Result<LoadedPackage, BridgeError> {
 ///
 /// `source` 为待评估版本的只读代码来源（用于校验评估证据文件与行号）；
 /// 目标工作目录从 `manifest.json` 读取（相对路径按包目录解析）。
+/// 默认要求修改计划已经人工确认、评估等待人工决策；需要 Session 授权自动执行时使用
+/// [`import_agent_result_with_options`]。
 pub fn import_agent_result(
     package_dir: &Path,
     result_path: &Path,
     source: &dyn SourceProvider,
+) -> Result<ImportPlan, BridgeError> {
+    import_agent_result_with_options(package_dir, result_path, source, &ImportOptions::default())
+}
+
+/// 按 [`ImportOptions`]（Session 授权策略）导入一个 Agent Result 文件并返回 [`ImportPlan`]。
+///
+/// 校验修改计划是否由人工确认（除非全部任务均被 Session 显式授权自动执行）、
+/// `changes[]` 是否只对应已确认计划中的 `modify` 任务，以及评估是否满足当前批注状态与
+/// Session 授权策略。
+pub fn import_agent_result_with_options(
+    package_dir: &Path,
+    result_path: &Path,
+    source: &dyn SourceProvider,
+    options: &ImportOptions,
 ) -> Result<ImportPlan, BridgeError> {
     let loaded = load_package(package_dir)?;
     let result_text = read_text(result_path)?;
@@ -183,16 +240,19 @@ pub fn import_agent_result(
     check_result_matches_manifest(&loaded, &result, &mut issues);
     validate_annotation_refs(&loaded, &result, &mut issues);
     validate_package_specific(&loaded, &result, &mut issues);
+    validate_plan_tasks(&loaded, &result, options, &mut issues);
     let mut warnings = result.warnings.clone();
     let (assessments, assessment_warnings) =
-        validate_assessments(&loaded, &result, source, &mut issues);
+        validate_assessments(&loaded, &result, source, options, &mut issues);
     warnings.extend(assessment_warnings);
     if !issues.is_empty() {
         return Err(BridgeError::Rejected(issues));
     }
     let actor = effective_actor(&result);
-    if loaded.plan.as_ref().is_some_and(|plan| !plan.is_approved()) {
-        warnings.push("修改计划尚未经人工确认（approved_by 为空）".to_owned());
+    if loaded.manifest.kind == PackageKind::Modification
+        && loaded.plan.as_ref().is_some_and(|plan| !plan.is_approved())
+    {
+        warnings.push("修改计划尚未经人工确认，按 Session 授权策略自动执行".to_owned());
     }
     if loaded.manifest.kind == PackageKind::Modification && result.modified_files.is_empty() {
         warnings.push("modified_files 为空：Agent 未报告任何文件修改".to_owned());
@@ -416,6 +476,84 @@ fn validate_package_specific(
     }
 }
 
+/// 校验导入的 `changes[]` 是否映射到已确认修改计划中的 `modify` 任务。
+///
+/// - 修改计划必须存在且由人工确认（`approved_by` 为 Human）；未确认计划仅在 Session 显式授权
+///   自动执行且全部任务批注均已授权时才允许；
+/// - 每条变更必须引用计划中的任务；`skip` / `clarify` 任务不允许报告代码修改或实现状态变更。
+fn validate_plan_tasks(
+    loaded: &LoadedPackage,
+    result: &AgentResult,
+    options: &ImportOptions,
+    issues: &mut Vec<ImportIssue>,
+) {
+    if loaded.manifest.kind != PackageKind::Modification {
+        return;
+    }
+    let Some(plan) = loaded.plan.as_ref() else {
+        issues.push(ImportIssue::new(
+            ErrorCode::PlanMismatch,
+            Some(PLAN_FILE.to_owned()),
+            "修改代码包缺少修改计划",
+        ));
+        return;
+    };
+    if let Some(actor) = plan.approved_by()
+        && !actor.is_human()
+    {
+        issues.push(ImportIssue::new(
+            ErrorCode::PlanMismatch,
+            Some("plan.approved_by".to_owned()),
+            "修改计划必须由人工确认（approved_by 必须为 Human）",
+        ));
+        return;
+    }
+    if !plan.is_approved() {
+        let authorized = !plan.tasks().is_empty()
+            && plan.tasks().iter().all(|task| {
+                options
+                    .authorization
+                    .allows_auto_execution(task.annotation_id)
+            });
+        if !authorized {
+            issues.push(ImportIssue::new(
+                ErrorCode::PlanMismatch,
+                Some(PLAN_FILE.to_owned()),
+                "修改计划尚未经人工确认（approved_by 为空），禁止在确认前导入并执行修改",
+            ));
+        }
+    }
+    let tasks: BTreeMap<AnnotationId, &PlanTask> = plan
+        .tasks()
+        .iter()
+        .map(|task| (task.annotation_id, task))
+        .collect();
+    for (index, change) in result.changes.iter().enumerate() {
+        let path = format!("changes[{index}]");
+        match tasks.get(&change.annotation_id) {
+            None => issues.push(ImportIssue::new(
+                ErrorCode::PlanMismatch,
+                Some(format!("{path}.annotation_id")),
+                format!(
+                    "变更引用的批注 {} 不在修改计划任务中",
+                    change.annotation_id
+                ),
+            )),
+            Some(task) => match task.action {
+                PlanAction::Modify => {}
+                PlanAction::Skip { .. } | PlanAction::Clarify => issues.push(ImportIssue::new(
+                    ErrorCode::PlanMismatch,
+                    Some(path),
+                    format!(
+                        "修改计划任务动作为 {}，不允许提交 changes 或推进实现状态（仅 modify 任务允许）",
+                        task.action.as_str()
+                    ),
+                )),
+            },
+        }
+    }
+}
+
 fn validate_assessment_request_result(result: &AgentResult, issues: &mut Vec<ImportIssue>) {
     if !result.modified_files.is_empty() {
         issues.push(ImportIssue::new(
@@ -561,6 +699,7 @@ fn validate_assessments(
     loaded: &LoadedPackage,
     result: &AgentResult,
     source: &dyn SourceProvider,
+    options: &ImportOptions,
     issues: &mut Vec<ImportIssue>,
 ) -> (Vec<AssessmentUpdate>, Vec<String>) {
     let by_id: BTreeMap<AnnotationId, &Annotation> = loaded
@@ -574,7 +713,7 @@ fn validate_assessments(
     let mut seen = BTreeSet::new();
     for (index, document) in result.assessments.iter().enumerate() {
         let path = format!("assessments[{index}]");
-        match validate_one_assessment(document, &by_id, &test_source, &mut seen) {
+        match validate_one_assessment(document, &by_id, &test_source, options, &mut seen) {
             Ok((update, mut item_warnings)) => {
                 warnings.append(&mut item_warnings);
                 updates.push(update);
@@ -592,6 +731,7 @@ fn validate_one_assessment(
     document: &AssessmentDocument,
     by_id: &BTreeMap<AnnotationId, &Annotation>,
     source: &dyn SourceProvider,
+    options: &ImportOptions,
     seen: &mut BTreeSet<AnnotationId>,
 ) -> Result<(AssessmentUpdate, Vec<String>), ImportIssue> {
     let annotation_id = AnnotationId::parse(&document.comment_id).map_err(|_| {
@@ -625,7 +765,9 @@ fn validate_one_assessment(
             "AI 评估的 assessor 必须为 Agent 来源",
         ));
     }
-    let report = validate_document(document, annotation, source);
+    let auto_execute_authorized = options.authorization.allows_auto_execution(annotation.id());
+    let report =
+        validate_document_with_authorization(document, annotation, source, auto_execute_authorized);
     if !report.is_valid() {
         let details = report
             .errors

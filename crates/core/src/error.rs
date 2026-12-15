@@ -73,6 +73,11 @@ pub enum DomainError {
     #[error("invalid modification plan: {0}")]
     InvalidPlan(String),
 
+    /// 人工决策内容非法（例如 Override 指令为空、未确认评估列出的风险、重新评估问题为空）
+    /// 或 AI 评估违反 Session 授权策略（例如未经授权却设置 `requires_human_decision = false`）。
+    #[error("invalid decision or authorization: {0}")]
+    InvalidDecision(String),
+
     /// 引用的版本不在当前会话中。
     #[error("version {0} does not belong to this session")]
     UnknownVersion(VersionId),

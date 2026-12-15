@@ -43,8 +43,9 @@ pub use export::{
     export_assessment_request_package, export_review_package, write_package,
 };
 pub use import::{
-    AssessmentUpdate, ImplementationUpdate, ImportPlan, LoadedPackage, NewVersionPlan, ReplyUpdate,
-    import_agent_result, load_package,
+    AssessmentUpdate, ImplementationUpdate, ImportOptions, ImportPlan, LoadedPackage,
+    NewVersionPlan, ReplyUpdate, import_agent_result, import_agent_result_with_options,
+    load_package,
 };
 pub use manifest::{
     AnnotationsDocument, BaseSnapshotRef, PackageConstraints, PackageKind, PackageSessionRef,

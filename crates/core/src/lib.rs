@@ -26,6 +26,7 @@ pub mod annotation;
 pub mod approval;
 pub mod assessment;
 pub mod audit;
+pub mod authorization;
 pub mod decision;
 pub mod error;
 pub mod ids;
@@ -38,10 +39,13 @@ pub mod version;
 
 pub use actor::Actor;
 pub use anchor::{AnchorSide, CodeAnchor};
-pub use annotation::{Annotation, AnnotationStatus, AnnotationTarget, ModificationRecord, Reply};
+pub use annotation::{
+    Annotation, AnnotationRevision, AnnotationStatus, AnnotationTarget, ModificationRecord, Reply,
+};
 pub use approval::{ApprovalState, ReviewApproval};
 pub use assessment::{AiAssessment, AssessmentVerdict, Evidence, EvidenceKind};
 pub use audit::AuditEvent;
+pub use authorization::SessionAuthorization;
 pub use decision::{DecisionKind, HumanDecision};
 pub use error::DomainError;
 pub use ids::{AnnotationId, BaseSnapshotId, SessionId, VersionId};

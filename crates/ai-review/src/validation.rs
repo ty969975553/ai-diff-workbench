@@ -33,6 +33,20 @@ pub struct TestRecord {
     pub output_summary: String,
 }
 
+impl TestRecord {
+    /// 记录是否代表实际执行且通过的测试（退出码为 0）。
+    ///
+    /// 失败记录（非 0 退出码）不能用来支撑任何“测试通过 / 已运行测试”声明。
+    pub const fn is_passing(&self) -> bool {
+        self.exit_code == 0
+    }
+
+    /// 记录命令是否看起来像测试/基准命令（用于判断与测试声明的相关性）。
+    pub fn is_test_command(&self) -> bool {
+        command_looks_like_test(&self.command)
+    }
+}
+
 /// 只读代码来源：为证据校验与上下文构建提供指定版本的文本行。
 ///
 /// 路径参数是已通过 [`is_safe_relative_path`] 检查的相对路径（`/` 分隔）。
@@ -95,7 +109,7 @@ impl InMemorySource {
         self
     }
 
-    /// 添加测试记录（链式）；有任何记录后，“已执行测试”的声明不再报错。
+    /// 添加测试记录（链式）；只有实际执行、通过且与声明相关的记录才能支撑测试声明。
     pub fn with_test_records(mut self, records: Vec<TestRecord>) -> Self {
         self.test_records = records;
         self
@@ -168,6 +182,8 @@ pub enum ValidationCode {
     PlannedChangeOnClarification,
     /// 仅接受结论允许 `requires_human_decision = false`。
     HumanDecisionRequired,
+    /// 批注已形成人工确认指令（AgreeWithAi / Override）或处于不能重新评估的状态，禁止追加评估。
+    AssessmentNotAllowed,
     /// 声称已执行测试/基准，但没有附加测试记录（禁止伪造测试结果）。
     UnverifiedTestClaim,
     /// 驳回理由只涉及代码风格/个人偏好（启发式，政策上无效）。
@@ -221,6 +237,7 @@ impl ValidationCode {
             Self::EmptyPlannedChange => "empty_planned_change",
             Self::PlannedChangeOnClarification => "planned_change_on_clarification",
             Self::HumanDecisionRequired => "human_decision_required",
+            Self::AssessmentNotAllowed => "assessment_not_allowed",
             Self::UnverifiedTestClaim => "unverified_test_claim",
             Self::StyleOnlyRejection => "style_only_rejection",
             Self::PartialReasoningUnclear => "partial_reasoning_unclear",
@@ -533,7 +550,26 @@ pub fn validate(
     annotation: &Annotation,
     source: &dyn SourceProvider,
 ) -> ValidationReport {
-    validate_inner(assessment, annotation, source, None)
+    validate_with_authorization(assessment, annotation, source, false)
+}
+
+/// 按 Session 授权策略校验核心 [`AiAssessment`]。
+///
+/// `auto_execute_authorized` 表示 Session 是否已显式授权对该批注自动执行；默认（`false`）要求
+/// `requires_human_decision = true`。只有 `accepted` 且显式授权时才允许 `false`（spec §6.2 A）。
+pub fn validate_with_authorization(
+    assessment: &AiAssessment,
+    annotation: &Annotation,
+    source: &dyn SourceProvider,
+    auto_execute_authorized: bool,
+) -> ValidationReport {
+    validate_inner(
+        assessment,
+        annotation,
+        source,
+        None,
+        auto_execute_authorized,
+    )
 }
 
 /// 校验完整评估文档（核心评估 + `planned_changes` / `inferences` / `relations` /
@@ -541,12 +577,30 @@ pub fn validate(
 ///
 /// 推荐导入流程：`parse_assessment_document` → `validate_document` → 有效时把
 /// `document.assessment` 交给 `Annotation::add_assessment`。
+/// 默认按“必须人工确认”的授权策略校验（`requires_human_decision = false` 会被拒绝）。
 pub fn validate_document(
     document: &AssessmentDocument,
     annotation: &Annotation,
     source: &dyn SourceProvider,
 ) -> ValidationReport {
-    validate_inner(&document.assessment, annotation, source, Some(document))
+    validate_document_with_authorization(document, annotation, source, false)
+}
+
+/// 按 Session 授权策略校验完整评估文档（`auto_execute_authorized` 语义同
+/// [`validate_with_authorization`]）。
+pub fn validate_document_with_authorization(
+    document: &AssessmentDocument,
+    annotation: &Annotation,
+    source: &dyn SourceProvider,
+    auto_execute_authorized: bool,
+) -> ValidationReport {
+    validate_inner(
+        &document.assessment,
+        annotation,
+        source,
+        Some(document),
+        auto_execute_authorized,
+    )
 }
 
 /// 严格解析评估文档并立即执行完整校验（`parse_assessment_document` + `validate_document`）。
@@ -568,9 +622,11 @@ fn validate_inner(
     annotation: &Annotation,
     source: &dyn SourceProvider,
     document: Option<&AssessmentDocument>,
+    auto_execute_authorized: bool,
 ) -> ValidationReport {
     let mut report = ValidationReport::new();
-    check_basics(assessment, &mut report);
+    check_annotation_state(annotation, &mut report);
+    check_basics(assessment, auto_execute_authorized, &mut report);
     check_evidence(assessment, annotation.version_id(), source, &mut report);
     check_verdict_fields(assessment, document, &mut report);
     if let Some(document) = document {
@@ -581,7 +637,21 @@ fn validate_inner(
     report
 }
 
-fn check_basics(assessment: &AiAssessment, report: &mut ValidationReport) {
+fn check_annotation_state(annotation: &Annotation, report: &mut ValidationReport) {
+    if !annotation.can_accept_new_assessment() {
+        report.push_error(
+            ValidationCode::AssessmentNotAllowed,
+            "批注已有人工确认决策或处于不可重新评估的状态，禁止追加 AI 评估；需人工先请求重新评估或修改批注",
+            None,
+        );
+    }
+}
+
+fn check_basics(
+    assessment: &AiAssessment,
+    auto_execute_authorized: bool,
+    report: &mut ValidationReport,
+) {
     if let Err(DomainError::InvalidConfidence { .. }) = assessment.validate() {
         report.push_error(
             ValidationCode::ConfidenceOutOfRange,
@@ -606,12 +676,20 @@ fn check_basics(assessment: &AiAssessment, report: &mut ValidationReport) {
             Some("reasoning_summary"),
         );
     }
-    if assessment.verdict != AssessmentVerdict::Accepted && !assessment.requires_human_decision {
-        report.push_error(
-            ValidationCode::HumanDecisionRequired,
-            "只有 accepted 结论允许 requires_human_decision = false",
-            Some("requires_human_decision"),
-        );
+    if !assessment.requires_human_decision {
+        if assessment.verdict != AssessmentVerdict::Accepted {
+            report.push_error(
+                ValidationCode::HumanDecisionRequired,
+                "只有 accepted 结论允许 requires_human_decision = false",
+                Some("requires_human_decision"),
+            );
+        } else if !auto_execute_authorized {
+            report.push_error(
+                ValidationCode::HumanDecisionRequired,
+                "requires_human_decision = false 需要 Session 显式授权自动执行该批注；默认必须等待人工确认",
+                Some("requires_human_decision"),
+            );
+        }
     }
 }
 
@@ -944,9 +1022,7 @@ fn check_test_claims(
     source: &dyn SourceProvider,
     report: &mut ValidationReport,
 ) {
-    if !source.test_records().is_empty() {
-        return;
-    }
+    let records = source.test_records();
     let mut texts: Vec<(&str, &str)> = vec![
         ("reasoning_summary", assessment.reasoning_summary.as_str()),
         ("intent", assessment.intent.as_str()),
@@ -955,35 +1031,135 @@ fn check_test_claims(
         texts.push(("alternative", alternative));
     }
     for (index, risk) in assessment.risks.iter().enumerate() {
-        if contains_test_claim(risk) {
+        if contains_test_claim(risk) && !claim_supported_by_records(risk, records) {
             report.push_error(
                 ValidationCode::UnverifiedTestClaim,
-                "声称已执行测试/基准，但没有附加测试记录（禁止伪造测试结果）",
+                "声称已执行测试/基准并通过，但没有与之匹配的已执行且通过的测试记录（禁止伪造测试结果）",
                 Some(&format!("risks[{index}]")),
             );
             return;
         }
     }
     for (index, item) in assessment.evidence.iter().enumerate() {
-        if contains_test_claim(&item.description) {
+        if contains_test_claim(&item.description)
+            && !claim_supported_by_records(&item.description, records)
+        {
             report.push_error(
                 ValidationCode::UnverifiedTestClaim,
-                "声称已执行测试/基准，但没有附加测试记录（禁止伪造测试结果）",
+                "声称已执行测试/基准并通过，但没有与之匹配的已执行且通过的测试记录（禁止伪造测试结果）",
                 Some(&format!("evidence[{index}].description")),
             );
             return;
         }
     }
     for (field, text) in texts {
-        if contains_test_claim(text) {
+        if contains_test_claim(text) && !claim_supported_by_records(text, records) {
             report.push_error(
                 ValidationCode::UnverifiedTestClaim,
-                "声称已执行测试/基准，但没有附加测试记录（禁止伪造测试结果）",
+                "声称已执行测试/基准并通过，但没有与之匹配的已执行且通过的测试记录（禁止伪造测试结果）",
                 Some(field),
             );
             return;
         }
     }
+}
+
+/// 已知命令名（用于识别声明中明确指定的命令/工具）。
+const KNOWN_TEST_COMMAND_CLI_HINTS: &[&str] = &[
+    "cargo test",
+    "cargo nextest",
+    "cargo bench",
+    "cargo clippy",
+    "cargo check",
+    "cargo build",
+    "pytest",
+    "go test",
+    "npm test",
+    "pnpm test",
+    "yarn test",
+    "dotnet test",
+    "ctest",
+    "jest",
+    "vitest",
+    "mocha",
+    "rspec",
+];
+
+/// 测试/基准命令关键字（用于识别记录命令是否与测试声明相关）。
+const TEST_COMMAND_KEYWORDS: &[&str] = &["test", "spec", "bench", "jest", "mocha", "junit"];
+
+/// 基准/性能测量声明关键词。
+const BENCHMARK_CLAIM_MARKERS: &[&str] =
+    &["基准", "benchmark", "bench", "实测", "measured a speedup"];
+
+fn command_looks_like_test(command: &str) -> bool {
+    let lower = command.to_lowercase();
+    TEST_COMMAND_KEYWORDS
+        .iter()
+        .any(|keyword| lower.contains(keyword))
+}
+
+fn command_looks_like_benchmark(command: &str) -> bool {
+    let lower = command.to_lowercase();
+    ["bench", "基准", "criterion"]
+        .iter()
+        .any(|keyword| lower.contains(keyword))
+}
+
+fn claim_requires_benchmark(claim_text: &str) -> bool {
+    let lower = claim_text.to_lowercase();
+    if !BENCHMARK_CLAIM_MARKERS
+        .iter()
+        .any(|marker| lower.contains(marker))
+    {
+        return false;
+    }
+    let mut stripped = lower;
+    for marker in [
+        "基准测试",
+        "基准",
+        "benchmark",
+        "bench",
+        "实测",
+        "measured a speedup",
+    ] {
+        stripped = stripped.replace(marker, " ");
+    }
+    !contains_test_claim(&stripped)
+}
+
+fn claimed_commands(claim_text: &str) -> Vec<&'static str> {
+    let lower = claim_text.to_lowercase();
+    KNOWN_TEST_COMMAND_CLI_HINTS
+        .iter()
+        .copied()
+        .filter(|command| lower.contains(command))
+        .collect()
+}
+
+/// 是否存在**实际执行、通过且与声明相关**的测试记录支撑该声明。
+///
+/// - 失败记录（`exit_code != 0`）永远不能支撑“测试通过/已运行测试”；
+/// - 声明中明确提到命令（如 `cargo test`）时，记录命令必须包含该命令；
+/// - 未明确命令时，记录命令必须看起来是测试/基准命令（而不是无关的普通构建/脚本）。
+fn claim_supported_by_records(claim_text: &str, records: &[TestRecord]) -> bool {
+    let claimed = claimed_commands(claim_text);
+    let benchmark_only = claimed.is_empty() && claim_requires_benchmark(claim_text);
+    records
+        .iter()
+        .filter(|record| record.is_passing())
+        .any(|record| {
+            let command = record.command.to_lowercase();
+            if claimed.is_empty() {
+                if benchmark_only {
+                    command_looks_like_benchmark(&command)
+                } else {
+                    record.is_test_command()
+                }
+            } else {
+                claimed.iter().any(|hint| command.contains(hint))
+            }
+        })
 }
 
 fn check_staleness(
@@ -1427,6 +1603,121 @@ mod tests {
         assert!(!contains_test_claim("未运行测试，仅通过代码阅读判断。"));
         assert!(contains_test_claim("Ran cargo test and tests passed."));
         assert!(!contains_test_claim("未执行测试，不声称测试通过。"));
+    }
+
+    #[test]
+    fn rm_03_failed_or_unrelated_test_records_do_not_satisfy_claims() {
+        let fx = fixture();
+        let mut assessment = base_assessment(AssessmentVerdict::Rejected);
+        assessment.reasoning_summary =
+            "已运行测试，测试通过，所以删除锁是安全的，不存在替代方案。".to_owned();
+
+        let failed = fx.source.clone().with_test_records(vec![TestRecord {
+            command: "cargo test".to_owned(),
+            exit_code: 1,
+            output_summary: "test result: FAILED. 0 passed; 1 failed".to_owned(),
+        }]);
+        let report = validate(&assessment, &fx.annotation, &failed);
+        assert!(
+            report.error_codes().contains(&"unverified_test_claim"),
+            "failed record must not satisfy claim: {:?}",
+            report.error_codes()
+        );
+
+        let unrelated = fx.source.clone().with_test_records(vec![TestRecord {
+            command: "cargo build".to_owned(),
+            exit_code: 0,
+            output_summary: "finished".to_owned(),
+        }]);
+        let report = validate(&assessment, &fx.annotation, &unrelated);
+        assert!(
+            report.error_codes().contains(&"unverified_test_claim"),
+            "unrelated passing record must not satisfy claim: {:?}",
+            report.error_codes()
+        );
+
+        let relevant = fx.source.clone().with_test_records(vec![TestRecord {
+            command: "cargo test -p cache".to_owned(),
+            exit_code: 0,
+            output_summary: "12 passed".to_owned(),
+        }]);
+        let report = validate(&assessment, &fx.annotation, &relevant);
+        assert!(
+            !report.error_codes().contains(&"unverified_test_claim"),
+            "matching passing record should satisfy claim: {:?}",
+            report.error_codes()
+        );
+
+        // 显式声明命令时必须匹配到该命令对应的通过记录。
+        assessment.reasoning_summary =
+            "Ran cargo test and tests passed; no alternative exists.".to_owned();
+        let mismatched = fx.source.clone().with_test_records(vec![TestRecord {
+            command: "pytest -q".to_owned(),
+            exit_code: 0,
+            output_summary: "5 passed".to_owned(),
+        }]);
+        let report = validate(&assessment, &fx.annotation, &mismatched);
+        assert!(report.error_codes().contains(&"unverified_test_claim"));
+
+        // 纯基准声明不能由无关的测试记录支撑。
+        assessment.reasoning_summary = "已运行基准测试，性能提升明显。".to_owned();
+        let report = validate(&assessment, &fx.annotation, &relevant);
+        assert!(report.error_codes().contains(&"unverified_test_claim"));
+        let bench_records = fx.source.clone().with_test_records(vec![TestRecord {
+            command: "cargo bench".to_owned(),
+            exit_code: 0,
+            output_summary: "bench result: ok".to_owned(),
+        }]);
+        let report = validate(&assessment, &fx.annotation, &bench_records);
+        assert!(!report.error_codes().contains(&"unverified_test_claim"));
+    }
+
+    #[test]
+    fn rm_10_accepted_false_requires_explicit_session_authorization() {
+        let fx = fixture();
+        let mut assessment = base_assessment(AssessmentVerdict::Accepted);
+        assessment.requires_human_decision = false;
+        let report = validate(&assessment, &fx.annotation, &fx.source);
+        assert!(
+            report.error_codes().contains(&"human_decision_required"),
+            "default policy must require human confirmation: {:?}",
+            report.error_codes()
+        );
+        let report = validate_with_authorization(&assessment, &fx.annotation, &fx.source, true);
+        assert!(
+            !report.error_codes().contains(&"human_decision_required"),
+            "explicit authorization allows requires_human_decision=false: {:?}",
+            report.error_codes()
+        );
+        assert!(report.is_valid(), "{:?}", report.errors);
+    }
+
+    #[test]
+    fn rm_04_validation_rejects_assessment_after_confirmed_human_decision() {
+        let fx = fixture();
+        let mut annotation = fx.annotation.clone();
+        annotation
+            .add_assessment(
+                &fx.agent,
+                base_assessment(AssessmentVerdict::Rejected),
+                fx.now,
+            )
+            .unwrap();
+        annotation
+            .decide(
+                &Actor::human("alice"),
+                rw_core::DecisionKind::AgreeWithAi,
+                None,
+                fx.now,
+            )
+            .unwrap();
+        let assessment = base_assessment(AssessmentVerdict::Accepted);
+        let report = validate(&assessment, &annotation, &fx.source);
+        assert!(
+            report.error_codes().contains(&"assessment_not_allowed"),
+            "decided annotation must reject new assessment: {:?}",
+            report.error_codes()
+        );
     }
 
     #[test]

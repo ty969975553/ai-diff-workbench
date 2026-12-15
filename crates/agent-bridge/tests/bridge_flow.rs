@@ -2,6 +2,7 @@
 
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -10,8 +11,9 @@ use rw_ai_review::InMemorySource;
 use rw_annotation::create_anchor;
 use rw_core::{
     Actor, AiAssessment, AnchorSide, Annotation, AnnotationTarget, AssessmentVerdict, BaseSnapshot,
-    DecisionKind, Evidence, EvidenceKind, HeadInfo, ModificationPlan, ReviewSession, SessionId,
-    SnapshotLayers, Timestamp, Version, VersionId, VersionParent, VersionSource,
+    DecisionKind, Evidence, EvidenceKind, HeadInfo, ModificationPlan, PlanAction, PlanTask,
+    ReviewSession, SessionAuthorization, SessionId, SnapshotLayers, Timestamp, Version, VersionId,
+    VersionParent, VersionSource,
 };
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -682,11 +684,34 @@ fn normalizes_test_records_and_flags_not_executed() {
     );
 }
 
-fn valid_assessment(scenario: &Scenario) -> Value {
+fn assessment_annotation(scenario: &Scenario) -> Annotation {
+    let human = Actor::human("alice");
+    let lines: Vec<&str> = rw_annotation::split_lines(SOURCE_RS);
+    let anchor = create_anchor(
+        &lines,
+        AnchorSide::Version,
+        1,
+        1,
+        scenario.source_version.id(),
+        "src/network.rs",
+        "sha256:blob",
+    );
+    Annotation::new(
+        scenario.session.id(),
+        scenario.source_version.id(),
+        AnnotationTarget::Line { anchor },
+        "为 load_dashboard 补充文档注释。",
+        &human,
+        ts(30),
+    )
+    .expect("create assessment annotation")
+}
+
+fn valid_assessment(annotation: &Annotation) -> Value {
     json!({
         "schema": "rw.assessment/0.1",
         "assessment_id": "assessment-001",
-        "comment_id": scenario.annotations[0].id().to_string(),
+        "comment_id": annotation.id().to_string(),
         "assessment": "accepted",
         "confidence": 0.9,
         "intent": "简化网络请求结果处理",
@@ -717,11 +742,17 @@ fn assessment_request_export_and_import() {
     let tmp = TempDir::new().expect("tempdir");
     let scenario = scenario();
     let package_dir = tmp.path().join("pkg-assess");
+    let assessment_annotation = assessment_annotation(&scenario);
+    let annotations = vec![
+        scenario.annotations[0].clone(),
+        scenario.annotations[1].clone(),
+        assessment_annotation.clone(),
+    ];
     let request = AssessmentPackageRequest::new(
         "pkg-assess",
         &scenario.session,
         &scenario.source_version,
-        &scenario.annotations,
+        &annotations,
         &scenario.source,
         ts(2_000),
     );
@@ -755,7 +786,7 @@ fn assessment_request_export_and_import() {
         "deleted_files": [],
         "tests": [],
         "unresolved_items": [],
-        "assessments": [valid_assessment(&scenario)],
+        "assessments": [valid_assessment(&assessment_annotation)],
         "notes": "仅评估，未修改代码"
     });
     let path = write_result(&package_dir, &result);
@@ -766,7 +797,7 @@ fn assessment_request_export_and_import() {
     assert_eq!(plan.assessments.len(), 1);
     assert_eq!(
         plan.assessments[0].annotation_id,
-        scenario.annotations[0].id()
+        assessment_annotation.id()
     );
     assert_eq!(
         plan.assessments[0].assessment.verdict,
@@ -780,11 +811,13 @@ fn rejects_invalid_assessments_and_assessment_code_changes() {
     let tmp = TempDir::new().expect("tempdir");
     let scenario = scenario();
     let package_dir = tmp.path().join("pkg-assess");
+    let assessment_annotation = assessment_annotation(&scenario);
+    let annotations = vec![assessment_annotation.clone()];
     let request = AssessmentPackageRequest::new(
         "pkg-assess",
         &scenario.session,
         &scenario.source_version,
-        &scenario.annotations,
+        &annotations,
         &scenario.source,
         ts(2_000),
     );
@@ -799,7 +832,7 @@ fn rejects_invalid_assessments_and_assessment_code_changes() {
         "deleted_files": [],
         "tests": [],
         "unresolved_items": [],
-        "assessments": [valid_assessment(&scenario)]
+        "assessments": [valid_assessment(&assessment_annotation)]
     });
 
     let mut value = base.clone();
@@ -881,4 +914,300 @@ fn package_load_rejects_manifest_and_plan_mismatch() {
         error.has_code(ErrorCode::SchemaUnsupported),
         "error: {error}"
     );
+}
+
+fn export_with_plan(
+    dir: &Path,
+    scenario: &Scenario,
+    package_id: &str,
+    plan: &ModificationPlan,
+) -> PathBuf {
+    let work = dir.join(format!("{package_id}-work"));
+    fs::create_dir_all(work.join("src")).expect("create target work");
+    fs::write(work.join("src/network.rs"), MODIFIED_RS).expect("write target file");
+    let package_dir = dir.join(package_id);
+    let request = ModificationPackageRequest::new(
+        package_id,
+        &scenario.session,
+        &scenario.source_version,
+        &scenario.target_version,
+        &work,
+        &scenario.annotations,
+        plan,
+        &scenario.source,
+        ts(1_000),
+    );
+    export_review_package(&request, &package_dir).expect("export package");
+    package_dir
+}
+
+fn export_assessment_pkg(
+    dir: &Path,
+    scenario: &Scenario,
+    package_id: &str,
+    annotations: &[Annotation],
+) -> PathBuf {
+    let package_dir = dir.join(package_id);
+    let request = AssessmentPackageRequest::new(
+        package_id,
+        &scenario.session,
+        &scenario.source_version,
+        annotations,
+        &scenario.source,
+        ts(2_000),
+    );
+    export_assessment_request_package(&request, &package_dir).expect("export");
+    package_dir
+}
+
+fn assessment_result(
+    package_id: &str,
+    scenario: &Scenario,
+    assessment: Value,
+    tests: Value,
+) -> Value {
+    json!({
+        "schema": AGENT_RESULT_SCHEMA,
+        "package_id": package_id,
+        "session_id": scenario.session.id().to_string(),
+        "source_version": scenario.source_version.id().to_string(),
+        "agent": {"name": "assessor"},
+        "changes": [],
+        "modified_files": [],
+        "deleted_files": [],
+        "tests": tests,
+        "unresolved_items": [],
+        "assessments": [assessment],
+        "notes": "仅评估，未修改代码"
+    })
+}
+
+#[test]
+fn rm_02_import_requires_confirmed_plan_and_matching_tasks() {
+    let tmp = TempDir::new().expect("tempdir");
+    let scenario = scenario();
+    let unapproved = ModificationPlan::from_annotations(
+        scenario.source_version.id(),
+        scenario.target_version.id(),
+        &scenario.annotations,
+    )
+    .expect("derive plan");
+    let package_dir = export_with_plan(tmp.path(), &scenario, "pkg-unapproved", &unapproved);
+    let loaded = load_package(&package_dir).expect("load");
+    assert_eq!(loaded.plan_tasks().len(), 2);
+    assert!(!loaded.plan_is_approved());
+    assert!(loaded.plan_approved_by().is_none());
+    let mut result = base_result(&scenario);
+    result["package_id"] = json!("pkg-unapproved");
+    let path = write_result(&package_dir, &result);
+    expect_code(
+        import_agent_result(&package_dir, &path, &scenario.source),
+        ErrorCode::PlanMismatch,
+    );
+
+    // 显式 Session 授权全部任务后，未确认计划才允许导入。
+    let policy = SessionAuthorization::AutoExecuteAuthorized {
+        annotation_ids: vec![scenario.annotations[0].id(), scenario.annotations[1].id()],
+        authorized_by: Actor::human("alice"),
+        authorized_at: ts(3_000),
+    };
+    let options = ImportOptions::new().with_authorization(policy);
+    let plan = import_agent_result_with_options(&package_dir, &path, &scenario.source, &options)
+        .expect("authorized import");
+    assert!(plan.warnings.iter().any(|item| item.contains("授权")));
+
+    let approved_dir = export_scenario(tmp.path(), &scenario, "pkg-approved")
+        .0
+        .directory;
+    let loaded = load_package(&approved_dir).expect("load approved");
+    assert_eq!(loaded.plan_tasks().len(), 2);
+    assert!(loaded.plan_is_approved());
+    assert_eq!(loaded.plan_approved_by(), Some(&Actor::human("alice")));
+
+    let first = scenario.annotations[0].id();
+    let second = scenario.annotations[1].id();
+    let mut skip_plan =
+        ModificationPlan::builder(scenario.source_version.id(), scenario.target_version.id())
+            .task(PlanTask::modify(first, "合并重复解析逻辑"))
+            .task(PlanTask::skip(second, "人工接受了 AI 的技术驳回"))
+            .build()
+            .expect("build plan");
+    skip_plan.approve(&Actor::human("alice")).expect("approve");
+    let skip_dir = export_with_plan(tmp.path(), &scenario, "pkg-skip-task", &skip_plan);
+    assert_eq!(
+        skip_plan.tasks()[1].action,
+        PlanAction::Skip {
+            reason: "人工接受了 AI 的技术驳回".to_owned()
+        }
+    );
+    let mut result = base_result(&scenario);
+    result["package_id"] = json!("pkg-skip-task");
+    let path = write_result(&skip_dir, &result);
+    expect_code(
+        import_agent_result(&skip_dir, &path, &scenario.source),
+        ErrorCode::PlanMismatch,
+    );
+
+    let mut partial_plan =
+        ModificationPlan::builder(scenario.source_version.id(), scenario.target_version.id())
+            .task(PlanTask::modify(first, "合并重复解析逻辑"))
+            .build()
+            .expect("build partial plan");
+    partial_plan
+        .approve(&Actor::human("alice"))
+        .expect("approve");
+    let partial_dir = export_with_plan(tmp.path(), &scenario, "pkg-partial", &partial_plan);
+    let mut result = base_result(&scenario);
+    result["package_id"] = json!("pkg-partial");
+    let path = write_result(&partial_dir, &result);
+    expect_code(
+        import_agent_result(&partial_dir, &path, &scenario.source),
+        ErrorCode::PlanMismatch,
+    );
+}
+
+#[test]
+fn rm_03_agent_result_failed_tests_do_not_satisfy_claim() {
+    let tmp = TempDir::new().expect("tempdir");
+    let scenario = scenario();
+    let annotation = assessment_annotation(&scenario);
+    let annotations = vec![annotation.clone()];
+    let package_dir = export_assessment_pkg(tmp.path(), &scenario, "pkg-rm03", &annotations);
+    let mut assessment = valid_assessment(&annotation);
+    assessment["reasoning_summary"] =
+        json!("已运行测试，测试通过，接受该批注并修改。无需替代方案。");
+    let failed_tests = json!([
+        {"command": "cargo test", "status": "failed", "exit_code": 1, "output_summary": "test result: FAILED. 0 passed; 1 failed"}
+    ]);
+    let result = assessment_result("pkg-rm03", &scenario, assessment.clone(), failed_tests);
+    let path = write_result(&package_dir, &result);
+    expect_code(
+        import_agent_result(&package_dir, &path, &scenario.source),
+        ErrorCode::AssessmentInvalid,
+    );
+    let unrelated_tests = json!([
+        {"command": "cargo build", "status": "passed", "exit_code": 0, "output_summary": "finished"}
+    ]);
+    let result = assessment_result("pkg-rm03", &scenario, assessment.clone(), unrelated_tests);
+    let path = write_result(&package_dir, &result);
+    expect_code(
+        import_agent_result(&package_dir, &path, &scenario.source),
+        ErrorCode::AssessmentInvalid,
+    );
+    let passing_tests = json!([
+        {"command": "cargo test -p demo", "status": "passed", "exit_code": 0, "output_summary": "5 passed; 0 failed"}
+    ]);
+    let result = assessment_result("pkg-rm03", &scenario, assessment, passing_tests);
+    let path = write_result(&package_dir, &result);
+    import_agent_result(&package_dir, &path, &scenario.source).expect("passing test record");
+}
+
+#[test]
+fn rm_04_agent_result_assessment_after_decision_is_rejected() {
+    let tmp = TempDir::new().expect("tempdir");
+    let scenario = scenario();
+    let annotations = scenario.annotations.clone();
+    let package_dir = export_assessment_pkg(tmp.path(), &scenario, "pkg-rm04", &annotations);
+    let assessment = valid_assessment(&scenario.annotations[0]);
+    let result = assessment_result("pkg-rm04", &scenario, assessment, json!([]));
+    let path = write_result(&package_dir, &result);
+    let error = import_agent_result(&package_dir, &path, &scenario.source).expect_err("rejected");
+    assert!(
+        error.has_code(ErrorCode::AssessmentInvalid),
+        "error: {error}"
+    );
+    assert!(error.to_string().contains("assessment_not_allowed"));
+}
+
+#[test]
+fn rm_06_export_includes_original_version_file_diff() {
+    let tmp = TempDir::new().expect("tempdir");
+    let scenario = scenario();
+    let diff = "--- a/src/network.rs\n+++ b/src/network.rs\n@@ -1,2 +1,2 @@\n-pub async fn load_dashboard\n+pub fn load_dashboard\n";
+    let annotation = assessment_annotation(&scenario);
+    let annotations = vec![annotation.clone()];
+    let package_dir = tmp.path().join("pkg-diff-assess");
+    let request = AssessmentPackageRequest::new(
+        "pkg-diff-assess",
+        &scenario.session,
+        &scenario.source_version,
+        &annotations,
+        &scenario.source,
+        ts(2_000),
+    )
+    .with_file_diff("src/network.rs", diff);
+    let exported = export_assessment_request_package(&request, &package_dir).expect("export");
+    let context = fs::read_to_string(
+        package_dir
+            .join(CONTEXT_DIR)
+            .join(format!("{}.md", annotation.id())),
+    )
+    .expect("read context");
+    assert!(context.contains("文件 Diff 摘要"));
+    assert!(context.contains("pub fn load_dashboard"));
+    let prompt = exported.render_prompt();
+    assert!(prompt.contains("文件 Diff 摘要"));
+    assert!(!prompt.contains("本次未提供该文件的 Diff 摘要"));
+
+    let work = write_target_work(tmp.path());
+    let mod_dir = tmp.path().join("pkg-diff-mod");
+    let mut diffs = BTreeMap::new();
+    diffs.insert("src/network.rs".to_owned(), diff.to_owned());
+    let request = ModificationPackageRequest::new(
+        "pkg-diff-mod",
+        &scenario.session,
+        &scenario.source_version,
+        &scenario.target_version,
+        &work,
+        &scenario.annotations,
+        &scenario.plan,
+        &scenario.source,
+        ts(1_000),
+    )
+    .with_file_diffs(diffs);
+    let exported = export_review_package(&request, &mod_dir).expect("export mod");
+    assert_eq!(exported.package.contexts.len(), scenario.annotations.len());
+    let mut file_contexts = 0;
+    for context in &exported.package.contexts {
+        let annotation = scenario
+            .annotations
+            .iter()
+            .find(|item| item.id() == context.annotation_id)
+            .expect("context annotation");
+        if annotation.target().file() == Some("src/network.rs") {
+            file_contexts += 1;
+            assert!(context.markdown.contains("文件 Diff 摘要"));
+            assert!(context.markdown.contains("pub fn load_dashboard"));
+        } else {
+            assert!(!context.markdown.contains("文件 Diff 摘要"));
+        }
+    }
+    assert_eq!(file_contexts, 1);
+}
+
+#[test]
+fn rm_10_import_requires_authorization_for_no_human_decision() {
+    let tmp = TempDir::new().expect("tempdir");
+    let scenario = scenario();
+    let annotation = assessment_annotation(&scenario);
+    let annotations = vec![annotation.clone()];
+    let package_dir = export_assessment_pkg(tmp.path(), &scenario, "pkg-rm10", &annotations);
+    let mut assessment = valid_assessment(&annotation);
+    assessment["requires_human_decision"] = json!(false);
+    let result = assessment_result("pkg-rm10", &scenario, assessment, json!([]));
+    let path = write_result(&package_dir, &result);
+    expect_code(
+        import_agent_result(&package_dir, &path, &scenario.source),
+        ErrorCode::AssessmentInvalid,
+    );
+    let policy = SessionAuthorization::AutoExecuteAuthorized {
+        annotation_ids: vec![annotation.id()],
+        authorized_by: Actor::human("alice"),
+        authorized_at: ts(3_000),
+    };
+    let options = ImportOptions::new().with_authorization(policy);
+    let plan = import_agent_result_with_options(&package_dir, &path, &scenario.source, &options)
+        .expect("authorized import");
+    assert_eq!(plan.assessments.len(), 1);
+    assert!(!plan.assessments[0].assessment.requires_human_decision);
 }

@@ -205,7 +205,10 @@ impl ModificationPlanBuilder {
 
 /// 从单条批注的人工决策与 AI 评估推导默认计划任务（spec §8.2 推导表）。
 ///
-/// - 未作出人工决策或已解决的批注返回 `Ok(None)`；
+/// - 未作出人工决策的批注：若最近评估为 `Accepted` 且 `requires_human_decision = false`
+///   （只有 Session 显式授权自动执行时才可能），按评估意图推导 `Modify`，避免授权批注被静默跳过；
+///   否则返回 `Ok(None)`；
+/// - 已解决的批注返回 `Ok(None)`；
 /// - 接受 AI 的 `Accepted` -> `Modify`（按 AI 理解的意图）；
 /// - 接受 AI 的 `PartiallyAccepted` -> `Modify`（按 AI 替代方案；缺失时退回意图）；
 /// - 接受 AI 的 `Rejected` -> `Skip`（原因固定为“人工接受了 AI 的技术驳回”）；
@@ -219,7 +222,7 @@ pub fn derive_default_task(annotation: &Annotation) -> Result<Option<PlanTask>, 
         return Ok(None);
     }
     let Some(decision) = annotation.human_decision() else {
-        return Ok(None);
+        return Ok(auto_authorized_task(annotation));
     };
     let task = match &decision.kind {
         DecisionKind::AgreeWithAi => {
@@ -263,6 +266,14 @@ pub fn derive_default_task(annotation: &Annotation) -> Result<Option<PlanTask>, 
         DecisionKind::Defer => PlanTask::skip(annotation.id(), "人工暂不处理"),
     };
     Ok(Some(task))
+}
+
+fn auto_authorized_task(annotation: &Annotation) -> Option<PlanTask> {
+    let assessment = annotation.latest_assessment()?;
+    if assessment.requires_human_decision || assessment.verdict != AssessmentVerdict::Accepted {
+        return None;
+    }
+    Some(PlanTask::modify(annotation.id(), assessment.intent.clone()))
 }
 
 #[cfg(test)]
@@ -380,6 +391,34 @@ mod tests {
                 reason: "人工暂不处理".to_owned()
             }
         );
+    }
+
+    #[test]
+    fn rm_10_authorized_auto_execution_assessment_is_not_silently_skipped_by_plan() {
+        let alice = Actor::human("alice");
+        let agent = Actor::agent("reviewer", None);
+        let mut annotation = Annotation::new(
+            crate::SessionId::new(),
+            VersionId::new(),
+            AnnotationTarget::Global,
+            "已授权自动执行的批注",
+            &alice,
+            ts(1),
+        )
+        .unwrap();
+        let mut auto = assessment(AssessmentVerdict::Accepted);
+        auto.requires_human_decision = false;
+        let policy = crate::SessionAuthorization::AutoExecuteAuthorized {
+            annotation_ids: vec![annotation.id()],
+            authorized_by: alice,
+            authorized_at: ts(2),
+        };
+        annotation
+            .add_assessment_with_authorization(&agent, auto, ts(2), &policy)
+            .unwrap();
+        let task = derive_default_task(&annotation).unwrap().unwrap();
+        assert_eq!(task.action, PlanAction::Modify);
+        assert_eq!(task.description, "按 AI 意图修改");
     }
 
     #[test]

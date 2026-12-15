@@ -20,6 +20,7 @@ rw-ai-review = { path = "crates/ai-review" }
 rw-agent-bridge = { path = "crates/agent-bridge" }
 rw-persistence = { path = "crates/persistence" }
 rw-apply = { path = "crates/apply" }
+rw-service = { path = "crates/service" }
 rw-ui-diff = { path = "crates/ui-diff" }
 rw-ui-review = { path = "crates/ui-review" }
 
@@ -55,10 +56,6 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 
 # --- tests
 tempfile = "3.27"
-
-# --- native file dialog for Ctrl+O (Phase 0). Safe Rust API over Win32 IFileOpenDialog; no WebView/CEF.
-# Default features are Linux-only, so disabled. To be replaced by GPUI's built-in `cx.prompt_for_paths`.
-rfd = { version = "0.17.2", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

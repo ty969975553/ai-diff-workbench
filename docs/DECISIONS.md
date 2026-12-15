@@ -29,6 +29,7 @@
 | D-019 | Release 构建为 Windows GUI 子系统 | Accepted | Phase 0 |
 | D-020 | 开发节奏：先完成全部框架功能，详细测试统一放到最后 | Accepted（用户 2026-12-15 指示） | 全部阶段 |
 | D-021 | 新增 `crates/apply`（`rw-apply`）：唯一写用户工作区的组件 | Accepted | Phase 7（框架先行） |
+| D-022 | 新增 `crates/service`（`rw-service`）：与 GPUI 无关的应用服务层 | Accepted | 框架第 2 轮 |
 
 待用户决定的问题见文末「Open 问题」。
 
@@ -198,6 +199,13 @@
 - **状态**：Accepted（框架阶段实现，Phase 7 完善）
 - **背景**：spec §12 的建议结构中没有 Apply 组件；Apply 不是 Git 操作，而是对用户工作区的文件写入（spec §11）。
 - **决策**：独立 crate `rw-apply` 承担预检、事务写入、回滚、Undo 与 Apply 记录，是全系统唯一写用户工作区的组件，便于安全审计；允许依赖 `rw-core`、`rw-diff-engine`；UI crate 禁止依赖它（由 `tools/check.ps1` 检查）。
+
+## D-022 新增 `crates/service`（`rw-service`）
+
+- **状态**：Accepted（框架第 2 轮）
+- **背景**：spec §12 要求「UI 不直接操作 Git / SQLite」「Git 操作经过安全服务层」。第 1 轮的 `rw-app` 为浏览仓库直接调用了 `rw-git-backend`；会话、快照、批注、评估、Agent 协议、审批与 Apply 需要跨多个 crate 编排，放在 GPUI 应用里既难测试，也违背上述要求。
+- **决策**：新增与 GPUI 无关的 `rw-service`，负责全部业务流程编排（同步 API，供应用在后台线程调用），可依赖所有领域 crate；`rw-ui-diff`、`rw-ui-review` 禁止依赖它（UI 组件只做展示与发出意图）。集成轮完成后，`rw-app` 只通过 `rw-service` 访问 Git、SQLite 与用户工作区，`tools/check.ps1` 随之收紧规则。
+- **好处**：完整闭环（会话 → 版本 → 批注 → 评估 → 决策 → 导出 / 导入 → 审批 → Apply → Undo）可以在不启动 GPUI 的情况下用真实 Git 仓库做端到端测试。
 
 ---
 

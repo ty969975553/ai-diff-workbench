@@ -1,0 +1,1206 @@
+//! 工作台渲染：顶栏、欢迎页、左侧面板（更改 / 历史 / 比较信息）与状态栏。
+//!
+//! 本模块只读取 [`Workbench`] 状态并构造 GPUI 元素；所有状态修改都通过弱实体
+//! 转发回 [`Workbench`] 的方法（与 `rw-ui-diff` 的渲染分离方式一致）。
+
+use gpui::{
+    AnyElement, App, ClickEvent, Context, ElementId, FontWeight, Hsla, InteractiveElement as _,
+    IntoElement, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _,
+    Styled as _, WeakEntity, Window, div, px,
+};
+use gpui_kit::component::resizable::{h_resizable, resizable_panel};
+use gpui_kit::component::status_bar::StatusBar;
+use gpui_kit::component::{ActiveTheme as _, StyledExt as _, Theme, h_flex};
+
+use crate::cli::APP_NAME;
+use crate::repo_model::{
+    CompareScope, LeftSelection, LeftTab, StatusFile, StatusGroup, badge_for_kind,
+};
+use crate::status::{self, StatusBarData};
+use crate::workbench::{PickSlot, RepoState, Workbench, Workspace};
+use rw_git_backend::TreeChange;
+
+/// 从 GPUI Kit 深色主题派生的界面颜色（`Copy`，便于渲染闭包捕获）。
+#[derive(Clone, Copy)]
+struct UiPalette {
+    background: Hsla,
+    foreground: Hsla,
+    title_bar: Hsla,
+    border: Hsla,
+    secondary: Hsla,
+    muted_foreground: Hsla,
+    blue: Hsla,
+    green: Hsla,
+    red: Hsla,
+    yellow: Hsla,
+    sidebar: Hsla,
+    list_hover: Hsla,
+}
+
+impl UiPalette {
+    fn from_theme(theme: &Theme) -> Self {
+        Self {
+            background: theme.background,
+            foreground: theme.foreground,
+            title_bar: theme.title_bar,
+            border: theme.border,
+            secondary: theme.secondary,
+            muted_foreground: theme.muted_foreground,
+            blue: theme.blue,
+            green: theme.green,
+            red: theme.red,
+            yellow: theme.yellow,
+            sidebar: theme.sidebar,
+            list_hover: theme.list_hover,
+        }
+    }
+}
+
+/// 紧凑工具栏按钮（支持激活态与禁用态）。
+#[allow(clippy::too_many_arguments)]
+fn toolbar_button<F>(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    active: bool,
+    enabled: bool,
+    palette: UiPalette,
+    cx: &mut Context<Workbench>,
+    handler: F,
+) -> AnyElement
+where
+    F: Fn(&mut Workbench, &mut Context<Workbench>) + 'static,
+{
+    let bg = if active {
+        palette.blue.opacity(0.35)
+    } else {
+        palette.secondary
+    };
+    let fg = if enabled {
+        palette.foreground
+    } else {
+        palette.muted_foreground.opacity(0.5)
+    };
+    let hover_bg = palette.list_hover;
+    let border = palette.border;
+    let label: SharedString = label.into();
+    let mut element = div()
+        .id(id)
+        .flex_none()
+        .h(px(22.0))
+        .px(px(7.0))
+        .rounded(px(4.0))
+        .flex()
+        .items_center()
+        .text_size(px(11.0))
+        .line_height(px(22.0))
+        .text_color(fg)
+        .bg(bg)
+        .border_1()
+        .border_color(border)
+        .child(label);
+    if enabled {
+        let weak = cx.weak_entity();
+        element = element
+            .cursor_pointer()
+            .hover(move |style| style.bg(hover_bg))
+            .on_click(
+                move |_event: &ClickEvent, _window: &mut Window, cx: &mut App| {
+                    cx.stop_propagation();
+                    let _ = weak.update(cx, |this, cx| handler(this, cx));
+                },
+            );
+    }
+    element.into_any_element()
+}
+
+/// 左侧面板的可点击列表行。
+#[allow(clippy::too_many_arguments)]
+fn list_row<F>(
+    id: impl Into<ElementId>,
+    badge: &'static str,
+    badge_color: Hsla,
+    text: String,
+    sub: Option<String>,
+    selected: bool,
+    palette: UiPalette,
+    cx: &mut Context<Workbench>,
+    handler: F,
+) -> AnyElement
+where
+    F: Fn(&mut Workbench, &mut Context<Workbench>) + 'static,
+{
+    let weak: WeakEntity<Workbench> = cx.weak_entity();
+    let row_bg = if selected {
+        palette.blue.opacity(0.22)
+    } else {
+        palette.sidebar
+    };
+    let hover_bg = palette.list_hover;
+    let mut row = div()
+        .id(id)
+        .flex()
+        .items_center()
+        .gap(px(7.0))
+        .h(px(24.0))
+        .px(px(10.0))
+        .bg(row_bg)
+        .cursor_pointer()
+        .hover(move |style| style.bg(hover_bg))
+        .on_click(
+            move |_event: &ClickEvent, _window: &mut Window, cx: &mut App| {
+                cx.stop_propagation();
+                let _ = weak.update(cx, |this, cx| handler(this, cx));
+            },
+        )
+        .child(
+            div()
+                .flex_none()
+                .w(px(16.0))
+                .h(px(16.0))
+                .rounded(px(3.0))
+                .bg(badge_color.opacity(0.2))
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_size(px(10.0))
+                .text_color(badge_color)
+                .child(badge),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .truncate()
+                .text_size(px(12.0))
+                .text_color(if selected {
+                    palette.foreground
+                } else {
+                    palette.foreground.opacity(0.9)
+                })
+                .child(text),
+        );
+    if let Some(sub) = sub {
+        row = row.child(
+            div()
+                .flex_none()
+                .max_w(px(110.0))
+                .truncate()
+                .text_size(px(10.0))
+                .text_color(palette.muted_foreground)
+                .child(sub),
+        );
+    }
+    row.into_any_element()
+}
+
+/// 分组 / 小节标题。
+fn section_header(text: impl Into<String>, palette: UiPalette) -> AnyElement {
+    div()
+        .px(px(10.0))
+        .pt(px(8.0))
+        .pb(px(3.0))
+        .text_size(px(10.5))
+        .font_semibold()
+        .text_color(palette.muted_foreground)
+        .child(text.into())
+        .into_any_element()
+}
+
+/// 列表中的提示文字（加载中 / 空状态）。
+fn note_text(text: impl Into<String>, palette: UiPalette) -> AnyElement {
+    div()
+        .px(px(12.0))
+        .py(px(6.0))
+        .text_size(px(11.0))
+        .text_color(palette.muted_foreground)
+        .child(text.into())
+        .into_any_element()
+}
+
+/// 顶栏徽标（模式标签）。
+fn top_badge(label: &str, palette: UiPalette) -> AnyElement {
+    div()
+        .flex_none()
+        .px(px(7.0))
+        .py(px(2.0))
+        .rounded(px(4.0))
+        .bg(palette.secondary)
+        .text_color(palette.muted_foreground)
+        .text_size(px(10.5))
+        .font_semibold()
+        .child(label.to_string())
+        .into_any_element()
+}
+
+/// 分隔竖线。
+fn v_sep(palette: UiPalette) -> AnyElement {
+    div()
+        .flex_none()
+        .w(px(1.0))
+        .h(px(18.0))
+        .bg(palette.border)
+        .into_any_element()
+}
+
+/// 徽标颜色。
+fn badge_color(badge: &str, palette: UiPalette) -> Hsla {
+    match badge {
+        "A" => palette.green,
+        "M" => palette.yellow,
+        "D" => palette.red,
+        "R" => palette.blue,
+        _ => palette.muted_foreground,
+    }
+}
+
+impl Workbench {
+    // ---- 顶栏 -------------------------------------------------------------
+
+    fn render_top_bar(&self, cx: &mut Context<Self>) -> AnyElement {
+        let palette = UiPalette::from_theme(cx.theme());
+        match &self.workspace {
+            Workspace::Welcome => {
+                let mut bar = self.top_bar_shell(palette);
+                bar = bar
+                    .child(self.title_text(APP_NAME, palette))
+                    .child(top_badge("欢迎", palette))
+                    .child(div().flex_1())
+                    .child(toolbar_button(
+                        "top-open-repo",
+                        "打开仓库",
+                        false,
+                        true,
+                        palette,
+                        cx,
+                        |this, cx| this.prompt_repository(cx),
+                    ))
+                    .child(toolbar_button(
+                        "top-open-compare",
+                        "比较文件",
+                        false,
+                        true,
+                        palette,
+                        cx,
+                        |this, cx| this.prompt_compare_files(cx),
+                    ));
+                bar.into_any_element()
+            }
+            Workspace::Compare(state) => {
+                let mut bar = self.top_bar_shell(palette);
+                bar = bar
+                    .child(self.title_text(APP_NAME, palette))
+                    .child(top_badge("比较", palette))
+                    .child(div().flex_1())
+                    .child(
+                        div()
+                            .flex_none()
+                            .max_w(px(520.0))
+                            .truncate()
+                            .text_size(px(12.0))
+                            .text_color(palette.foreground)
+                            .child(format!("{} ⇄ {}", state.left_title, state.right_title)),
+                    )
+                    .child(v_sep(palette))
+                    .child(toolbar_button(
+                        "top-open-repo",
+                        "打开仓库",
+                        false,
+                        true,
+                        palette,
+                        cx,
+                        |this, cx| this.prompt_repository(cx),
+                    ))
+                    .child(toolbar_button(
+                        "top-open-compare",
+                        "比较文件",
+                        false,
+                        true,
+                        palette,
+                        cx,
+                        |this, cx| this.prompt_compare_files(cx),
+                    ))
+                    .child(toolbar_button(
+                        "top-refresh",
+                        "刷新 F5",
+                        false,
+                        true,
+                        palette,
+                        cx,
+                        |this, cx| this.refresh(cx),
+                    ))
+                    .child(self.panel_toggle_button(palette, cx));
+                bar.into_any_element()
+            }
+            Workspace::Repo(state) => self.render_repo_top_bar(state, palette, cx),
+        }
+    }
+
+    fn top_bar_shell(&self, palette: UiPalette) -> gpui::Div {
+        h_flex()
+            .h(px(40.0))
+            .w_full()
+            .flex_none()
+            .px(px(12.0))
+            .gap(px(8.0))
+            .items_center()
+            .bg(palette.title_bar)
+            .border_b_1()
+            .border_color(palette.border)
+    }
+
+    fn title_text(&self, text: &str, palette: UiPalette) -> AnyElement {
+        div()
+            .flex_none()
+            .max_w(px(240.0))
+            .truncate()
+            .text_size(px(14.0))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(palette.foreground)
+            .child(text.to_string())
+            .into_any_element()
+    }
+
+    fn panel_toggle_button(&self, palette: UiPalette, cx: &mut Context<Self>) -> AnyElement {
+        let label = if self.left_collapsed {
+            "展开面板"
+        } else {
+            "收起面板"
+        };
+        toolbar_button(
+            "top-toggle-panel",
+            label,
+            self.left_collapsed,
+            true,
+            palette,
+            cx,
+            |this, cx| this.toggle_left_panel(cx),
+        )
+    }
+
+    fn render_repo_top_bar(
+        &self,
+        state: &RepoState,
+        palette: UiPalette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let mut bar = self.top_bar_shell(palette);
+        bar = bar
+            .child(self.title_text(&state.project_name, palette))
+            .child(top_badge("仓库", palette))
+            .child(
+                div()
+                    .flex_none()
+                    .text_size(px(11.0))
+                    .text_color(palette.muted_foreground)
+                    .child(format!("HEAD: {}", self.repo_head_label())),
+            )
+            .child(v_sep(palette));
+        for scope in state.comparison.available_scopes() {
+            let active = state.comparison.scope() == scope;
+            let label = if scope == CompareScope::CommitPair {
+                state.comparison.scope_label()
+            } else {
+                scope.picker_label().to_string()
+            };
+            bar = bar.child(toolbar_button(
+                ("scope-button", scope as u8 as usize),
+                label,
+                active,
+                true,
+                palette,
+                cx,
+                move |this, cx| this.choose_scope(scope, cx),
+            ));
+        }
+        bar.child(div().flex_1())
+            .child(toolbar_button(
+                "top-file-history",
+                "文件历史",
+                false,
+                true,
+                palette,
+                cx,
+                |this, cx| this.request_file_history(cx),
+            ))
+            .child(toolbar_button(
+                "top-refresh",
+                "刷新 F5",
+                false,
+                true,
+                palette,
+                cx,
+                |this, cx| this.refresh(cx),
+            ))
+            .child(self.panel_toggle_button(palette, cx))
+            .child(toolbar_button(
+                "top-open-repo",
+                "打开仓库",
+                false,
+                true,
+                palette,
+                cx,
+                |this, cx| this.prompt_repository(cx),
+            ))
+            .child(toolbar_button(
+                "top-open-compare",
+                "比较文件",
+                false,
+                true,
+                palette,
+                cx,
+                |this, cx| this.prompt_compare_files(cx),
+            ))
+            .into_any_element()
+    }
+
+    // ---- 左侧面板 ---------------------------------------------------------
+
+    fn render_left_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+        let palette = UiPalette::from_theme(cx.theme());
+        let mut panel = div()
+            .id("left-panel")
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(palette.sidebar)
+            .text_color(palette.foreground)
+            .track_focus(&self.panel_focus);
+        panel = match &self.workspace {
+            Workspace::Welcome => {
+                panel.child(note_text("打开仓库或比较文件后在此显示文件列表", palette))
+            }
+            Workspace::Compare(state) => panel
+                .child(section_header("比较文件", palette))
+                .child(self.compare_info_row("左侧", &state.left_title, palette))
+                .child(self.compare_info_row("右侧", &state.right_title, palette))
+                .child(note_text(
+                    "Ctrl+O 重新选择 · F5 刷新 · Ctrl+B 折叠面板",
+                    palette,
+                )),
+            Workspace::Repo(state) => {
+                let tabs = self.render_repo_tabs(state, palette, cx);
+                let body = match state.tab {
+                    LeftTab::Changes => self.render_changes_tab(state, palette, cx),
+                    LeftTab::History => self.render_history_tab(state, palette, cx),
+                };
+                panel.child(tabs).child(body)
+            }
+        };
+        panel.into_any_element()
+    }
+
+    fn compare_info_row(&self, label: &'static str, value: &str, palette: UiPalette) -> AnyElement {
+        h_flex()
+            .gap(px(8.0))
+            .px(px(10.0))
+            .py(px(4.0))
+            .items_center()
+            .child(
+                div()
+                    .flex_none()
+                    .w(px(36.0))
+                    .text_size(px(10.5))
+                    .text_color(palette.muted_foreground)
+                    .child(label),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .truncate()
+                    .text_size(px(12.0))
+                    .child(value.to_string()),
+            )
+            .into_any_element()
+    }
+
+    fn render_repo_tabs(
+        &self,
+        state: &RepoState,
+        palette: UiPalette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let change_count: usize = state.groups.iter().map(|group| group.files.len()).sum();
+        let mut bar = h_flex()
+            .h(px(34.0))
+            .flex_none()
+            .px(px(8.0))
+            .gap(px(4.0))
+            .items_center()
+            .border_b_1()
+            .border_color(palette.border)
+            .child(toolbar_button(
+                "repo-tab-changes",
+                format!("{} {change_count}", LeftTab::Changes.label()),
+                state.tab == LeftTab::Changes,
+                true,
+                palette,
+                cx,
+                |this, cx| this.switch_tab(LeftTab::Changes, cx),
+            ))
+            .child(toolbar_button(
+                "repo-tab-history",
+                format!("{} {}", LeftTab::History.label(), state.log.len()),
+                state.tab == LeftTab::History,
+                true,
+                palette,
+                cx,
+                |this, cx| this.switch_tab(LeftTab::History, cx),
+            ));
+        if state.comparison.picked_a().is_some() || state.comparison.picked_b().is_some() {
+            bar = bar.child(toolbar_button(
+                "repo-tab-clear-picks",
+                "清除 A/B",
+                false,
+                true,
+                palette,
+                cx,
+                |this, cx| this.clear_commit_picks(cx),
+            ));
+        }
+        bar.child(div().flex_1())
+            .child(toolbar_button(
+                "repo-tab-file-history",
+                "文件历史",
+                false,
+                true,
+                palette,
+                cx,
+                |this, cx| this.request_file_history(cx),
+            ))
+            .into_any_element()
+    }
+
+    fn render_changes_tab(
+        &self,
+        state: &RepoState,
+        palette: UiPalette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        if state.groups.is_empty() {
+            return div()
+                .flex_1()
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_size(px(12.0))
+                .text_color(palette.muted_foreground)
+                .child("工作区没有更改")
+                .into_any_element();
+        }
+        let mut children: Vec<AnyElement> = Vec::new();
+        let mut row_index = 0usize;
+        for group in &state.groups {
+            children.push(group_header(group, palette));
+            for file in &group.files {
+                let selected = matches!(
+                    &state.selection,
+                    Some(LeftSelection::ChangeFile { group: selected_group, path })
+                        if *selected_group == group.group && path == &file.path
+                );
+                children.push(self.render_change_row(file, row_index, selected, palette, cx));
+                row_index += 1;
+            }
+        }
+        div()
+            .id("changes-scroll")
+            .flex_1()
+            .min_h(px(0.0))
+            .overflow_y_scroll()
+            .py(px(2.0))
+            .children(children)
+            .into_any_element()
+    }
+
+    fn render_change_row(
+        &self,
+        file: &StatusFile,
+        row_index: usize,
+        selected: bool,
+        palette: UiPalette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let sub = file.renamed_from.as_ref().map(|old| format!("← {old}"));
+        let file_for_click = file.clone();
+        list_row(
+            ("change-row", row_index),
+            file.badge,
+            badge_color(file.badge, palette),
+            file.path.clone(),
+            sub,
+            selected,
+            palette,
+            cx,
+            move |this, cx| this.on_change_file_clicked(file_for_click.clone(), cx),
+        )
+    }
+
+    fn render_history_tab(
+        &self,
+        state: &RepoState,
+        palette: UiPalette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let mut children: Vec<AnyElement> = Vec::new();
+        self.push_file_history_section(state, palette, cx, &mut children);
+        self.push_compare_section(state, palette, cx, &mut children);
+        self.push_selected_commit_section(state, palette, cx, &mut children);
+        children.push(section_header(
+            format!("提交历史（{}）", state.log.len()),
+            palette,
+        ));
+        if state.log.is_empty() {
+            children.push(note_text("没有提交记录", palette));
+        } else {
+            for (index, commit) in state.log.iter().enumerate() {
+                children.push(self.render_commit_row(state, commit, index, palette, cx));
+            }
+        }
+        div()
+            .id("history-scroll")
+            .flex_1()
+            .min_h(px(0.0))
+            .overflow_y_scroll()
+            .py(px(2.0))
+            .children(children)
+            .into_any_element()
+    }
+
+    fn push_file_history_section(
+        &self,
+        state: &RepoState,
+        palette: UiPalette,
+        cx: &mut Context<Self>,
+        children: &mut Vec<AnyElement>,
+    ) {
+        let Some(history) = &state.file_history else {
+            return;
+        };
+        children.push(section_header(
+            format!("文件历史：{}", history.path),
+            palette,
+        ));
+        if history.loading {
+            children.push(note_text("正在读取文件历史…", palette));
+        } else if history.commits.is_empty() {
+            children.push(note_text("该文件没有提交记录", palette));
+        } else {
+            for (index, commit) in history.commits.iter().enumerate() {
+                let selected = matches!(
+                    &state.selection,
+                    Some(LeftSelection::FileHistoryCommit { commit_id }) if commit_id == &commit.id
+                );
+                let commit_for_click = commit.clone();
+                let path_for_click = history.path.clone();
+                children.push(list_row(
+                    ("file-history-row", index),
+                    "H",
+                    palette.blue,
+                    commit.summary.clone(),
+                    Some(commit.short_id.clone()),
+                    selected,
+                    palette,
+                    cx,
+                    move |this, cx| {
+                        this.open_file_history_commit(
+                            commit_for_click.clone(),
+                            path_for_click.clone(),
+                            cx,
+                        );
+                    },
+                ));
+            }
+        }
+        children.push(section_divider(palette));
+    }
+
+    fn push_compare_section(
+        &self,
+        state: &RepoState,
+        palette: UiPalette,
+        cx: &mut Context<Self>,
+        children: &mut Vec<AnyElement>,
+    ) {
+        if state.comparison.scope() != CompareScope::CommitPair {
+            return;
+        }
+        let Some((a, b)) = state.comparison.commit_pair() else {
+            return;
+        };
+        let (a, b) = (a.clone(), b.clone());
+        children.push(section_header(
+            format!("提交 {} ↔ 提交 {} 的变更", a.short_id, b.short_id),
+            palette,
+        ));
+        if state.compare_changes_loading {
+            children.push(note_text("正在比较提交…", palette));
+        } else if state.compare_changes.is_empty() {
+            children.push(note_text("两个提交之间没有文件变更", palette));
+        } else {
+            for (index, change) in state.compare_changes.iter().enumerate() {
+                let selected = matches!(
+                    &state.selection,
+                    Some(LeftSelection::CompareFile { path }) if path == &change.path
+                );
+                let change_for_click = change.clone();
+                let a_for_click = a.clone();
+                let b_for_click = b.clone();
+                children.push(list_row(
+                    ("compare-file-row", index),
+                    badge_for_kind(change.kind),
+                    badge_color(badge_for_kind(change.kind), palette),
+                    change.path.clone(),
+                    change.old_path.clone(),
+                    selected,
+                    palette,
+                    cx,
+                    move |this, cx| {
+                        this.open_compare_file(&a_for_click, &b_for_click, &change_for_click, cx);
+                    },
+                ));
+            }
+        }
+        children.push(section_divider(palette));
+    }
+
+    fn push_selected_commit_section(
+        &self,
+        state: &RepoState,
+        palette: UiPalette,
+        cx: &mut Context<Self>,
+        children: &mut Vec<AnyElement>,
+    ) {
+        let Some(commit) = &state.selected_commit else {
+            return;
+        };
+        children.push(section_header(
+            format!("提交 {}：{}", commit.short_id, commit.summary),
+            palette,
+        ));
+        children.push(note_text(
+            format!("作者：{} <{}>", commit.author_name, commit.author_email),
+            palette,
+        ));
+        if state.commit_changes_loading {
+            children.push(note_text("正在读取提交变更…", palette));
+        } else if state.commit_changes.is_empty() {
+            children.push(note_text("该提交没有文件变更", palette));
+        } else {
+            for (index, change) in state.commit_changes.iter().enumerate() {
+                let selected = matches!(
+                    &state.selection,
+                    Some(LeftSelection::CommitFile { commit_id, path })
+                        if commit_id == &commit.id && path == &change.path
+                );
+                let commit_for_click = commit.clone();
+                children.push(self.render_commit_file_row(
+                    commit_for_click,
+                    change,
+                    index,
+                    selected,
+                    palette,
+                    cx,
+                ));
+            }
+        }
+        children.push(section_divider(palette));
+    }
+
+    fn render_commit_file_row(
+        &self,
+        commit: rw_git_backend::CommitInfo,
+        change: &TreeChange,
+        index: usize,
+        selected: bool,
+        palette: UiPalette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let badge = badge_for_kind(change.kind);
+        let change_for_click = change.clone();
+        let commit_for_click = commit;
+        list_row(
+            ("commit-file-row", index),
+            badge,
+            badge_color(badge, palette),
+            change.path.clone(),
+            change.old_path.clone(),
+            selected,
+            palette,
+            cx,
+            move |this, cx| {
+                this.open_commit_file(&commit_for_click, &change_for_click, cx);
+            },
+        )
+    }
+
+    fn render_commit_row(
+        &self,
+        state: &RepoState,
+        commit: &rw_git_backend::CommitInfo,
+        index: usize,
+        palette: UiPalette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let selected = state
+            .selected_commit
+            .as_ref()
+            .is_some_and(|selected| selected.id == commit.id);
+        let picked_a = state
+            .comparison
+            .picked_a()
+            .is_some_and(|picked| picked.id == commit.id);
+        let picked_b = state
+            .comparison
+            .picked_b()
+            .is_some_and(|picked| picked.id == commit.id);
+        let weak = cx.weak_entity();
+        let commit_for_click = commit.clone();
+        let row_bg = if selected {
+            palette.blue.opacity(0.18)
+        } else {
+            palette.sidebar
+        };
+        let hover_bg = palette.list_hover;
+        let body = div()
+            .id(("commit-row", index))
+            .flex_1()
+            .min_w(px(0.0))
+            .flex()
+            .flex_col()
+            .gap(px(1.0))
+            .py(px(3.0))
+            .cursor_pointer()
+            .on_click(
+                move |_event: &ClickEvent, _window: &mut Window, cx: &mut App| {
+                    cx.stop_propagation();
+                    let _ = weak.update(cx, |this, cx| {
+                        this.select_commit_from_log(commit_for_click.clone(), cx);
+                    });
+                },
+            )
+            .child(
+                h_flex()
+                    .gap(px(5.0))
+                    .items_center()
+                    .child(
+                        div()
+                            .flex_none()
+                            .text_size(px(10.5))
+                            .text_color(palette.blue)
+                            .child(commit.short_id.clone()),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .truncate()
+                            .text_size(px(11.5))
+                            .text_color(palette.foreground)
+                            .child(commit.summary.clone()),
+                    ),
+            )
+            .child(
+                div()
+                    .text_size(px(10.0))
+                    .text_color(palette.muted_foreground)
+                    .truncate()
+                    .child(commit.author_name.clone()),
+            );
+        let commit_for_a = commit.clone();
+        let commit_for_b = commit.clone();
+        div()
+            .id(("commit-row-wrap", index))
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(4.0))
+            .px(px(8.0))
+            .bg(row_bg)
+            .hover(move |style| style.bg(hover_bg))
+            .child(body)
+            .child(toolbar_button(
+                ("pick-a", index),
+                "A",
+                picked_a,
+                true,
+                palette,
+                cx,
+                move |this, cx| this.on_pick_commit(commit_for_a.clone(), PickSlot::A, cx),
+            ))
+            .child(toolbar_button(
+                ("pick-b", index),
+                "B",
+                picked_b,
+                true,
+                palette,
+                cx,
+                move |this, cx| this.on_pick_commit(commit_for_b.clone(), PickSlot::B, cx),
+            ))
+            .into_any_element()
+    }
+
+    // ---- 欢迎页与中间区域 -------------------------------------------------
+
+    fn render_welcome(&self, palette: UiPalette, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(px(14.0))
+            .bg(palette.background)
+            .child(
+                div()
+                    .text_size(px(24.0))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(palette.foreground)
+                    .child(APP_NAME),
+            )
+            .child(
+                div()
+                    .text_size(px(13.0))
+                    .text_color(palette.muted_foreground)
+                    .child("打开 Git 仓库浏览更改与历史，或选择两个文件进行比较"),
+            )
+            .child(
+                h_flex()
+                    .gap(px(10.0))
+                    .child(welcome_button(
+                        "welcome-repo",
+                        "打开仓库",
+                        "Ctrl+Shift+O",
+                        true,
+                        palette,
+                        cx,
+                        |this, cx| this.prompt_repository(cx),
+                    ))
+                    .child(welcome_button(
+                        "welcome-compare",
+                        "比较两个文件",
+                        "Ctrl+O",
+                        false,
+                        palette,
+                        cx,
+                        |this, cx| this.prompt_compare_files(cx),
+                    ))
+                    .child(welcome_button(
+                        "welcome-samples",
+                        "打开示例",
+                        "内置示例对",
+                        false,
+                        palette,
+                        cx,
+                        |this, cx| this.open_samples(cx),
+                    )),
+            )
+            .child(
+                div()
+                    .text_size(px(11.0))
+                    .text_color(palette.muted_foreground)
+                    .child("命令行：review-workbench.exe <目录> 或 review-workbench.exe <left> <right>"),
+            )
+            .into_any_element()
+    }
+
+    // ---- 状态栏 -----------------------------------------------------------
+
+    fn render_status_bar(&self, scale: f32, cx: &mut Context<Self>) -> StatusBar {
+        let gpu_name = self.gpu_name.lock().ok().and_then(|guard| guard.clone());
+        let (file, stats, left_meta, right_meta) = match &self.current {
+            Some(current) => {
+                let stats = self
+                    .diff_view
+                    .read(cx)
+                    .model()
+                    .diff()
+                    .map(|diff| status::stats_text(&diff.stats))
+                    .unwrap_or_else(|| "—".to_string());
+                (
+                    current.path.clone(),
+                    stats,
+                    status::side_meta_text(current.binary, &current.left),
+                    status::side_meta_text(current.binary, &current.right),
+                )
+            }
+            None => (
+                "—".to_string(),
+                "—".to_string(),
+                "—".to_string(),
+                "—".to_string(),
+            ),
+        };
+        let data = StatusBarData {
+            file: &file,
+            stats: &stats,
+            left_meta: &left_meta,
+            right_meta: &right_meta,
+            scale,
+            gpu_name: gpu_name.as_deref(),
+            task: &self.task_state,
+            message: &self.status_message,
+            message_is_error: self.status_is_error,
+        };
+        status::render_status_bar(data, cx.theme())
+    }
+
+    fn render_center(&self, palette: UiPalette, cx: &mut Context<Self>) -> AnyElement {
+        match &self.workspace {
+            Workspace::Welcome => self.render_welcome(palette, cx),
+            Workspace::Compare(_) | Workspace::Repo(_) => div()
+                .size_full()
+                .min_w(px(0.0))
+                .min_h(px(0.0))
+                .child(self.diff_view.clone())
+                .into_any_element(),
+        }
+    }
+}
+
+/// 分组标题（带计数）。
+fn group_header(group: &StatusGroup, palette: UiPalette) -> AnyElement {
+    section_header(format!("{}（{}）", group.label, group.files.len()), palette)
+}
+
+/// 小节分隔线。
+fn section_divider(palette: UiPalette) -> AnyElement {
+    div()
+        .mx(px(8.0))
+        .my(px(4.0))
+        .h(px(1.0))
+        .bg(palette.border)
+        .into_any_element()
+}
+
+/// 欢迎页大按钮。
+#[allow(clippy::too_many_arguments)]
+fn welcome_button<F>(
+    id: &'static str,
+    label: &'static str,
+    hint: &'static str,
+    primary: bool,
+    palette: UiPalette,
+    cx: &mut Context<Workbench>,
+    handler: F,
+) -> AnyElement
+where
+    F: Fn(&mut Workbench, &mut Context<Workbench>) + 'static,
+{
+    let bg = if primary {
+        palette.blue.opacity(0.85)
+    } else {
+        palette.secondary
+    };
+    let hover_bg = palette.list_hover;
+    let weak = cx.weak_entity();
+    div()
+        .id(id)
+        .w(px(190.0))
+        .h(px(54.0))
+        .rounded(px(6.0))
+        .border_1()
+        .border_color(palette.border)
+        .bg(bg)
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(2.0))
+        .cursor_pointer()
+        .hover(move |style| style.bg(hover_bg))
+        .on_click(
+            move |_event: &ClickEvent, _window: &mut Window, cx: &mut App| {
+                cx.stop_propagation();
+                let _ = weak.update(cx, |this, cx| handler(this, cx));
+            },
+        )
+        .child(
+            div()
+                .text_size(px(14.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(palette.foreground)
+                .child(label),
+        )
+        .child(
+            div()
+                .text_size(px(10.5))
+                .text_color(palette.muted_foreground)
+                .child(hint),
+        )
+        .into_any_element()
+}
+
+impl Render for Workbench {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let scale = window.scale_factor();
+        if (scale - self.last_scale_factor).abs() > 0.001 {
+            tracing::info!(
+                target: "workbench",
+                "scale factor changed: {:.2} -> {:.2}",
+                self.last_scale_factor,
+                scale
+            );
+            self.last_scale_factor = scale;
+        }
+        let palette = UiPalette::from_theme(cx.theme());
+        let top_bar = self.render_top_bar(cx);
+        let center = self.render_center(palette, cx);
+        let body = if self.left_collapsed || matches!(self.workspace, Workspace::Welcome) {
+            div()
+                .flex_1()
+                .min_h(px(0.0))
+                .min_w(px(0.0))
+                .w_full()
+                .child(center)
+        } else {
+            let left = self.render_left_panel(cx);
+            div().flex_1().min_h(px(0.0)).min_w(px(0.0)).w_full().child(
+                h_resizable("workbench-split")
+                    .child(
+                        resizable_panel()
+                            .size(px(300.0))
+                            .size_range(px(200.0)..px(640.0))
+                            .child(left),
+                    )
+                    .child(
+                        resizable_panel()
+                            .size_range(px(320.0)..px(2000.0))
+                            .child(center),
+                    ),
+            )
+        };
+        let input_bar = self.input_bar.render(cx);
+        let status_bar = self.render_status_bar(scale, cx);
+        let mut root = div()
+            .id("workbench-root")
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(palette.background)
+            .text_color(palette.foreground)
+            .key_context("Workbench")
+            .track_focus(&self.focus_handle)
+            .on_action(cx.listener(Self::on_quit))
+            .on_action(cx.listener(Self::on_open_compare))
+            .on_action(cx.listener(Self::on_open_repository))
+            .on_action(cx.listener(Self::on_open_samples))
+            .on_action(cx.listener(Self::on_refresh))
+            .on_action(cx.listener(Self::on_toggle_left_panel))
+            .on_action(cx.listener(Self::on_focus_panel))
+            .on_action(cx.listener(Self::on_focus_diff))
+            .on_action(cx.listener(Self::on_open_go_to_line))
+            .on_action(cx.listener(Self::on_open_find))
+            .on_action(cx.listener(Self::on_find_next))
+            .on_action(cx.listener(Self::on_find_previous))
+            .on_action(cx.listener(Self::on_close_input))
+            .on_action(cx.listener(Self::on_increase_font))
+            .on_action(cx.listener(Self::on_decrease_font))
+            .on_action(cx.listener(Self::on_reset_font))
+            .child(top_bar)
+            .child(body);
+        if let Some(input_bar) = input_bar {
+            root = root.child(input_bar);
+        }
+        root.child(status_bar)
+    }
+}

@@ -5,6 +5,15 @@
 
 ## 2026-12-15
 
+### 框架第 1 轮 · 界面轨道完成
+
+- **提交**：`8bddbe5`（Diff 引擎、Git 只读服务、Apply、双栏 Diff Viewer）与本次提交（主程序壳）。
+- **主程序（`rw-app`）**：欢迎页；比较模式（`review-workbench.exe <左> <右>`、Ctrl+O、内置示例）；仓库模式（`review-workbench.exe <目录>`、Ctrl+Shift+O）：左侧「更改」（已暂存 / 未暂存 / 未跟踪 / 冲突，A / M / D / R / U 徽标）与「历史」（提交日志、提交的变更文件、文件历史、提交 A ↔ 提交 B 比较），顶部比较选择（HEAD ↔ 工作区 / HEAD ↔ 暂存区 / 暂存区 ↔ 工作区）；Git 读取、解码、Diff、语法高亮全部在后台执行并按代次丢弃过期结果；文件选择改用 GPUI 内置对话框，移除 `rfd` 依赖。
+- **双栏 Diff Viewer（`rw-ui-diff`）**：同步双栏 / 独立滚动 / Unified；Word / Char / 关闭 行内高亮；显示空白、忽略空白；语法着色；Hunk 导航；悬停操作条（添加批注、接受 / 拒绝 Hunk、复制代码、复制位置）；行范围选择；Hunk 接受 / 拒绝的撤销 / 重做；双侧查找（含中文）。
+- **测试记录**：rw-diff-engine 81（另有 git 对拍测试 148/148 一致，标记为 ignore）、rw-git-backend 14（含「对用户仓库零写入」指纹测试）、rw-apply 13、rw-ui-diff 45、rw-app 35，全部通过；各 crate fmt / clippy `-D warnings` 通过；release 构建成功。
+- **截图**：[仓库模式](screenshots/framework-r1/repo-mode.png)、[比较模式](screenshots/framework-r1/compare-mode.png)、[Diff Viewer](screenshots/framework-r1/diff-view.png)、[独立滚动](screenshots/framework-r1/diff-view-independent.png)、[Unified](screenshots/framework-r1/diff-view-unified.png)。
+- **已知问题（统一测试阶段处理）**：琥珀色行内高亮压在注释文字上可读性差；Diff 视图字号暂不可调（Ctrl+= 仅提示）；语法高亮为整文件后台计算（≤ 2 万行），尚未做视口懒加载与缓存；Hunk 决策只保存在内存；Unified 视图不显示 Hunk 之外的行；PowerShell 无语法高亮（two-face 0.4.5 缺该语法）。
+
 ### 框架第 1 轮 · 领域轨道完成
 
 五个不依赖 GPUI 的 crate 完成并提交；crate 范围门禁全部通过（`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`）。

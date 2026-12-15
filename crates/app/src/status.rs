@@ -1,52 +1,30 @@
 //! 状态栏：纯文本格式化函数（可单元测试）与 GPUI Kit `StatusBar` 渲染。
 //!
-//! 从左到右显示：焦点面板、光标行 / 总行数、编码（含 BOM 标记）、EOL、字号、缩放比例、
-//! GPU 适配器名称（GPUI 日志暴露时）、最后一条消息（查找结果 / 错误）。
-//! 缩放比例每个渲染帧从 `window.scale_factor()` 读取，因此跨显示器移动后会立即更新。
+//! 从左到右显示：当前文件、增删改统计与 Hunk 数量、左右两侧编码与 EOL、缩放比例、
+//! GPU 适配器名称（GPUI 日志暴露时）、后台任务状态；右侧为最后一条消息（查找结果 /
+//! 批注提示 / 错误等）。缩放比例每个渲染帧从 `window.scale_factor()` 读取。
 
 use gpui::{ParentElement as _, Styled as _, div, px};
 use gpui_kit::component::status_bar::StatusBar;
 use gpui_kit::component::{StyledExt as _, Theme};
-use rw_diff_engine::EolStyle;
-use rw_ui_diff::{PaneModel, PaneStatus, eol_label};
+use rw_diff_engine::{DiffStats, EolStyle, TextDocument};
+use rw_ui_diff::eol_label;
 
-/// 光标行 / 总行数文本；没有文档时为 `Ln — / —`。
-pub fn cursor_text(model: &PaneModel) -> String {
-    match (model.has_document(), model.cursor_display_line()) {
-        (true, Some(line)) => format!("Ln {line} / {}", model.line_count()),
-        _ => "Ln — / —".to_string(),
+/// 一侧文档的编码与 EOL 文本（例如 `UTF-8 BOM CRLF`）；二进制文件返回 `二进制`。
+pub(crate) fn side_meta_text(binary: bool, document: &TextDocument) -> String {
+    if binary {
+        return "二进制".to_string();
     }
-}
-
-/// 编码文本（含 BOM 标记）；没有就绪文档时为 `—`。
-pub fn encoding_text(model: &PaneModel) -> String {
-    if !matches!(model.status(), PaneStatus::Ready) {
-        return "—".to_string();
-    }
-    let Some(doc) = model.document() else {
-        return "—".to_string();
-    };
-    let base = doc.encoding().label();
-    if doc.has_bom() {
-        format!("{base} BOM")
+    let encoding = if document.has_bom() {
+        format!("{} BOM", document.encoding().label())
     } else {
-        base.to_string()
-    }
+        document.encoding().label().to_string()
+    };
+    format!("{encoding} {}", eol_style_text(document.eol().style))
 }
 
-/// EOL 风格文本；没有就绪文档时为 `—`。
-pub fn eol_text(model: &PaneModel) -> String {
-    if !matches!(model.status(), PaneStatus::Ready) {
-        return "—".to_string();
-    }
-    match model.document() {
-        Some(doc) => eol_style_text(doc.eol().style).to_string(),
-        None => "—".to_string(),
-    }
-}
-
-/// EOL 枚举到状态栏文本。
-pub fn eol_style_text(style: EolStyle) -> &'static str {
+/// EOL 枚举到显示文本。
+pub(crate) fn eol_style_text(style: EolStyle) -> &'static str {
     if style == EolStyle::None {
         "无换行"
     } else {
@@ -54,31 +32,39 @@ pub fn eol_style_text(style: EolStyle) -> &'static str {
     }
 }
 
-/// 字号文本，例如 `13 px`。
-pub fn font_text(font_size_px: f32) -> String {
-    format!("{} px", font_size_px.round() as i32)
+/// 增删改与 Hunk 统计文本，例如 `+3 -1 ~2 · 4 Hunk`。
+pub(crate) fn stats_text(stats: &DiffStats) -> String {
+    format!(
+        "+{} -{} ~{} · {} Hunk",
+        stats.added, stats.deleted, stats.modified, stats.hunks
+    )
 }
 
 /// 缩放比例文本，例如 `Scale 1.00`。
-pub fn scale_text(scale: f32) -> String {
+pub(crate) fn scale_text(scale: f32) -> String {
     format!("Scale {scale:.2}")
 }
 
 /// GPU 适配器名称文本。
-pub fn gpu_text(gpu_name: Option<&str>) -> String {
+pub(crate) fn gpu_text(gpu_name: Option<&str>) -> String {
     match gpu_name {
         Some(name) if !name.is_empty() => format!("GPU: {name}"),
         _ => "GPU: —".to_string(),
     }
 }
 
+/// 后台任务状态文本。
+pub(crate) fn task_text(task: &str) -> String {
+    format!("任务: {task}")
+}
+
 /// 查找成功定位时的状态消息：`查找 "query"：i/N`。
-pub fn find_progress_text(query: &str, current: usize, total: usize) -> String {
+pub(crate) fn find_progress_text(query: &str, current: usize, total: usize) -> String {
     format!("查找 \"{query}\"：{current}/{total}")
 }
 
 /// 查找无结果时的状态消息。
-pub fn find_missing_text(query: &str) -> String {
+pub(crate) fn find_missing_text(query: &str) -> String {
     if query.is_empty() {
         "请输入查找内容".to_string()
     } else {
@@ -87,24 +73,35 @@ pub fn find_missing_text(query: &str) -> String {
 }
 
 /// 跳转行成功时的状态消息（行号为 1 开始）。
-pub fn go_to_line_text(line: usize) -> String {
+pub(crate) fn go_to_line_text(line: usize) -> String {
     format!("已跳转到第 {line} 行")
 }
 
+/// 状态栏渲染数据。
+pub(crate) struct StatusBarData<'a> {
+    /// 当前 Diff 文件（或占位 `—`）。
+    pub file: &'a str,
+    /// 增删改与 Hunk 统计文本（无 Diff 时为 `—`）。
+    pub stats: &'a str,
+    /// 左侧编码与 EOL 文本。
+    pub left_meta: &'a str,
+    /// 右侧编码与 EOL 文本。
+    pub right_meta: &'a str,
+    /// 当前窗口缩放比例。
+    pub scale: f32,
+    /// GPU 适配器名称。
+    pub gpu_name: Option<&'a str>,
+    /// 后台任务状态（如 `空闲` / `计算 Diff 与语法高亮…`）。
+    pub task: &'a str,
+    /// 最后一条消息。
+    pub message: &'a str,
+    /// 最后一条消息是否为错误 / 警告。
+    pub message_is_error: bool,
+}
+
 /// 构造状态栏元素。
-///
-/// `focused_name` 为 `"LEFT"` 或 `"RIGHT"`；`scale` 为当前渲染帧的 `window.scale_factor()`；
-/// `gpu_name` 来自日志捕获；`message_is_error` 控制最后一条消息的颜色。
-pub fn render_status_bar(
-    model: &PaneModel,
-    focused_name: &str,
-    scale: f32,
-    gpu_name: Option<&str>,
-    message: &str,
-    message_is_error: bool,
-    theme: &Theme,
-) -> StatusBar {
-    let message_color = if message_is_error {
+pub(crate) fn render_status_bar(data: StatusBarData<'_>, theme: &Theme) -> StatusBar {
+    let message_color = if data.message_is_error {
         theme.red
     } else {
         theme.foreground
@@ -115,81 +112,37 @@ pub fn render_status_bar(
                 .px(px(6.0))
                 .py(px(1.0))
                 .rounded(px(3.0))
-                .bg(theme.blue)
-                .text_color(theme.primary_foreground)
-                .text_size(px(10.5))
+                .bg(theme.secondary)
+                .text_color(theme.foreground)
                 .font_semibold()
-                .child(focused_name.to_string()),
+                .child(data.file.to_string()),
         )
-        .left(div().text_color(theme.foreground).child(cursor_text(model)))
-        .left(encoding_text(model))
-        .left(eol_text(model))
-        .left(font_text(model.font_size_px()))
-        .left(scale_text(scale))
-        .left(gpu_text(gpu_name))
-        .right(div().text_color(message_color).child(message.to_string()))
+        .left(div().text_color(theme.green).child(data.stats.to_string()))
+        .left(format!("L: {}", data.left_meta))
+        .left(format!("R: {}", data.right_meta))
+        .left(scale_text(data.scale))
+        .left(gpu_text(data.gpu_name))
+        .left(task_text(data.task))
+        .right(
+            div()
+                .text_color(message_color)
+                .child(data.message.to_string()),
+        )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rw_diff_engine::TextDocument;
 
     #[test]
-    fn cursor_encoding_eol_reflect_model_state() {
-        let mut model = PaneModel::new();
-        assert_eq!(cursor_text(&model), "Ln — / —");
-        assert_eq!(encoding_text(&model), "—");
-        assert_eq!(eol_text(&model), "—");
-
-        model.set_document(TextDocument::from_text("a\nb\nc\n"), "x");
-        assert_eq!(cursor_text(&model), "Ln 1 / 3");
-        model.move_cursor_down();
-        model.move_cursor_down();
-        assert_eq!(cursor_text(&model), "Ln 3 / 3");
-        assert_eq!(encoding_text(&model), "UTF-8");
-        assert_eq!(eol_text(&model), "LF");
-
-        let mut empty = PaneModel::new();
-        empty.set_document(TextDocument::from_text(""), "empty");
-        assert_eq!(cursor_text(&empty), "Ln 0 / 0");
-        assert_eq!(eol_text(&empty), "无换行");
-    }
-
-    #[test]
-    fn encoding_text_marks_bom_and_guessed_encoding() {
-        let mut bom_doc = PaneModel::new();
-        bom_doc.set_document(
-            TextDocument::from_bytes(&[0xEF, 0xBB, 0xBF, b'a', b'\r', b'\n']).unwrap(),
-            "bom.txt",
-        );
-        assert_eq!(encoding_text(&bom_doc), "UTF-8 BOM");
-        assert_eq!(eol_text(&bom_doc), "CRLF");
-
-        let mut gbk = PaneModel::new();
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join("diff-engine")
-            .join("tests")
-            .join("fixtures")
-            .join("gbk_chinese.txt");
-        gbk.set_document(TextDocument::load_file(&path).unwrap(), "gbk.txt");
-        assert_eq!(encoding_text(&gbk), "GB18030/GBK");
-    }
-
-    #[test]
-    fn text_formatters() {
-        assert_eq!(font_text(13.0), "13 px");
-        assert_eq!(font_text(14.6), "15 px");
-        assert_eq!(scale_text(1.0), "Scale 1.00");
-        assert_eq!(scale_text(1.5), "Scale 1.50");
-        assert_eq!(gpu_text(Some("RTX 2060")), "GPU: RTX 2060");
-        assert_eq!(gpu_text(None), "GPU: —");
-        assert_eq!(gpu_text(Some("")), "GPU: —");
-        assert_eq!(find_progress_text("中文", 2, 5), "查找 \"中文\"：2/5");
-        assert!(find_missing_text("abc").contains("abc"));
-        assert!(find_missing_text("").contains("查找"));
-        assert_eq!(go_to_line_text(54321), "已跳转到第 54321 行");
+    fn side_meta_reflects_encoding_eol_and_binary() {
+        let doc = TextDocument::from_text("a\nb\n");
+        assert_eq!(side_meta_text(false, &doc), "UTF-8 LF");
+        let none = TextDocument::from_text("single line");
+        assert_eq!(side_meta_text(false, &none), "UTF-8 无换行");
+        let bom = TextDocument::from_bytes(&[0xEF, 0xBB, 0xBF, b'a', b'\r', b'\n']).unwrap();
+        assert_eq!(side_meta_text(false, &bom), "UTF-8 BOM CRLF");
+        assert_eq!(side_meta_text(true, &doc), "二进制");
     }
 
     #[test]
@@ -199,5 +152,26 @@ mod tests {
         assert_eq!(eol_style_text(EolStyle::CrLf), "CRLF");
         assert_eq!(eol_style_text(EolStyle::Cr), "CR");
         assert_eq!(eol_style_text(EolStyle::Mixed), "混合");
+    }
+
+    #[test]
+    fn stats_and_status_texts() {
+        let stats = DiffStats {
+            added: 3,
+            deleted: 1,
+            modified: 2,
+            hunks: 4,
+        };
+        assert_eq!(stats_text(&stats), "+3 -1 ~2 · 4 Hunk");
+        assert_eq!(scale_text(1.0), "Scale 1.00");
+        assert_eq!(scale_text(1.5), "Scale 1.50");
+        assert_eq!(gpu_text(Some("RTX 2060")), "GPU: RTX 2060");
+        assert_eq!(gpu_text(None), "GPU: —");
+        assert_eq!(gpu_text(Some("")), "GPU: —");
+        assert_eq!(task_text("空闲"), "任务: 空闲");
+        assert_eq!(find_progress_text("中文", 2, 5), "查找 \"中文\"：2/5");
+        assert!(find_missing_text("abc").contains("abc"));
+        assert!(find_missing_text("").contains("查找"));
+        assert_eq!(go_to_line_text(54321), "已跳转到第 54321 行");
     }
 }

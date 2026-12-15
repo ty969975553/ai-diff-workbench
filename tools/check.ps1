@@ -150,6 +150,7 @@ function Invoke-StepArch {
         'rw-agent-bridge' = @('rw-core', 'rw-annotation', 'rw-ai-review')
         'rw-persistence'  = @('rw-core')
         'rw-apply'        = @('rw-core', 'rw-diff-engine')
+        'rw-service'      = @('rw-core', 'rw-diff-engine', 'rw-git-backend', 'rw-annotation', 'rw-ai-review', 'rw-agent-bridge', 'rw-persistence', 'rw-apply')
         'rw-ui-diff'      = @('rw-core', 'rw-diff-engine', 'rw-annotation')
         'rw-ui-review'    = @('rw-core', 'rw-annotation', 'rw-ai-review')
         'rw-app'          = @('*')
@@ -157,7 +158,7 @@ function Invoke-StepArch {
     $gpuiAllowed = @('rw-app', 'rw-ui-diff', 'rw-ui-review')
     $gpuiCrates = @('gpui-kit', 'gpui')
     $uiCrates = @('rw-ui-diff', 'rw-ui-review')
-    $uiForbidden = @('rw-git-backend', 'rw-persistence', 'rw-apply', 'gix', 'rusqlite')
+    $uiForbidden = @('rw-git-backend', 'rw-persistence', 'rw-apply', 'rw-service', 'gix', 'rusqlite')
 
     $violations = New-Object System.Collections.Generic.List[string]
     $packages = @($metadata.packages)

@@ -8,6 +8,7 @@
 
 use std::fmt::Write as _;
 
+#[cfg(test)]
 use rw_diff_engine::{LoadError, TextDocument};
 
 /// 内置示例 Original 文件的原始字节。
@@ -173,6 +174,7 @@ fn push_demo_line(out: &mut String, line_no: usize, variant: DemoVariant) {
 }
 
 /// 生成演示文档并经过与真实文件相同的解码流水线。
+#[cfg(test)]
 pub fn generate_demo_document(
     lines: usize,
     variant: DemoVariant,
@@ -182,6 +184,7 @@ pub fn generate_demo_document(
 }
 
 /// 解码内置示例文件（经过完整文本流水线）。
+#[cfg(test)]
 pub fn load_sample_document(kind: SampleKind) -> Result<TextDocument, LoadError> {
     TextDocument::from_bytes(kind.bytes())
 }

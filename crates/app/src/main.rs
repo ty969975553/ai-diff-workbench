@@ -9,9 +9,12 @@
 extern crate gpui_kit as gpui;
 
 mod cli;
+mod diff_job;
 mod input_bar;
-mod loader;
 mod logging;
+mod render;
+mod repo_job;
+mod repo_model;
 mod samples;
 mod status;
 mod workbench;
@@ -74,6 +77,7 @@ fn run_app(options: cli::CliOptions) {
         .run(move |cx| {
             gpui_kit::init(cx);
             workbench::bind_keys(cx);
+            rw_ui_diff::bind_keys(cx);
             let window_options = WindowOptions {
                 window_bounds: Some(WindowBounds::centered(
                     None,

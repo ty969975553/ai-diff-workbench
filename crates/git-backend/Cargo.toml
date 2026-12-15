@@ -10,9 +10,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-gix.workspace = true
+gix = { workspace = true, features = ["parallel"] }
 thiserror.workspace = true
-tracing.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

@@ -1,0 +1,2301 @@
+//! 与 GPUI 无关的 Diff Viewer 视图模型（[`DiffViewModel`]）。
+//!
+//! 所有显示模式、行映射、选区、Hunk 导航与决策、查找、滚动锚点与状态机逻辑都在这里，
+//! 可以在普通单元测试中完整验证；GPUI 视图（[`crate::diff_view::DiffView`]）只负责把
+//! 模型渲染为元素并把用户输入转发回来。
+//!
+//! 本模块只依赖标准库、[`crate::model`] 的查找实现与 `rw-diff-engine` 的领域类型，
+//! 不引入任何 GPUI 类型。
+
+use std::collections::BTreeMap;
+use std::ops::Range;
+use std::sync::Arc;
+
+use rw_diff_engine::{
+    DiffLine, DiffOptions, DiffRow, DiffRowKind, FileDiff, HighlightedDocument, InlineChange,
+    InlineMode, SyntaxSpan, TextDocument, UnifiedRow,
+};
+
+use crate::decisions::{HunkDecision, HunkDecisionChange, HunkDecisionSet};
+use crate::model::{DEFAULT_FONT_SIZE_PX, char_width_px, find_matches};
+
+/// 水平滚动范围估算中额外的左右内边距（逻辑像素）。
+const HORIZONTAL_PADDING_PX: f32 = 36.0;
+
+/// 差异所属的一侧（文档侧）。左侧是原始文档，右侧是新文档。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum DiffSide {
+    /// 左侧 / 旧版本（Original）。
+    Left,
+    /// 右侧 / 新版本（Modified）。
+    Right,
+}
+
+impl DiffSide {
+    /// 另一侧。
+    pub fn opposite(self) -> Self {
+        match self {
+            DiffSide::Left => DiffSide::Right,
+            DiffSide::Right => DiffSide::Left,
+        }
+    }
+
+    /// 简短标签（`"left"` / `"right"`）。
+    pub fn label(self) -> &'static str {
+        match self {
+            DiffSide::Left => "left",
+            DiffSide::Right => "right",
+        }
+    }
+}
+
+/// Diff Viewer 的显示模式。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DiffDisplayMode {
+    /// 双栏同步模式（默认）：单个虚拟化列表，左右由对齐填充行保持同行。
+    SideBySide,
+    /// 独立滚动模式：两个各自显示完整文件的列表，互不联动。
+    Independent,
+    /// Unified 模式：单一列表，显示旧 / 新行号、增删标记与 hunk 行。
+    Unified,
+}
+
+/// 可被独立滚动的列表标识。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DiffListId {
+    /// 双栏同步模式的联合列表（左右对齐行）。
+    Shared,
+    /// Unified 模式的列表。
+    Unified,
+    /// 独立滚动模式的左侧列表（旧文档整文件）。
+    Left,
+    /// 独立滚动模式的右侧列表（新文档整文件）。
+    Right,
+}
+
+/// 一次滚动到指定列表指定行的请求（由视图在下一帧交给 `UniformListScrollHandle`）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct DiffScrollTarget {
+    /// 目标列表。
+    pub list: DiffListId,
+    /// 目标行（0 开始，列表内的显示行）。
+    pub row: usize,
+}
+
+/// 视图的数据状态（`Binary` / `Identical` 由已加载的 [`FileDiff`] 派生）。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DiffViewStatus {
+    /// 尚未设置任何 Diff。
+    Empty,
+    /// 宿主正在后台计算 Diff。
+    Loading,
+    /// 加载 / 计算失败。
+    Error(String),
+    /// 已设置 Diff（可能为二进制或内容相同，用 [`DiffViewModel::is_binary`] /
+    /// [`DiffViewModel::is_identical`] 判断）。
+    Ready,
+}
+
+/// 1 开始的闭区间行范围（文档行号与 `DiffLine::{old_line,new_line}` 一致）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct LineRange {
+    /// 起始行（1 开始，包含）。
+    pub start: u32,
+    /// 结束行（1 开始，包含）。
+    pub end: u32,
+}
+
+impl LineRange {
+    /// 由任意两个端点构造规范化的闭区间（自动保证 `start <= end`）。
+    pub fn new(a: u32, b: u32) -> Self {
+        if a <= b {
+            LineRange { start: a, end: b }
+        } else {
+            LineRange { start: b, end: a }
+        }
+    }
+
+    /// 单行范围。
+    pub fn single(line: u32) -> Self {
+        LineRange {
+            start: line,
+            end: line,
+        }
+    }
+
+    /// 是否包含指定行（1 开始）。
+    pub fn contains(&self, line: u32) -> bool {
+        self.start <= line && line <= self.end
+    }
+
+    /// 区间包含的行数（`end - start + 1`）。
+    pub fn line_count(&self) -> u32 {
+        self.end.saturating_sub(self.start).saturating_add(1)
+    }
+}
+
+/// 某一侧的一段连续行选区（anchor / focus 方向无关，1 开始闭区间）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LineSelection {
+    /// 选区所在的一侧。
+    pub side: DiffSide,
+    /// 拖选起点行（1 开始）。
+    pub anchor: u32,
+    /// 拖选当前焦点行（1 开始）。
+    pub focus: u32,
+}
+
+impl LineSelection {
+    /// 规范化后的闭区间行范围。
+    pub fn range(&self) -> LineRange {
+        LineRange::new(self.anchor, self.focus)
+    }
+
+    /// 指定侧与行号是否落在选区内。
+    pub fn contains(&self, side: DiffSide, line: u32) -> bool {
+        self.side == side && self.range().contains(line)
+    }
+}
+
+/// 宿主提供的行级批注标记表（行号 1 开始，对应文档行号）。
+///
+/// 只在宿主标记过的行上显示「查看批注」与行号栏标记。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LineMarkers {
+    left: BTreeMap<u32, usize>,
+    right: BTreeMap<u32, usize>,
+}
+
+impl LineMarkers {
+    /// 创建空的标记表。
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// 设置某一侧某一行的批注数量；`count == 0` 表示移除标记。
+    pub fn set(&mut self, side: DiffSide, line: u32, count: usize) {
+        if line == 0 {
+            return;
+        }
+        let map = self.map_mut(side);
+        if count == 0 {
+            map.remove(&line);
+        } else {
+            map.insert(line, count);
+        }
+    }
+
+    /// 某一侧某一行（1 开始）的批注数量。
+    pub fn count(&self, side: DiffSide, line: u32) -> usize {
+        self.map(side).get(&line).copied().unwrap_or(0)
+    }
+
+    /// 是否存在至少一条批注标记。
+    pub fn has_any(&self) -> bool {
+        !self.left.is_empty() || !self.right.is_empty()
+    }
+
+    /// 清空所有标记。
+    pub fn clear(&mut self) {
+        self.left.clear();
+        self.right.clear();
+    }
+
+    fn map(&self, side: DiffSide) -> &BTreeMap<u32, usize> {
+        match side {
+            DiffSide::Left => &self.left,
+            DiffSide::Right => &self.right,
+        }
+    }
+
+    fn map_mut(&mut self, side: DiffSide) -> &mut BTreeMap<u32, usize> {
+        match side {
+            DiffSide::Left => &mut self.left,
+            DiffSide::Right => &mut self.right,
+        }
+    }
+}
+
+/// 独立滚动模式下，某一侧某一行的 Diff 元数据。
+#[derive(Clone, Debug, PartialEq)]
+pub struct SideLineInfo {
+    /// 该行在全文件对齐中的行类型（`Equal` / `Modified` / `Deleted` / `Added`）。
+    pub kind: DiffRowKind,
+    /// 所属 hunk 下标；未变更且不在 hunk 内时为 `None`。
+    pub hunk_index: Option<usize>,
+    /// 该行的行内高亮区间（UTF-8 字节范围）。
+    pub highlights: Vec<InlineChange>,
+}
+
+impl Default for SideLineInfo {
+    fn default() -> Self {
+        SideLineInfo {
+            kind: DiffRowKind::Equal,
+            hunk_index: None,
+            highlights: Vec::new(),
+        }
+    }
+}
+
+/// 文件内查找的一次命中。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DiffFindMatch {
+    /// 命中所在一侧。
+    pub side: DiffSide,
+    /// 命中所在线（0 开始的文档行号）。
+    pub line: u32,
+    /// 命中起始字节偏移（UTF-8 字符边界）。
+    pub start_byte: usize,
+    /// 命中结束字节偏移（不含，UTF-8 字符边界）。
+    pub end_byte: usize,
+}
+
+impl DiffFindMatch {
+    /// 命中的 UTF-8 字节范围。
+    pub fn byte_range(&self) -> Range<usize> {
+        self.start_byte..self.end_byte
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct ScrollAnchor {
+    left: Option<usize>,
+    right: Option<usize>,
+}
+
+/// Diff Viewer 的完整视图模型（与 GPUI 无关）。
+///
+/// 持有已加载的 [`FileDiff`] 与两侧文档、显示模式、滚动位置、选区、查找、语法高亮、
+/// 批注标记与 hunk 决策；所有行 / 选区 / 导航操作都在这里完成并可单元测试。
+#[derive(Clone, Debug)]
+pub struct DiffViewModel {
+    status: DiffViewStatus,
+    left_title: String,
+    right_title: String,
+    path: String,
+    diff: Option<FileDiff>,
+    left: Option<Arc<TextDocument>>,
+    right: Option<Arc<TextDocument>>,
+    left_syntax: Option<HighlightedDocument>,
+    right_syntax: Option<HighlightedDocument>,
+    options: DiffOptions,
+    display_mode: DiffDisplayMode,
+    last_split_mode: DiffDisplayMode,
+    show_whitespace: bool,
+    decisions: HunkDecisionSet,
+    markers: LineMarkers,
+    selection: Option<LineSelection>,
+    left_rows: Vec<SideLineInfo>,
+    right_rows: Vec<SideLineInfo>,
+    unified_rows: Vec<UnifiedRow>,
+    unified_hunk_ranges: Vec<Range<usize>>,
+    hunk_left_starts: Vec<Option<usize>>,
+    hunk_right_starts: Vec<Option<usize>>,
+    left_line_row: Vec<usize>,
+    right_line_row: Vec<usize>,
+    sbs_top: usize,
+    unified_top: usize,
+    left_top: usize,
+    right_top: usize,
+    pending_scrolls: Vec<DiffScrollTarget>,
+    current_hunk: Option<usize>,
+    find_query: String,
+    find_matches: Vec<DiffFindMatch>,
+    find_current: Option<usize>,
+    find_line_spans: BTreeMap<(DiffSide, u32), Vec<(usize, usize)>>,
+    h_offset_px: f32,
+    viewport_width_px: f32,
+    max_line_cols: usize,
+}
+
+impl Default for DiffViewModel {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl DiffViewModel {
+    /// 创建空视图模型（默认 SideBySide、默认 [`DiffOptions`]、隐藏空白显示）。
+    pub fn new() -> Self {
+        DiffViewModel {
+            status: DiffViewStatus::Empty,
+            left_title: String::new(),
+            right_title: String::new(),
+            path: String::new(),
+            diff: None,
+            left: None,
+            right: None,
+            left_syntax: None,
+            right_syntax: None,
+            options: DiffOptions::default(),
+            display_mode: DiffDisplayMode::SideBySide,
+            last_split_mode: DiffDisplayMode::SideBySide,
+            show_whitespace: false,
+            decisions: HunkDecisionSet::new(),
+            markers: LineMarkers::new(),
+            selection: None,
+            left_rows: Vec::new(),
+            right_rows: Vec::new(),
+            unified_rows: Vec::new(),
+            unified_hunk_ranges: Vec::new(),
+            hunk_left_starts: Vec::new(),
+            hunk_right_starts: Vec::new(),
+            left_line_row: Vec::new(),
+            right_line_row: Vec::new(),
+            sbs_top: 0,
+            unified_top: 0,
+            left_top: 0,
+            right_top: 0,
+            pending_scrolls: Vec::new(),
+            current_hunk: None,
+            find_query: String::new(),
+            find_matches: Vec::new(),
+            find_current: None,
+            find_line_spans: BTreeMap::new(),
+            h_offset_px: 0.0,
+            viewport_width_px: 0.0,
+            max_line_cols: 0,
+        }
+    }
+
+    // ---- 输入与状态 -------------------------------------------------------
+
+    /// 清空内容与状态（保留 DiffOptions、显示模式与空白显示开关等用户偏好）。
+    pub fn clear(&mut self) {
+        let options = self.options.clone();
+        let mode = self.display_mode;
+        let last_split = self.last_split_mode;
+        let show_whitespace = self.show_whitespace;
+        let viewport_width_px = self.viewport_width_px;
+        *self = Self::new();
+        self.options = options;
+        self.display_mode = mode;
+        self.last_split_mode = last_split;
+        self.show_whitespace = show_whitespace;
+        self.viewport_width_px = viewport_width_px;
+    }
+
+    /// 进入加载状态（清空旧内容）。
+    pub fn set_loading(&mut self) {
+        self.reset_loaded_content();
+        self.status = DiffViewStatus::Loading;
+    }
+
+    /// 进入错误状态（清空旧内容并保存面向用户的错误信息）。
+    pub fn set_error(&mut self, message: impl Into<String>) {
+        self.reset_loaded_content();
+        self.status = DiffViewStatus::Error(message.into());
+    }
+
+    /// 设置一份完整 Diff 与两侧文档，进入就绪状态。
+    ///
+    /// 若此前已有 Diff，会通过滚动锚点尽量保持当前顶部行位置（例如宿主按新的
+    /// [`DiffOptions`] 重新计算 Diff 后回传）；同一路径的 hunk 决策按稳定 hunk ID 保留。
+    /// 切换文件时请先 [`DiffViewModel::clear`] 或直接传入新路径（决策会被清空）。
+    pub fn set_diff(
+        &mut self,
+        diff: FileDiff,
+        left: Arc<TextDocument>,
+        right: Arc<TextDocument>,
+        left_title: impl Into<String>,
+        right_title: impl Into<String>,
+        path: impl Into<String>,
+    ) {
+        let anchor = self.capture_anchor();
+        let previous_hunk_id = self.current_hunk_id();
+        let requested_path = path.into();
+        let new_path = if requested_path.is_empty() {
+            diff.path.clone()
+        } else {
+            requested_path
+        };
+        let same_file = self.diff.is_some() && self.path == new_path;
+        if !same_file {
+            self.decisions.clear();
+        }
+        // 同一文件按新选项重算 Diff 时两侧文档不变，保留已注入的语法高亮。
+        let kept_left_syntax = if same_file
+            && self
+                .left
+                .as_ref()
+                .is_some_and(|existing| Arc::ptr_eq(existing, &left))
+        {
+            self.left_syntax.take()
+        } else {
+            None
+        };
+        let kept_right_syntax = if same_file
+            && self
+                .right
+                .as_ref()
+                .is_some_and(|existing| Arc::ptr_eq(existing, &right))
+        {
+            self.right_syntax.take()
+        } else {
+            None
+        };
+
+        let derived = DerivedTables::build(&diff, &left, &right);
+        let max_line_cols = left.max_line_chars().max(right.max_line_chars());
+
+        self.diff = Some(diff);
+        self.left = Some(left);
+        self.right = Some(right);
+        self.left_title = left_title.into();
+        self.right_title = right_title.into();
+        self.path = new_path;
+        self.left_syntax = kept_left_syntax;
+        self.right_syntax = kept_right_syntax;
+        self.left_rows = derived.left_rows;
+        self.right_rows = derived.right_rows;
+        self.unified_rows = derived.unified_rows;
+        self.unified_hunk_ranges = derived.unified_hunk_ranges;
+        self.hunk_left_starts = derived.hunk_left_starts;
+        self.hunk_right_starts = derived.hunk_right_starts;
+        self.left_line_row = derived.left_line_row;
+        self.right_line_row = derived.right_line_row;
+        self.max_line_cols = max_line_cols;
+        self.status = DiffViewStatus::Ready;
+        self.selection = None;
+        self.pending_scrolls.clear();
+        self.current_hunk = previous_hunk_id.and_then(|id| {
+            self.diff
+                .as_ref()?
+                .hunks
+                .iter()
+                .position(|hunk| hunk.id == id)
+        });
+        if let Some(anchor) = anchor {
+            self.restore_anchor(anchor);
+            self.queue_current_mode_scroll();
+        } else {
+            self.sbs_top = 0;
+            self.unified_top = 0;
+            self.left_top = 0;
+            self.right_top = 0;
+        }
+        self.rebuild_find_matches();
+        self.clamp_h_offset();
+    }
+
+    /// 当前状态。
+    pub fn status(&self) -> &DiffViewStatus {
+        &self.status
+    }
+
+    /// 是否已就绪（`Ready`）。
+    pub fn is_ready(&self) -> bool {
+        self.status == DiffViewStatus::Ready
+    }
+
+    /// 是否为二进制文件（无行级内容）。
+    pub fn is_binary(&self) -> bool {
+        self.is_ready() && self.diff.as_ref().is_some_and(FileDiff::is_binary)
+    }
+
+    /// 两侧内容是否完全相同（没有任何 hunk）。
+    pub fn is_identical(&self) -> bool {
+        self.is_ready() && self.diff.as_ref().is_some_and(FileDiff::is_identical)
+    }
+
+    /// 当前加载的 Diff（未就绪时为 `None`）。
+    pub fn diff(&self) -> Option<&FileDiff> {
+        if self.status == DiffViewStatus::Ready {
+            self.diff.as_ref()
+        } else {
+            None
+        }
+    }
+
+    /// 左侧（原始）文档。
+    pub fn left_document(&self) -> Option<&TextDocument> {
+        self.left.as_deref()
+    }
+
+    /// 右侧（新）文档。
+    pub fn right_document(&self) -> Option<&TextDocument> {
+        self.right.as_deref()
+    }
+
+    /// 左侧标题（宿主提供）。
+    pub fn left_title(&self) -> &str {
+        &self.left_title
+    }
+
+    /// 右侧标题（宿主提供）。
+    pub fn right_title(&self) -> &str {
+        &self.right_title
+    }
+
+    /// 文件路径（用于显示与「复制位置」）。
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
+    fn reset_loaded_content(&mut self) {
+        self.diff = None;
+        self.left = None;
+        self.right = None;
+        self.left_syntax = None;
+        self.right_syntax = None;
+        self.left_rows.clear();
+        self.right_rows.clear();
+        self.unified_rows.clear();
+        self.unified_hunk_ranges.clear();
+        self.hunk_left_starts.clear();
+        self.hunk_right_starts.clear();
+        self.left_line_row.clear();
+        self.right_line_row.clear();
+        self.sbs_top = 0;
+        self.unified_top = 0;
+        self.left_top = 0;
+        self.right_top = 0;
+        self.pending_scrolls.clear();
+        self.current_hunk = None;
+        self.selection = None;
+        self.decisions.clear();
+        self.find_matches.clear();
+        self.find_current = None;
+        self.find_line_spans.clear();
+        self.h_offset_px = 0.0;
+        self.max_line_cols = 0;
+    }
+
+    /// 手动清空所有待处理的滚动请求（一般无需调用）。
+    pub fn clear_pending_scrolls(&mut self) {
+        self.pending_scrolls.clear();
+    }
+
+    // ---- 选项与开关 -------------------------------------------------------
+
+    /// 当前 [`DiffOptions`]。
+    pub fn options(&self) -> &DiffOptions {
+        &self.options
+    }
+
+    /// 设置新的 [`DiffOptions`]（宿主计算完新 Diff 后通过 `set_diff` 传入结果）。
+    pub fn set_options(&mut self, options: DiffOptions) {
+        self.options = options;
+    }
+
+    /// 循环切换行内高亮模式：`Word → Char → Off → Word`（其他模式回到 `Word`）。
+    ///
+    /// 返回更新后的选项副本，调用方应据此请求宿主重新计算 Diff。
+    pub fn cycle_inline_mode(&mut self) -> DiffOptions {
+        let next = match self.options.inline.mode {
+            InlineMode::Word => InlineMode::Char,
+            InlineMode::Char => InlineMode::Off,
+            InlineMode::Off => InlineMode::Word,
+            InlineMode::Grapheme => InlineMode::Word,
+        };
+        self.options.inline.mode = next;
+        self.options.clone()
+    }
+
+    /// 设置行内高亮模式并返回更新后的选项副本。
+    pub fn set_inline_mode(&mut self, mode: InlineMode) -> DiffOptions {
+        self.options.inline.mode = mode;
+        self.options.clone()
+    }
+
+    /// 切换忽略空白（git `-w` 语义），返回更新后的选项副本。
+    pub fn toggle_ignore_whitespace(&mut self) -> DiffOptions {
+        self.options.ignore_whitespace = !self.options.ignore_whitespace;
+        self.options.clone()
+    }
+
+    /// 是否显示空白字符（空格为 `·`、制表符为 `→`）。
+    pub fn show_whitespace(&self) -> bool {
+        self.show_whitespace
+    }
+
+    /// 设置是否显示空白字符。
+    pub fn set_show_whitespace(&mut self, show: bool) {
+        self.show_whitespace = show;
+    }
+
+    /// 切换是否显示空白字符，返回切换后的状态。
+    pub fn toggle_whitespace_display(&mut self) -> bool {
+        self.show_whitespace = !self.show_whitespace;
+        self.show_whitespace
+    }
+
+    // ---- 显示模式与滚动 ---------------------------------------------------
+
+    /// 当前显示模式。
+    pub fn display_mode(&self) -> DiffDisplayMode {
+        self.display_mode
+    }
+
+    /// 切换显示模式；按当前顶部行的文档行锚点尽量保持位置不变。
+    pub fn set_display_mode(&mut self, mode: DiffDisplayMode) {
+        if mode == self.display_mode {
+            return;
+        }
+        let anchor = self.capture_anchor();
+        self.display_mode = mode;
+        if mode != DiffDisplayMode::Unified {
+            self.last_split_mode = mode;
+        }
+        if let Some(anchor) = anchor {
+            self.restore_anchor(anchor);
+        }
+        self.pending_scrolls.clear();
+        self.queue_current_mode_scroll();
+    }
+
+    /// 在 Unified 与上一次的分栏模式（SideBySide / Independent）之间切换，返回新模式。
+    pub fn toggle_unified(&mut self) -> DiffDisplayMode {
+        let target = if self.display_mode == DiffDisplayMode::Unified {
+            self.last_split_mode
+        } else {
+            self.last_split_mode = self.display_mode;
+            DiffDisplayMode::Unified
+        };
+        self.set_display_mode(target);
+        self.display_mode
+    }
+
+    /// 在同步（SideBySide）与独立滚动（Independent）之间切换，返回新模式。
+    ///
+    /// 在 Unified 下切换会进入与上一次分栏模式相反的分栏模式。
+    pub fn toggle_sync_mode(&mut self) -> DiffDisplayMode {
+        let target = match self.display_mode {
+            DiffDisplayMode::SideBySide => DiffDisplayMode::Independent,
+            DiffDisplayMode::Independent => DiffDisplayMode::SideBySide,
+            DiffDisplayMode::Unified => {
+                if self.last_split_mode == DiffDisplayMode::Independent {
+                    DiffDisplayMode::SideBySide
+                } else {
+                    DiffDisplayMode::Independent
+                }
+            }
+        };
+        self.set_display_mode(target);
+        self.display_mode
+    }
+
+    /// 指定列表的行数（未加载或为空时为 0）。
+    pub fn row_count(&self, list: DiffListId) -> usize {
+        match list {
+            DiffListId::Shared => self.diff.as_ref().map_or(0, |diff| diff.rows.len()),
+            DiffListId::Unified => self.unified_rows.len(),
+            DiffListId::Left => self.left.as_ref().map_or(0, |doc| doc.line_count()),
+            DiffListId::Right => self.right.as_ref().map_or(0, |doc| doc.line_count()),
+        }
+    }
+
+    /// 指定列表的已记录顶部行（0 开始）。
+    pub fn scroll_top_for(&self, list: DiffListId) -> usize {
+        match list {
+            DiffListId::Shared => self.sbs_top,
+            DiffListId::Unified => self.unified_top,
+            DiffListId::Left => self.left_top,
+            DiffListId::Right => self.right_top,
+        }
+    }
+
+    /// 当前模式主列表的顶部行（独立模式下返回左侧顶部行）。
+    pub fn scroll_top(&self) -> usize {
+        match self.display_mode {
+            DiffDisplayMode::SideBySide => self.sbs_top,
+            DiffDisplayMode::Independent => self.left_top,
+            DiffDisplayMode::Unified => self.unified_top,
+        }
+    }
+
+    /// 更新指定列表的顶部行（由视图在滚动事件中调用）；自动钳制到有效范围。
+    pub fn set_scroll_top(&mut self, list: DiffListId, top: usize) {
+        let clamped = self.clamp_top(list, top);
+        match list {
+            DiffListId::Shared => self.sbs_top = clamped,
+            DiffListId::Unified => self.unified_top = clamped,
+            DiffListId::Left => self.left_top = clamped,
+            DiffListId::Right => self.right_top = clamped,
+        }
+    }
+
+    /// 取出待应用的滚动目标（视图在下一帧渲染前调用）。
+    pub fn take_scroll_targets(&mut self) -> Vec<DiffScrollTarget> {
+        std::mem::take(&mut self.pending_scrolls)
+    }
+
+    fn clamp_top(&self, list: DiffListId, top: usize) -> usize {
+        let count = self.row_count(list);
+        if count == 0 { 0 } else { top.min(count - 1) }
+    }
+
+    fn push_scroll(&mut self, list: DiffListId, row: usize) {
+        if self.row_count(list) == 0 {
+            return;
+        }
+        let row = self.clamp_top(list, row);
+        let target = DiffScrollTarget { list, row };
+        if !self.pending_scrolls.contains(&target) {
+            self.pending_scrolls.push(target);
+        }
+    }
+
+    fn queue_current_mode_scroll(&mut self) {
+        match self.display_mode {
+            DiffDisplayMode::SideBySide => self.push_scroll(DiffListId::Shared, self.sbs_top),
+            DiffDisplayMode::Unified => self.push_scroll(DiffListId::Unified, self.unified_top),
+            DiffDisplayMode::Independent => {
+                self.push_scroll(DiffListId::Left, self.left_top);
+                self.push_scroll(DiffListId::Right, self.right_top);
+            }
+        }
+    }
+
+    fn capture_anchor(&self) -> Option<ScrollAnchor> {
+        let diff = self.diff.as_ref()?;
+        match self.display_mode {
+            DiffDisplayMode::SideBySide => {
+                if diff.rows.is_empty() {
+                    return None;
+                }
+                let row_index = self.sbs_top.min(diff.rows.len() - 1);
+                let row = diff.rows.get(row_index)?;
+                let mut left = row.left;
+                let mut right = row.right;
+                if left.is_none() || right.is_none() {
+                    for candidate in diff.rows.iter().skip(row_index) {
+                        if left.is_none() {
+                            left = candidate.left;
+                        }
+                        if right.is_none() {
+                            right = candidate.right;
+                        }
+                        if left.is_some() && right.is_some() {
+                            break;
+                        }
+                    }
+                }
+                Some(ScrollAnchor { left, right })
+            }
+            DiffDisplayMode::Unified => {
+                if self.unified_rows.is_empty() {
+                    return None;
+                }
+                let row_index = self.unified_top.min(self.unified_rows.len() - 1);
+                let row = self.unified_rows.get(row_index)?;
+                let to_index = |line: u32| usize::try_from(line.saturating_sub(1)).ok();
+                let mut left = row.old_line.and_then(to_index);
+                let mut right = row.new_line.and_then(to_index);
+                if left.is_none() || right.is_none() {
+                    for candidate in self.unified_rows.iter().skip(row_index) {
+                        if left.is_none() {
+                            left = candidate.old_line.and_then(to_index);
+                        }
+                        if right.is_none() {
+                            right = candidate.new_line.and_then(to_index);
+                        }
+                        if left.is_some() && right.is_some() {
+                            break;
+                        }
+                    }
+                }
+                Some(ScrollAnchor { left, right })
+            }
+            DiffDisplayMode::Independent => Some(ScrollAnchor {
+                left: Some(self.left_top),
+                right: Some(self.right_top),
+            }),
+        }
+    }
+
+    fn restore_anchor(&mut self, anchor: ScrollAnchor) {
+        match self.display_mode {
+            DiffDisplayMode::SideBySide => {
+                let row = anchor
+                    .left
+                    .and_then(|line| self.left_line_row.get(line).copied())
+                    .or_else(|| {
+                        anchor
+                            .right
+                            .and_then(|line| self.right_line_row.get(line).copied())
+                    })
+                    .unwrap_or(0);
+                self.sbs_top = self.clamp_top(DiffListId::Shared, row);
+            }
+            DiffDisplayMode::Unified => {
+                let row = anchor
+                    .right
+                    .and_then(|line| self.unified_row_for_side_line(DiffSide::Right, line))
+                    .or_else(|| {
+                        anchor
+                            .left
+                            .and_then(|line| self.unified_row_for_side_line(DiffSide::Left, line))
+                    })
+                    .unwrap_or(0);
+                self.unified_top = self.clamp_top(DiffListId::Unified, row);
+            }
+            DiffDisplayMode::Independent => {
+                self.left_top = self.clamp_top(DiffListId::Left, anchor.left.unwrap_or(0));
+                self.right_top = self.clamp_top(DiffListId::Right, anchor.right.unwrap_or(0));
+            }
+        }
+    }
+
+    // ---- 水平滚动 ---------------------------------------------------------
+
+    /// 设置视口宽度（视图测量后调用），用于计算最大水平偏移。
+    pub fn set_viewport_width_px(&mut self, width: f32) {
+        if width.is_finite() && width > 0.0 {
+            self.viewport_width_px = width;
+            self.clamp_h_offset();
+        }
+    }
+
+    /// 最大水平滚动偏移（像素，不小于 0）。
+    pub fn max_h_offset_px(&self) -> f32 {
+        let char_width = char_width_px(DEFAULT_FONT_SIZE_PX);
+        let content_width = self.max_line_cols as f32 * char_width + HORIZONTAL_PADDING_PX;
+        (content_width - self.viewport_width_px).max(0.0)
+    }
+
+    /// 当前共享水平偏移（像素，向右滚动为正）；左右代码区共享，行号栏保持固定。
+    pub fn h_offset_px(&self) -> f32 {
+        self.h_offset_px
+    }
+
+    /// 按增量滚动水平偏移（正数向右），返回钳制后的新偏移。
+    pub fn scroll_horizontal_by(&mut self, delta_px: f32) -> f32 {
+        if !delta_px.is_finite() {
+            return self.h_offset_px;
+        }
+        let max = self.max_h_offset_px();
+        self.h_offset_px = (self.h_offset_px + delta_px).clamp(0.0, max);
+        self.h_offset_px
+    }
+
+    /// 把水平偏移复位为 0。
+    pub fn reset_h_offset(&mut self) {
+        self.h_offset_px = 0.0;
+    }
+
+    fn clamp_h_offset(&mut self) {
+        let max = self.max_h_offset_px();
+        if !self.h_offset_px.is_finite() {
+            self.h_offset_px = 0.0;
+        } else {
+            self.h_offset_px = self.h_offset_px.clamp(0.0, max);
+        }
+    }
+
+    // ---- 语法高亮与批注标记 -----------------------------------------------
+
+    /// 设置某一侧的语法高亮结果（由宿主在后台用 `rw_diff_engine::SyntaxHighlighter` 计算）。
+    pub fn set_syntax(&mut self, side: DiffSide, highlighted: HighlightedDocument) {
+        match side {
+            DiffSide::Left => self.left_syntax = Some(highlighted),
+            DiffSide::Right => self.right_syntax = Some(highlighted),
+        }
+    }
+
+    /// 清除两侧语法高亮（回退为纯文本）。
+    pub fn clear_syntax(&mut self) {
+        self.left_syntax = None;
+        self.right_syntax = None;
+    }
+
+    /// 某一侧某一行（0 开始）的语法 span；未提供或已跳过 highlight 时为空切片。
+    pub fn syntax_spans(&self, side: DiffSide, line: usize) -> &[SyntaxSpan] {
+        let highlighted = match side {
+            DiffSide::Left => self.left_syntax.as_ref(),
+            DiffSide::Right => self.right_syntax.as_ref(),
+        };
+        highlighted
+            .filter(|doc| !doc.skipped)
+            .and_then(|doc| doc.spans.get(line))
+            .map_or(&[], Vec::as_slice)
+    }
+
+    /// 设置宿主提供的行级批注标记表。
+    pub fn set_line_markers(&mut self, markers: LineMarkers) {
+        self.markers = markers;
+    }
+
+    /// 当前行级批注标记表。
+    pub fn markers(&self) -> &LineMarkers {
+        &self.markers
+    }
+
+    /// 某一侧某一行（1 开始）的批注数量。
+    pub fn marker_count(&self, side: DiffSide, line: u32) -> usize {
+        self.markers.count(side, line)
+    }
+
+    // ---- 行与映射查询 -----------------------------------------------------
+
+    /// 双栏同步模式的一行（[`FileDiff::rows`] 下标）。
+    pub fn sbs_row(&self, row: usize) -> Option<&DiffRow> {
+        self.diff.as_ref()?.rows.get(row)
+    }
+
+    /// Unified 模式下的一行。
+    pub fn unified_row(&self, row: usize) -> Option<&UnifiedRow> {
+        self.unified_rows.get(row)
+    }
+
+    /// Unified 模式下的一行对应的 [`DiffLine`]（内容与高亮）。
+    pub fn unified_line(&self, row: usize) -> Option<&DiffLine> {
+        let unified = self.unified_rows.get(row)?;
+        self.diff.as_ref()?.unified_line(unified)
+    }
+
+    /// 独立滚动模式下某一侧某一文档行（0 开始）的 Diff 元数据。
+    pub fn side_line_info(&self, side: DiffSide, line: usize) -> Option<&SideLineInfo> {
+        match side {
+            DiffSide::Left => self.left_rows.get(line),
+            DiffSide::Right => self.right_rows.get(line),
+        }
+    }
+
+    /// 某一侧某一文档行（0 开始）的文本内容（不含行终止符）。
+    pub fn line_text(&self, side: DiffSide, line: usize) -> Option<&str> {
+        match side {
+            DiffSide::Left => self.left.as_ref(),
+            DiffSide::Right => self.right.as_ref(),
+        }
+        .and_then(|doc| doc.line(line))
+    }
+
+    /// 指定列表指定行的行类型；越界或未加载为 `None`。
+    pub fn row_kind_for(&self, list: DiffListId, row: usize) -> Option<DiffRowKind> {
+        match list {
+            DiffListId::Shared => Some(self.sbs_row(row)?.kind),
+            DiffListId::Left => Some(self.side_line_info(DiffSide::Left, row)?.kind),
+            DiffListId::Right => Some(self.side_line_info(DiffSide::Right, row)?.kind),
+            DiffListId::Unified => match self.unified_row(row)?.kind {
+                rw_diff_engine::DiffLineKind::Context => Some(DiffRowKind::Equal),
+                rw_diff_engine::DiffLineKind::Deleted => Some(DiffRowKind::Deleted),
+                rw_diff_engine::DiffLineKind::Added => Some(DiffRowKind::Added),
+            },
+        }
+    }
+
+    /// 指定列表指定行所属的 hunk 下标。
+    pub fn row_hunk_index(&self, list: DiffListId, row: usize) -> Option<usize> {
+        match list {
+            DiffListId::Shared => self.sbs_row(row)?.hunk_index,
+            DiffListId::Left => self.side_line_info(DiffSide::Left, row)?.hunk_index,
+            DiffListId::Right => self.side_line_info(DiffSide::Right, row)?.hunk_index,
+            DiffListId::Unified => Some(self.unified_row(row)?.hunk_index),
+        }
+    }
+
+    /// 指定列表指定行所属 hunk 的稳定 ID。
+    pub fn row_hunk_id(&self, list: DiffListId, row: usize) -> Option<&str> {
+        let hunk = self.row_hunk_index(list, row)?;
+        self.diff.as_ref()?.hunks.get(hunk).map(|h| h.id.as_str())
+    }
+
+    /// 指定列表指定行在某一侧的 1 开始行号（该侧为占位行时为 `None`）。
+    pub fn row_side_line(&self, list: DiffListId, row: usize, side: DiffSide) -> Option<u32> {
+        let index = match list {
+            DiffListId::Shared => {
+                let diff_row = self.sbs_row(row)?;
+                match side {
+                    DiffSide::Left => diff_row.left?,
+                    DiffSide::Right => diff_row.right?,
+                }
+            }
+            DiffListId::Left => {
+                if side != DiffSide::Left {
+                    return None;
+                }
+                self.left_rows.get(row)?;
+                row
+            }
+            DiffListId::Right => {
+                if side != DiffSide::Right {
+                    return None;
+                }
+                self.right_rows.get(row)?;
+                row
+            }
+            DiffListId::Unified => {
+                let unified = self.unified_row(row)?;
+                match side {
+                    DiffSide::Left => return unified.old_line,
+                    DiffSide::Right => return unified.new_line,
+                }
+            }
+        };
+        u32::try_from(index.saturating_add(1)).ok()
+    }
+
+    /// 指定行的默认操作侧与 1 开始行号（用于批注、复制位置等行级操作）。
+    ///
+    /// 双栏中优先新侧（修改 / 新增 / 未变更行），纯删除行取旧侧；Unified 中删除行取旧侧，
+    /// 其余取新侧。
+    pub fn row_primary_side(&self, list: DiffListId, row: usize) -> Option<(DiffSide, u32)> {
+        match list {
+            DiffListId::Shared => {
+                let diff_row = self.sbs_row(row)?;
+                if diff_row.kind == DiffRowKind::Deleted {
+                    let line = diff_row.left?;
+                    return Some((DiffSide::Left, u32::try_from(line + 1).ok()?));
+                }
+                if let Some(line) = diff_row.right {
+                    return Some((DiffSide::Right, u32::try_from(line + 1).ok()?));
+                }
+                let line = diff_row.left?;
+                Some((DiffSide::Left, u32::try_from(line + 1).ok()?))
+            }
+            DiffListId::Left => self
+                .row_side_line(list, row, DiffSide::Left)
+                .map(|line| (DiffSide::Left, line)),
+            DiffListId::Right => self
+                .row_side_line(list, row, DiffSide::Right)
+                .map(|line| (DiffSide::Right, line)),
+            DiffListId::Unified => {
+                let unified = self.unified_row(row)?;
+                if unified.kind == rw_diff_engine::DiffLineKind::Deleted {
+                    unified.old_line.map(|line| (DiffSide::Left, line))
+                } else if let Some(line) = unified.new_line {
+                    Some((DiffSide::Right, line))
+                } else {
+                    unified.old_line.map(|line| (DiffSide::Left, line))
+                }
+            }
+        }
+    }
+
+    /// 该行是否包含变更（供「接受 Hunk / 拒绝 Hunk」悬停按钮判断「仅变更行」）。
+    pub fn row_has_changed_line(&self, list: DiffListId, row: usize) -> bool {
+        self.row_hunk_index(list, row).is_some()
+            && self
+                .row_kind_for(list, row)
+                .is_some_and(|kind| kind != DiffRowKind::Equal)
+    }
+
+    /// 该行是否是其所属 hunk 在对应列表中的第一行（用于 gutter 决策标记）。
+    pub fn row_is_hunk_start(&self, list: DiffListId, row: usize) -> bool {
+        let Some(hunk) = self.row_hunk_index(list, row) else {
+            return false;
+        };
+        match list {
+            DiffListId::Shared => self
+                .diff
+                .as_ref()
+                .and_then(|diff| diff.hunk_row_ranges.get(hunk))
+                .is_some_and(|range| range.start == row),
+            DiffListId::Unified => self
+                .unified_hunk_ranges
+                .get(hunk)
+                .is_some_and(|range| range.start == row),
+            DiffListId::Left => self.hunk_left_starts.get(hunk).copied().flatten() == Some(row),
+            DiffListId::Right => self.hunk_right_starts.get(hunk).copied().flatten() == Some(row),
+        }
+    }
+
+    /// 该行「复制代码」应复制的文本（原始文档内容，不含行终止符，也不含空白字形替换）。
+    pub fn copy_text_for_row(&self, list: DiffListId, row: usize) -> Option<String> {
+        match list {
+            DiffListId::Shared => {
+                let diff_row = self.sbs_row(row)?;
+                if diff_row.kind == DiffRowKind::Deleted {
+                    let line = diff_row.left?;
+                    self.line_text(DiffSide::Left, line).map(str::to_string)
+                } else if let Some(line) = diff_row.right {
+                    self.line_text(DiffSide::Right, line).map(str::to_string)
+                } else if let Some(line) = diff_row.left {
+                    self.line_text(DiffSide::Left, line).map(str::to_string)
+                } else {
+                    None
+                }
+            }
+            DiffListId::Left => self.line_text(DiffSide::Left, row).map(str::to_string),
+            DiffListId::Right => self.line_text(DiffSide::Right, row).map(str::to_string),
+            DiffListId::Unified => {
+                let (side, line) = self.row_primary_side(list, row)?;
+                let index = usize::try_from(line.saturating_sub(1)).ok()?;
+                self.line_text(side, index).map(str::to_string)
+            }
+        }
+    }
+
+    /// 该行「复制位置」的文本：`path:line`（1 开始行号）。
+    pub fn copy_location_for_row(&self, list: DiffListId, row: usize) -> Option<String> {
+        let (side, line) = self.row_primary_side(list, row)?;
+        let path = self.path_for_side(side);
+        Some(format!("{path}:{line}"))
+    }
+
+    /// 添加批注的目标：若存在选区则优先使用选区；否则为该行默认侧的单行范围。
+    pub fn annotation_target_for_row(
+        &self,
+        list: DiffListId,
+        row: usize,
+    ) -> Option<(DiffSide, LineRange)> {
+        if let Some(selection) = self.selection {
+            return Some((selection.side, selection.range()));
+        }
+        let (side, line) = self.row_primary_side(list, row)?;
+        Some((side, LineRange::single(line)))
+    }
+
+    /// 查看批注的目标：仅在该行某一侧存在宿主标记时返回（优先默认侧）。
+    pub fn view_annotation_target_for_row(
+        &self,
+        list: DiffListId,
+        row: usize,
+    ) -> Option<(DiffSide, LineRange)> {
+        let primary = self.row_primary_side(list, row);
+        if let Some((side, line)) = primary
+            && self.marker_count(side, line) > 0
+        {
+            return Some((side, LineRange::single(line)));
+        }
+        for side in [DiffSide::Left, DiffSide::Right] {
+            if Some(side) == primary.map(|(s, _)| s) {
+                continue;
+            }
+            if let Some(line) = self.row_side_line(list, row, side)
+                && self.marker_count(side, line) > 0
+            {
+                return Some((side, LineRange::single(line)));
+            }
+        }
+        None
+    }
+
+    fn path_for_side(&self, side: DiffSide) -> &str {
+        if side == DiffSide::Left
+            && let Some(old_path) = self.diff.as_ref().and_then(|d| d.old_path.as_deref())
+        {
+            return old_path;
+        }
+        &self.path
+    }
+
+    // ---- 选区 -------------------------------------------------------------
+
+    /// 当前选区（某一侧连续行）。
+    pub fn selection(&self) -> Option<LineSelection> {
+        self.selection
+    }
+
+    /// 当前选区的侧与规范化行范围。
+    pub fn selected_range(&self) -> Option<(DiffSide, LineRange)> {
+        self.selection
+            .map(|selection| (selection.side, selection.range()))
+    }
+
+    /// 在某一侧某一行（1 开始）开始新选区（单行）。无效行返回 `false`。
+    pub fn begin_selection(&mut self, side: DiffSide, line: u32) -> bool {
+        if !self.is_valid_side_line(side, line) {
+            return false;
+        }
+        self.selection = Some(LineSelection {
+            side,
+            anchor: line,
+            focus: line,
+        });
+        true
+    }
+
+    /// 扩展选区的焦点行；若当前选区不在指定侧则重新开始选区。
+    ///
+    /// 返回选区是否发生变化。
+    pub fn extend_selection(&mut self, side: DiffSide, line: u32) -> bool {
+        if !self.is_valid_side_line(side, line) {
+            return false;
+        }
+        match self.selection.as_mut() {
+            Some(selection) if selection.side == side => {
+                if selection.focus == line {
+                    return false;
+                }
+                selection.focus = line;
+                true
+            }
+            _ => {
+                self.selection = Some(LineSelection {
+                    side,
+                    anchor: line,
+                    focus: line,
+                });
+                true
+            }
+        }
+    }
+
+    /// 清除选区。
+    pub fn clear_selection(&mut self) {
+        if let Some(selection) = self.selection.take() {
+            let _ = selection;
+        }
+    }
+
+    /// 当前选区覆盖的代码文本（按行拼接，行间使用 `\n`）。
+    pub fn selected_text(&self) -> Option<String> {
+        let selection = self.selection?;
+        let doc = self.doc_for_side(selection.side)?;
+        let range = selection.range();
+        let start = usize::try_from(range.start).ok()?.saturating_sub(1);
+        let end = usize::try_from(range.end).ok()?.min(doc.line_count());
+        if start >= end {
+            return Some(String::new());
+        }
+        let mut lines = Vec::with_capacity(end - start);
+        for index in start..end {
+            if let Some(line) = doc.line(index) {
+                lines.push(line);
+            }
+        }
+        Some(lines.join("\n"))
+    }
+
+    fn doc_for_side(&self, side: DiffSide) -> Option<&TextDocument> {
+        match side {
+            DiffSide::Left => self.left.as_deref(),
+            DiffSide::Right => self.right.as_deref(),
+        }
+    }
+
+    fn is_valid_side_line(&self, side: DiffSide, line: u32) -> bool {
+        if line == 0 {
+            return false;
+        }
+        self.doc_for_side(side)
+            .is_some_and(|doc| (line as usize) <= doc.line_count())
+    }
+
+    // ---- Hunk 导航与决策 --------------------------------------------------
+
+    /// Hunk 总数。
+    pub fn hunk_count(&self) -> usize {
+        self.diff.as_ref().map_or(0, |diff| diff.hunks.len())
+    }
+
+    /// 当前 hunk 下标（由导航设置；未导航时为 `None`）。
+    pub fn current_hunk(&self) -> Option<usize> {
+        self.current_hunk.filter(|&index| index < self.hunk_count())
+    }
+
+    /// 当前 hunk 的 git 风格头部（`@@ -a,b +c,d @@`）。
+    pub fn hunk_header(&self, index: usize) -> Option<String> {
+        Some(self.diff.as_ref()?.hunks.get(index)?.header())
+    }
+
+    /// 顶部显示的当前 hunk 标签：`Hunk i/N`（未选中时 `Hunk -/N`）。
+    pub fn current_hunk_label(&self) -> String {
+        let total = self.hunk_count();
+        match self.current_hunk() {
+            Some(index) => format!("Hunk {}/{}", index + 1, total),
+            None => format!("Hunk -/{}", total),
+        }
+    }
+
+    /// 跳到下一个 hunk（回绕）；更新当前 hunk 并入队滚动目标。
+    pub fn next_hunk(&mut self) -> Option<usize> {
+        let total = self.hunk_count();
+        if total == 0 {
+            self.current_hunk = None;
+            return None;
+        }
+        let next = match self.current_hunk() {
+            Some(index) => (index + 1) % total,
+            None => 0,
+        };
+        self.select_hunk(next)
+    }
+
+    /// 跳到上一个 hunk（回绕）；更新当前 hunk 并入队滚动目标。
+    pub fn previous_hunk(&mut self) -> Option<usize> {
+        let total = self.hunk_count();
+        if total == 0 {
+            self.current_hunk = None;
+            return None;
+        }
+        let previous = match self.current_hunk() {
+            Some(index) => (index + total - 1) % total,
+            None => total - 1,
+        };
+        self.select_hunk(previous)
+    }
+
+    /// 选中指定 hunk 并滚动到其开始行；越界返回 `None`。
+    pub fn select_hunk(&mut self, index: usize) -> Option<usize> {
+        if index >= self.hunk_count() {
+            return None;
+        }
+        self.current_hunk = Some(index);
+        self.scroll_to_hunk(index);
+        Some(index)
+    }
+
+    fn scroll_to_hunk(&mut self, index: usize) {
+        self.pending_scrolls.clear();
+        match self.display_mode {
+            DiffDisplayMode::SideBySide => {
+                if let Some(range) = self
+                    .diff
+                    .as_ref()
+                    .and_then(|diff| diff.hunk_row_ranges.get(index).cloned())
+                {
+                    self.sbs_top = self.clamp_top(DiffListId::Shared, range.start);
+                    self.push_scroll(DiffListId::Shared, range.start);
+                }
+            }
+            DiffDisplayMode::Unified => {
+                if let Some(range) = self.unified_hunk_ranges.get(index).cloned() {
+                    self.unified_top = self.clamp_top(DiffListId::Unified, range.start);
+                    self.push_scroll(DiffListId::Unified, range.start);
+                }
+            }
+            DiffDisplayMode::Independent => {
+                if let Some(Some(row)) = self.hunk_left_starts.get(index).copied() {
+                    self.left_top = self.clamp_top(DiffListId::Left, row);
+                    self.push_scroll(DiffListId::Left, row);
+                }
+                if let Some(Some(row)) = self.hunk_right_starts.get(index).copied() {
+                    self.right_top = self.clamp_top(DiffListId::Right, row);
+                    self.push_scroll(DiffListId::Right, row);
+                }
+            }
+        }
+    }
+
+    /// 决策集合（只读）。
+    pub fn decisions(&self) -> &HunkDecisionSet {
+        &self.decisions
+    }
+
+    /// 指定下标 hunk 的决策。
+    pub fn hunk_decision(&self, index: usize) -> HunkDecision {
+        self.diff
+            .as_ref()
+            .and_then(|diff| diff.hunks.get(index))
+            .map_or(HunkDecision::Undecided, |hunk| {
+                self.decisions.decision(&hunk.id)
+            })
+    }
+
+    /// 指定行所属 hunk 的决策（不在 hunk 内为 `Undecided`）。
+    pub fn row_decision(&self, list: DiffListId, row: usize) -> HunkDecision {
+        match self.row_hunk_index(list, row) {
+            Some(index) => self.hunk_decision(index),
+            None => HunkDecision::Undecided,
+        }
+    }
+
+    /// 按稳定 hunk ID 设置决策；发生变化时返回变更结果。
+    pub fn set_hunk_decision(
+        &mut self,
+        hunk_id: &str,
+        decision: HunkDecision,
+    ) -> Option<HunkDecisionChange> {
+        self.decisions.set(hunk_id, decision)
+    }
+
+    /// 按 hunk 下标设置决策；越界返回 `None`。
+    pub fn set_hunk_decision_by_index(
+        &mut self,
+        index: usize,
+        decision: HunkDecision,
+    ) -> Option<HunkDecisionChange> {
+        let id = self.diff.as_ref()?.hunks.get(index)?.id.clone();
+        self.decisions.set(&id, decision)
+    }
+
+    /// 接受当前 hunk（需先通过导航选中）。
+    pub fn accept_current_hunk(&mut self) -> Option<HunkDecisionChange> {
+        let index = self.current_hunk()?;
+        self.set_hunk_decision_by_index(index, HunkDecision::Accepted)
+    }
+
+    /// 拒绝当前 hunk（需先通过导航选中）。
+    pub fn reject_current_hunk(&mut self) -> Option<HunkDecisionChange> {
+        let index = self.current_hunk()?;
+        self.set_hunk_decision_by_index(index, HunkDecision::Rejected)
+    }
+
+    /// 撤销最近一次 hunk 决策，返回撤销后的状态。
+    pub fn undo_hunk_decision(&mut self) -> Option<HunkDecisionChange> {
+        self.decisions.undo()
+    }
+
+    /// 重做最近一次被撤销的 hunk 决策，返回重做后的状态。
+    pub fn redo_hunk_decision(&mut self) -> Option<HunkDecisionChange> {
+        self.decisions.redo()
+    }
+
+    // ---- 查找 -------------------------------------------------------------
+
+    /// 当前查找查询文本。
+    pub fn find_query(&self) -> &str {
+        &self.find_query
+    }
+
+    /// 全部命中（按当前双栏行顺序排列，左右两侧均覆盖）。
+    pub fn find_matches(&self) -> &[DiffFindMatch] {
+        &self.find_matches
+    }
+
+    /// 命中总数。
+    pub fn find_total(&self) -> usize {
+        self.find_matches.len()
+    }
+
+    /// 当前命中下标（0 开始）；无命中时为 `None`。
+    pub fn find_current_index(&self) -> Option<usize> {
+        self.find_current
+    }
+
+    /// 当前命中的副本。
+    pub fn find_current(&self) -> Option<DiffFindMatch> {
+        self.find_current
+            .and_then(|index| self.find_matches.get(index).copied())
+    }
+
+    /// 某一侧某一文档行（0 开始）上的全部命中字节范围 `(start, end)`。
+    pub fn find_spans_on_line(&self, side: DiffSide, doc_line: u32) -> &[(usize, usize)] {
+        self.find_line_spans
+            .get(&(side, doc_line))
+            .map_or(&[], Vec::as_slice)
+    }
+
+    /// 设置查询文本并重新扫描两侧；当前命中重置为 `None`。
+    pub fn set_query(&mut self, query: &str) {
+        self.find_query = query.to_string();
+        self.find_current = None;
+        self.rebuild_find_matches();
+    }
+
+    /// 清空查找状态。
+    pub fn clear_find(&mut self) {
+        self.find_query.clear();
+        self.find_matches.clear();
+        self.find_current = None;
+        self.find_line_spans.clear();
+    }
+
+    /// 跳到下一个命中（回绕）并入队滚动目标；无命中返回 `None`。
+    pub fn find_next(&mut self) -> Option<DiffFindMatch> {
+        self.step_find(true)
+    }
+
+    /// 跳到上一个命中（回绕）并入队滚动目标；无命中返回 `None`。
+    pub fn find_previous(&mut self) -> Option<DiffFindMatch> {
+        self.step_find(false)
+    }
+
+    fn step_find(&mut self, forward: bool) -> Option<DiffFindMatch> {
+        let total = self.find_matches.len();
+        if total == 0 {
+            self.find_current = None;
+            return None;
+        }
+        let next = match self.find_current {
+            Some(index) if index < total => {
+                if forward {
+                    (index + 1) % total
+                } else {
+                    (index + total - 1) % total
+                }
+            }
+            _ => {
+                if forward {
+                    0
+                } else {
+                    total - 1
+                }
+            }
+        };
+        self.find_current = Some(next);
+        let hit = self.find_matches[next];
+        self.queue_scroll_to_match(hit);
+        Some(hit)
+    }
+
+    fn queue_scroll_to_match(&mut self, hit: DiffFindMatch) {
+        self.pending_scrolls.clear();
+        let line = hit.line as usize;
+        match self.display_mode {
+            DiffDisplayMode::SideBySide => {
+                let row = match hit.side {
+                    DiffSide::Left => self.left_line_row.get(line).copied(),
+                    DiffSide::Right => self.right_line_row.get(line).copied(),
+                }
+                .unwrap_or(0);
+                self.sbs_top = self.clamp_top(DiffListId::Shared, row);
+                self.push_scroll(DiffListId::Shared, row);
+            }
+            DiffDisplayMode::Independent => match hit.side {
+                DiffSide::Left => {
+                    self.left_top = self.clamp_top(DiffListId::Left, line);
+                    self.push_scroll(DiffListId::Left, line);
+                }
+                DiffSide::Right => {
+                    self.right_top = self.clamp_top(DiffListId::Right, line);
+                    self.push_scroll(DiffListId::Right, line);
+                }
+            },
+            DiffDisplayMode::Unified => {
+                if let Some(row) = self.unified_row_for_side_line(hit.side, line) {
+                    self.unified_top = self.clamp_top(DiffListId::Unified, row);
+                    self.push_scroll(DiffListId::Unified, row);
+                }
+            }
+        }
+    }
+
+    fn rebuild_find_matches(&mut self) {
+        let previous = self
+            .find_current
+            .and_then(|index| self.find_matches.get(index).copied());
+        if self.find_query.is_empty() {
+            self.find_matches.clear();
+            self.find_line_spans.clear();
+            self.find_current = None;
+            return;
+        }
+        let Some(diff) = self.diff.as_ref() else {
+            self.find_matches.clear();
+            self.find_line_spans.clear();
+            self.find_current = None;
+            return;
+        };
+        let Some(left_doc) = self.left.as_deref() else {
+            return;
+        };
+        let Some(right_doc) = self.right.as_deref() else {
+            return;
+        };
+        let left_hits = group_matches(&find_matches(left_doc, &self.find_query));
+        let right_hits = group_matches(&find_matches(right_doc, &self.find_query));
+
+        let mut ordered = Vec::new();
+        for row in &diff.rows {
+            if let Some(line) = row.left {
+                push_side_hits(&mut ordered, DiffSide::Left, line, &left_hits);
+            }
+            if let Some(line) = row.right {
+                push_side_hits(&mut ordered, DiffSide::Right, line, &right_hits);
+            }
+        }
+
+        let mut line_spans = BTreeMap::new();
+        for (line, spans) in &left_hits {
+            line_spans.insert((DiffSide::Left, *line), spans.clone());
+        }
+        for (line, spans) in &right_hits {
+            line_spans.insert((DiffSide::Right, *line), spans.clone());
+        }
+        self.find_matches = ordered;
+        self.find_line_spans = line_spans;
+        self.find_current = previous.and_then(|prev| {
+            self.find_matches
+                .iter()
+                .position(|candidate| *candidate == prev)
+        });
+    }
+
+    fn unified_row_for_side_line(&self, side: DiffSide, line: usize) -> Option<usize> {
+        if self.unified_rows.is_empty() {
+            return None;
+        }
+        let target = u32::try_from(line.saturating_add(1)).ok()?;
+        let mut nearest_after = None;
+        for (index, row) in self.unified_rows.iter().enumerate() {
+            let value = match side {
+                DiffSide::Left => row.old_line,
+                DiffSide::Right => row.new_line,
+            };
+            if let Some(value) = value {
+                if value == target {
+                    return Some(index);
+                }
+                if nearest_after.is_none() && value > target {
+                    nearest_after = Some(index);
+                }
+            }
+        }
+        nearest_after.or_else(|| self.unified_rows.len().checked_sub(1))
+    }
+
+    fn current_hunk_id(&self) -> Option<String> {
+        let index = self.current_hunk()?;
+        Some(self.diff.as_ref()?.hunks.get(index)?.id.clone())
+    }
+}
+
+fn group_matches(hits: &[crate::model::FindMatch]) -> BTreeMap<u32, Vec<(usize, usize)>> {
+    let mut grouped: BTreeMap<u32, Vec<(usize, usize)>> = BTreeMap::new();
+    for hit in hits {
+        if let Ok(line) = u32::try_from(hit.line) {
+            grouped
+                .entry(line)
+                .or_default()
+                .push((hit.start_byte, hit.end_byte));
+        }
+    }
+    grouped
+}
+
+fn push_side_hits(
+    out: &mut Vec<DiffFindMatch>,
+    side: DiffSide,
+    line: usize,
+    hits: &BTreeMap<u32, Vec<(usize, usize)>>,
+) {
+    let Ok(line32) = u32::try_from(line) else {
+        return;
+    };
+    let Some(spans) = hits.get(&line32) else {
+        return;
+    };
+    for &(start_byte, end_byte) in spans {
+        out.push(DiffFindMatch {
+            side,
+            line: line32,
+            start_byte,
+            end_byte,
+        });
+    }
+}
+
+struct DerivedTables {
+    left_rows: Vec<SideLineInfo>,
+    right_rows: Vec<SideLineInfo>,
+    unified_rows: Vec<UnifiedRow>,
+    unified_hunk_ranges: Vec<Range<usize>>,
+    hunk_left_starts: Vec<Option<usize>>,
+    hunk_right_starts: Vec<Option<usize>>,
+    left_line_row: Vec<usize>,
+    right_line_row: Vec<usize>,
+}
+
+impl DerivedTables {
+    fn build(diff: &FileDiff, left: &TextDocument, right: &TextDocument) -> Self {
+        let left_rows = build_side_rows(diff, left.line_count(), true);
+        let right_rows = build_side_rows(diff, right.line_count(), false);
+        let unified_rows = diff.unified_rows();
+        let unified_hunk_ranges = build_unified_hunk_ranges(diff);
+        let (hunk_left_starts, hunk_right_starts) = build_hunk_side_starts(diff);
+        let (left_line_row, right_line_row) =
+            build_line_row_maps(diff, left.line_count(), right.line_count());
+        DerivedTables {
+            left_rows,
+            right_rows,
+            unified_rows,
+            unified_hunk_ranges,
+            hunk_left_starts,
+            hunk_right_starts,
+            left_line_row,
+            right_line_row,
+        }
+    }
+}
+
+fn build_side_rows(diff: &FileDiff, line_count: usize, left_side: bool) -> Vec<SideLineInfo> {
+    let mut rows = vec![SideLineInfo::default(); line_count];
+    for row in &diff.rows {
+        let (line, highlights) = if left_side {
+            (row.left, &row.left_highlights)
+        } else {
+            (row.right, &row.right_highlights)
+        };
+        let Some(line) = line else {
+            continue;
+        };
+        if let Some(slot) = rows.get_mut(line) {
+            *slot = SideLineInfo {
+                kind: row.kind,
+                hunk_index: row.hunk_index,
+                highlights: highlights.clone(),
+            };
+        }
+    }
+    rows
+}
+
+fn build_unified_hunk_ranges(diff: &FileDiff) -> Vec<Range<usize>> {
+    let mut ranges = Vec::with_capacity(diff.hunks.len());
+    let mut cursor = 0usize;
+    for hunk in &diff.hunks {
+        let end = cursor + hunk.lines.len();
+        ranges.push(cursor..end);
+        cursor = end;
+    }
+    ranges
+}
+
+fn build_hunk_side_starts(diff: &FileDiff) -> (Vec<Option<usize>>, Vec<Option<usize>>) {
+    let mut left_starts = vec![None; diff.hunks.len()];
+    let mut right_starts = vec![None; diff.hunks.len()];
+    for (index, range) in diff.hunk_row_ranges.iter().enumerate() {
+        for row_index in range.clone() {
+            let Some(row) = diff.rows.get(row_index) else {
+                continue;
+            };
+            if let Some(slot) = left_starts.get_mut(index)
+                && slot.is_none()
+            {
+                *slot = row.left;
+            }
+            if let Some(slot) = right_starts.get_mut(index)
+                && slot.is_none()
+            {
+                *slot = row.right;
+            }
+        }
+    }
+    (left_starts, right_starts)
+}
+
+fn build_line_row_maps(
+    diff: &FileDiff,
+    left_count: usize,
+    right_count: usize,
+) -> (Vec<usize>, Vec<usize>) {
+    let mut left_map = vec![0usize; left_count];
+    let mut right_map = vec![0usize; right_count];
+    for (row_index, row) in diff.rows.iter().enumerate() {
+        if let Some(line) = row.left
+            && let Some(slot) = left_map.get_mut(line)
+        {
+            *slot = row_index;
+        }
+        if let Some(line) = row.right
+            && let Some(slot) = right_map.get_mut(line)
+        {
+            *slot = row_index;
+        }
+    }
+    (left_map, right_map)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rw_diff_engine::diff_file;
+
+    fn diff_files(old: &str, new: &str) -> (FileDiff, Arc<TextDocument>, Arc<TextDocument>) {
+        let left = Arc::new(TextDocument::from_text(old));
+        let right = Arc::new(TextDocument::from_text(new));
+        let diff = diff_file(
+            "test.txt",
+            None,
+            rw_diff_engine::FileStatus::Modified,
+            &left,
+            &right,
+            &DiffOptions::default(),
+        );
+        (diff, left, right)
+    }
+
+    fn model_for(old: &str, new: &str) -> DiffViewModel {
+        let (diff, left, right) = diff_files(old, new);
+        let mut model = DiffViewModel::new();
+        model.set_diff(diff, left, right, "old.txt", "new.txt", "test.txt");
+        model
+    }
+
+    fn two_hunk_model() -> DiffViewModel {
+        let old: String = (1..=24).map(|i| format!("line {i}\n")).collect();
+        let mut lines: Vec<String> = (1..=24).map(|i| format!("line {i}")).collect();
+        lines[2] = "line 3 changed".to_string();
+        lines[17] = "line 18 changed".to_string();
+        let new = lines.join("\n") + "\n";
+        model_for(&old, &new)
+    }
+
+    #[test]
+    fn status_transitions_and_clear() {
+        let mut model = DiffViewModel::new();
+        assert_eq!(model.status(), &DiffViewStatus::Empty);
+        assert!(!model.is_ready());
+        model.set_loading();
+        assert_eq!(model.status(), &DiffViewStatus::Loading);
+        model.set_error("boom");
+        assert_eq!(model.status(), &DiffViewStatus::Error("boom".into()));
+        let (diff, left, right) = diff_files("a\n", "a\n");
+        model.set_diff(diff, left, right, "l", "r", "f");
+        assert!(model.is_ready());
+        assert!(model.is_identical());
+        assert!(!model.is_binary());
+        model.clear();
+        assert_eq!(model.status(), &DiffViewStatus::Empty);
+        assert!(model.diff().is_none());
+    }
+
+    #[test]
+    fn row_and_line_mapping_in_all_modes() {
+        let old = "keep1\nlet x = 1;\nkeep2\nkeep3\n";
+        let new = "keep1\nlet x = 2;\nkeep2\nkeep3\nadded\n";
+        let model = model_for(old, new);
+        assert_eq!(model.display_mode(), DiffDisplayMode::SideBySide);
+        assert_eq!(model.row_count(DiffListId::Shared), 5);
+        assert_eq!(model.row_count(DiffListId::Left), 4);
+        assert_eq!(model.row_count(DiffListId::Right), 5);
+
+        let kinds: Vec<_> = (0..5)
+            .map(|row| model.row_kind_for(DiffListId::Shared, row).expect("kind"))
+            .collect();
+        assert_eq!(
+            kinds,
+            vec![
+                DiffRowKind::Equal,
+                DiffRowKind::Modified,
+                DiffRowKind::Equal,
+                DiffRowKind::Equal,
+                DiffRowKind::Added,
+            ]
+        );
+        // 双栏行号映射（1 开始）
+        assert_eq!(
+            model.row_side_line(DiffListId::Shared, 1, DiffSide::Left),
+            Some(2)
+        );
+        assert_eq!(
+            model.row_side_line(DiffListId::Shared, 1, DiffSide::Right),
+            Some(2)
+        );
+        assert_eq!(
+            model.row_side_line(DiffListId::Shared, 4, DiffSide::Left),
+            None
+        );
+        assert_eq!(
+            model.row_side_line(DiffListId::Shared, 4, DiffSide::Right),
+            Some(5)
+        );
+        // 独立模式：左 4 行、右 5 行，无填充行
+        assert_eq!(
+            model.side_line_info(DiffSide::Left, 1).map(|i| i.kind),
+            Some(DiffRowKind::Modified)
+        );
+        assert_eq!(
+            model.side_line_info(DiffSide::Right, 1).map(|i| i.kind),
+            Some(DiffRowKind::Modified)
+        );
+        assert_eq!(
+            model.side_line_info(DiffSide::Right, 4).map(|i| i.kind),
+            Some(DiffRowKind::Added)
+        );
+        // Unified 行数与 hunk 范围
+        assert!(model.row_count(DiffListId::Unified) > 0);
+        let first = model.unified_row(0).expect("first unified row");
+        assert_eq!(first.hunk_index, 0);
+        assert_eq!(
+            model.row_kind_for(DiffListId::Unified, 0),
+            Some(DiffRowKind::Equal)
+        );
+        let hunk_rows: Vec<_> = (0..model.row_count(DiffListId::Unified))
+            .filter_map(|row| model.row_kind_for(DiffListId::Unified, row))
+            .collect();
+        assert!(hunk_rows.contains(&DiffRowKind::Added));
+        assert!(hunk_rows.contains(&DiffRowKind::Deleted));
+    }
+
+    #[test]
+    fn hunk_navigation_wraps_and_queues_scroll_targets() {
+        let mut model = two_hunk_model();
+        assert_eq!(model.hunk_count(), 2);
+        assert_eq!(model.current_hunk(), None);
+        assert_eq!(model.current_hunk_label(), "Hunk -/2");
+
+        assert_eq!(model.next_hunk(), Some(0));
+        assert_eq!(model.current_hunk(), Some(0));
+        assert_eq!(model.current_hunk_label(), "Hunk 1/2");
+        let targets = model.take_scroll_targets();
+        assert_eq!(targets.len(), 1);
+        assert_eq!(targets[0].list, DiffListId::Shared);
+        let expected_start = model
+            .diff()
+            .and_then(|d| d.hunk_row_ranges.first().cloned())
+            .map(|r| r.start)
+            .expect("range");
+        assert_eq!(targets[0].row, expected_start);
+        assert_eq!(model.scroll_top_for(DiffListId::Shared), expected_start);
+
+        assert_eq!(model.next_hunk(), Some(1));
+        assert_eq!(model.next_hunk(), Some(0));
+        assert_eq!(model.previous_hunk(), Some(1));
+
+        model.set_display_mode(DiffDisplayMode::Independent);
+        model.take_scroll_targets();
+        assert_eq!(model.next_hunk(), Some(0));
+        let targets = model.take_scroll_targets();
+        let lists: Vec<_> = targets.iter().map(|t| t.list).collect();
+        assert!(lists.contains(&DiffListId::Left));
+        assert!(lists.contains(&DiffListId::Right));
+
+        model.set_display_mode(DiffDisplayMode::Unified);
+        model.take_scroll_targets();
+        assert!(model.previous_hunk().is_some());
+        let targets = model.take_scroll_targets();
+        assert_eq!(targets.len(), 1);
+        assert_eq!(targets[0].list, DiffListId::Unified);
+    }
+
+    #[test]
+    fn mode_switches_keep_top_position_approximately() {
+        let model = model_for(
+            &(1..=30).map(|i| format!("old {i}\n")).collect::<String>(),
+            &(1..=30).map(|i| format!("new {i}\n")).collect::<String>(),
+        );
+        let mut model = model;
+        let diff = model.diff().expect("diff");
+        let target_row = 12usize.min(diff.rows.len() - 1);
+        let expected_left = diff.rows[target_row]
+            .left
+            .or_else(|| diff.rows[target_row + 1..].iter().find_map(|r| r.left));
+        let expected_right = diff.rows[target_row]
+            .right
+            .or_else(|| diff.rows[target_row + 1..].iter().find_map(|r| r.right));
+        model.set_scroll_top(DiffListId::Shared, target_row);
+
+        model.set_display_mode(DiffDisplayMode::Independent);
+        assert_eq!(
+            model.scroll_top_for(DiffListId::Left),
+            expected_left.unwrap_or(0)
+        );
+        assert_eq!(
+            model.scroll_top_for(DiffListId::Right),
+            expected_right.unwrap_or(0)
+        );
+        let targets = model.take_scroll_targets();
+        assert!(targets.iter().any(|t| t.list == DiffListId::Left));
+        assert!(targets.iter().any(|t| t.list == DiffListId::Right));
+
+        model.set_display_mode(DiffDisplayMode::Unified);
+        let unified_top = model.scroll_top_for(DiffListId::Unified);
+        assert!(unified_top < model.row_count(DiffListId::Unified));
+
+        model.set_display_mode(DiffDisplayMode::SideBySide);
+        let restored = model.scroll_top_for(DiffListId::Shared);
+        assert!((restored as isize - target_row as isize).abs() <= 1);
+    }
+
+    #[test]
+    fn toggles_switch_modes_and_remember_split_mode() {
+        let mut model = model_for("a\n", "b\n");
+        assert_eq!(model.toggle_unified(), DiffDisplayMode::Unified);
+        assert_eq!(model.toggle_sync_mode(), DiffDisplayMode::Independent);
+        assert_eq!(model.toggle_unified(), DiffDisplayMode::Unified);
+        assert_eq!(model.toggle_unified(), DiffDisplayMode::Independent);
+        assert_eq!(model.toggle_sync_mode(), DiffDisplayMode::SideBySide);
+    }
+
+    #[test]
+    fn selection_ranges_are_normalized_and_emit_targets() {
+        let mut model = model_for(
+            "one\ntwo\nthree\nfour\n",
+            "one\ntwo extended\nthree\nfour\n",
+        );
+        assert!(model.selection().is_none());
+        assert!(model.begin_selection(DiffSide::Left, 2));
+        assert!(!model.begin_selection(DiffSide::Left, 0));
+        assert!(model.extend_selection(DiffSide::Left, 4));
+        let range = model.selection().expect("selection").range();
+        assert_eq!(range, LineRange::new(2, 4));
+        assert_eq!(range.line_count(), 3);
+        assert!(range.contains(3));
+        assert_eq!(model.selected_text().as_deref(), Some("two\nthree\nfour"));
+        // 添加批注在有选区时返回选区
+        let target = model
+            .annotation_target_for_row(DiffListId::Shared, 0)
+            .expect("target");
+        assert_eq!(target, (DiffSide::Left, LineRange::new(2, 4)));
+
+        // 反向扩展同样规范化
+        model.set_display_mode(DiffDisplayMode::Unified);
+        assert!(model.extend_selection(DiffSide::Left, 2));
+        assert_eq!(model.selection().expect("selection").range().start, 2);
+
+        // 在另一侧扩展会重置选区
+        assert!(model.extend_selection(DiffSide::Right, 3));
+        let selection = model.selection().expect("selection");
+        assert_eq!(selection.side, DiffSide::Right);
+        assert_eq!(selection.range(), LineRange::single(3));
+
+        model.clear_selection();
+        assert!(model.selection().is_none());
+        // 无选区时添加批注取当前行默认侧的单行
+        model.set_display_mode(DiffDisplayMode::SideBySide);
+        let target = model
+            .annotation_target_for_row(DiffListId::Shared, 1)
+            .expect("target");
+        assert_eq!(target, (DiffSide::Right, LineRange::single(2)));
+    }
+
+    #[test]
+    fn line_markers_drive_view_annotations() {
+        let mut model = model_for("a\nb\n", "a\nB\n");
+        assert!(
+            model
+                .view_annotation_target_for_row(DiffListId::Shared, 1)
+                .is_none()
+        );
+        let mut markers = LineMarkers::new();
+        markers.set(DiffSide::Left, 2, 2);
+        markers.set(DiffSide::Right, 2, 0);
+        model.set_line_markers(markers);
+        assert_eq!(model.marker_count(DiffSide::Left, 2), 2);
+        assert_eq!(model.marker_count(DiffSide::Right, 2), 0);
+        assert_eq!(
+            model.view_annotation_target_for_row(DiffListId::Shared, 1),
+            Some((DiffSide::Left, LineRange::single(2)))
+        );
+    }
+
+    #[test]
+    fn hunk_decisions_undo_redo_through_rows() {
+        let mut model = two_hunk_model();
+        assert_eq!(
+            model.row_decision(DiffListId::Shared, 0),
+            HunkDecision::Undecided
+        );
+        let row_with_hunk = (0..model.row_count(DiffListId::Shared))
+            .find(|&row| model.row_has_changed_line(DiffListId::Shared, row))
+            .expect("changed row");
+        let hunk_index = model
+            .row_hunk_index(DiffListId::Shared, row_with_hunk)
+            .expect("hunk");
+        let hunk_id = model
+            .row_hunk_id(DiffListId::Shared, row_with_hunk)
+            .expect("hunk id")
+            .to_string();
+        let change = model
+            .set_hunk_decision(&hunk_id, HunkDecision::Accepted)
+            .expect("changed");
+        assert_eq!(change.decision, HunkDecision::Accepted);
+        assert_eq!(
+            model.row_decision(DiffListId::Shared, row_with_hunk),
+            HunkDecision::Accepted
+        );
+        assert_eq!(model.hunk_decision(hunk_index), HunkDecision::Accepted);
+
+        // 相同决策无历史项
+        assert!(
+            model
+                .set_hunk_decision(&hunk_id, HunkDecision::Accepted)
+                .is_none()
+        );
+        let undone = model.undo_hunk_decision().expect("undo");
+        assert_eq!(undone.decision, HunkDecision::Undecided);
+        assert_eq!(model.hunk_decision(hunk_index), HunkDecision::Undecided);
+        let redone = model.redo_hunk_decision().expect("redo");
+        assert_eq!(redone.decision, HunkDecision::Accepted);
+
+        // 通过当前 hunk 接受 / 拒绝
+        model.next_hunk();
+        let rejected = model.reject_current_hunk().expect("reject current");
+        assert_eq!(rejected.decision, HunkDecision::Rejected);
+        assert_eq!(model.current_hunk(), Some(0));
+    }
+
+    #[test]
+    fn inline_mode_cycle_and_options() {
+        let mut model = DiffViewModel::new();
+        assert_eq!(model.options().inline.mode, InlineMode::Word);
+        assert_eq!(model.cycle_inline_mode().inline.mode, InlineMode::Char);
+        assert_eq!(model.cycle_inline_mode().inline.mode, InlineMode::Off);
+        assert_eq!(model.cycle_inline_mode().inline.mode, InlineMode::Word);
+        assert!(!model.options().ignore_whitespace);
+        let updated = model.toggle_ignore_whitespace();
+        assert!(updated.ignore_whitespace);
+        assert!(model.toggle_whitespace_display());
+        assert!(model.show_whitespace());
+        assert!(!model.toggle_whitespace_display());
+        assert!(!model.show_whitespace());
+    }
+
+    #[test]
+    fn find_searches_both_sides_with_cjk_and_emoji() {
+        let old = "第一行\n中文测试😀\n结束\n";
+        let new = "第一行\n中文测试😀 改\n结束\n";
+        let mut model = model_for(old, new);
+        model.set_query("中文");
+        assert_eq!(model.find_query(), "中文");
+        let matches = model.find_matches().to_vec();
+        assert_eq!(matches.len(), 2);
+        assert_eq!(matches[0].side, DiffSide::Left);
+        assert_eq!(matches[1].side, DiffSide::Right);
+        assert_eq!(matches[0].line, 1);
+        assert_eq!(matches[0].byte_range(), 0..6);
+        assert_eq!(model.find_spans_on_line(DiffSide::Left, 1), &[(0, 6)]);
+        assert_eq!(model.find_spans_on_line(DiffSide::Right, 1), &[(0, 6)]);
+
+        let first = model.find_next().expect("first");
+        assert_eq!(first.side, DiffSide::Left);
+        assert_eq!(model.find_current_index(), Some(0));
+        let second = model.find_next().expect("second");
+        assert_eq!(second.side, DiffSide::Right);
+        assert_eq!(model.find_current_index(), Some(1));
+        let wrapped = model.find_next().expect("wrap");
+        assert_eq!(wrapped.side, DiffSide::Left);
+        let previous = model.find_previous().expect("previous wrap");
+        assert_eq!(previous.side, DiffSide::Right);
+
+        let targets = model.take_scroll_targets();
+        assert!(!targets.is_empty());
+        assert_eq!(targets.last().map(|t| t.list), Some(DiffListId::Shared));
+
+        // emoji 的 UTF-8 字节范围（12..16）也能命中
+        model.set_query("😀");
+        let emoji = model.find_matches().to_vec();
+        assert_eq!(emoji.len(), 2);
+        assert_eq!(emoji[0].byte_range(), 12..16);
+        assert_eq!(emoji[1].byte_range(), 12..16);
+
+        // Unified / 独立模式下查找同样能定位
+        model.set_query("结束");
+        model.set_display_mode(DiffDisplayMode::Independent);
+        let hit = model.find_next().expect("hit in independent");
+        let targets = model.take_scroll_targets();
+        assert!(
+            targets
+                .iter()
+                .any(|t| t.list == DiffListId::Right || t.list == DiffListId::Left)
+        );
+        assert_eq!(hit.side, DiffSide::Left);
+
+        model.set_display_mode(DiffDisplayMode::Unified);
+        model.set_query("中文");
+        model.find_next();
+        let targets = model.take_scroll_targets();
+        assert_eq!(targets.first().map(|t| t.list), Some(DiffListId::Unified));
+
+        model.clear_find();
+        assert!(model.find_matches().is_empty());
+        assert!(model.find_next().is_none());
+    }
+
+    #[test]
+    fn syntax_spans_are_returned_per_side_and_line() {
+        use rw_diff_engine::{HighlightedDocument, Syntax, SyntaxColor, SyntaxSpan};
+        let mut model = model_for("alpha\nbeta\n", "alpha\nbeta!\n");
+        let highlighted = HighlightedDocument {
+            syntax: Syntax {
+                name: "Plain Text".into(),
+                scope: "text.plain".into(),
+            },
+            spans: vec![
+                vec![SyntaxSpan {
+                    start: 0,
+                    end: 5,
+                    foreground: SyntaxColor::new(1, 2, 3),
+                    bold: true,
+                    italic: false,
+                }],
+                vec![],
+            ],
+            total_lines: 2,
+            skipped: false,
+            truncated: false,
+        };
+        model.set_syntax(DiffSide::Left, highlighted);
+        assert_eq!(model.syntax_spans(DiffSide::Left, 0).len(), 1);
+        assert!(model.syntax_spans(DiffSide::Left, 1).is_empty());
+        assert!(model.syntax_spans(DiffSide::Right, 0).is_empty());
+        model.clear_syntax();
+        assert!(model.syntax_spans(DiffSide::Left, 0).is_empty());
+    }
+
+    #[test]
+    fn horizontal_scroll_is_clamped() {
+        let mut model = model_for("short\n", &format!("{}\n", "x".repeat(400)));
+        model.set_viewport_width_px(300.0);
+        assert!(model.max_h_offset_px() > 0.0);
+        assert_eq!(model.scroll_horizontal_by(100.0), 100.0);
+        let max = model.max_h_offset_px();
+        assert_eq!(model.scroll_horizontal_by(100_000.0), max);
+        assert_eq!(model.scroll_horizontal_by(-100_000.0), 0.0);
+    }
+    #[test]
+    fn binary_diff_reports_binary_state() {
+        let diff = rw_diff_engine::diff_bytes(
+            "blob.bin",
+            &[0, 1, 2, 0, 3],
+            &[0, 1, 2, 0, 4],
+            &DiffOptions::default(),
+        );
+        let mut model = DiffViewModel::new();
+        model.set_diff(
+            diff,
+            Arc::new(TextDocument::from_text("")),
+            Arc::new(TextDocument::from_text("")),
+            "old.bin",
+            "new.bin",
+            "blob.bin",
+        );
+        assert!(model.is_ready());
+        assert!(model.is_binary());
+        assert_eq!(model.row_count(DiffListId::Shared), 0);
+        assert!(model.diff().is_some());
+    }
+
+    #[test]
+    fn recompute_keeps_scroll_decisions_and_syntax() {
+        use rw_diff_engine::{HighlightedDocument, Syntax, SyntaxColor, SyntaxSpan};
+        let old: String = (1..=24).map(|i| format!("line {i}\n")).collect();
+        let mut lines: Vec<String> = (1..=24).map(|i| format!("line {i}")).collect();
+        lines[2] = "line 3 changed".to_string();
+        lines[17] = "line 18 changed".to_string();
+        let new = lines.join("\n") + "\n";
+        let left = Arc::new(TextDocument::from_text(&old));
+        let right = Arc::new(TextDocument::from_text(&new));
+        let options = DiffOptions::default();
+        let diff = diff_file(
+            "same.txt",
+            None,
+            rw_diff_engine::FileStatus::Modified,
+            &left,
+            &right,
+            &options,
+        );
+        let mut model = DiffViewModel::new();
+        model.set_diff(diff, left.clone(), right.clone(), "l", "r", "same.txt");
+        model.set_scroll_top(DiffListId::Shared, 8);
+        let hunk_id = model
+            .diff()
+            .and_then(|diff| diff.hunks.first())
+            .map(|hunk| hunk.id.clone())
+            .expect("hunk");
+        model.set_hunk_decision(&hunk_id, HunkDecision::Accepted);
+        model.set_syntax(
+            DiffSide::Left,
+            HighlightedDocument {
+                syntax: Syntax {
+                    name: "Rust".into(),
+                    scope: "source.rust".into(),
+                },
+                spans: vec![vec![SyntaxSpan {
+                    start: 0,
+                    end: 1,
+                    foreground: SyntaxColor::new(1, 2, 3),
+                    bold: false,
+                    italic: false,
+                }]],
+                total_lines: left.line_count(),
+                skipped: false,
+                truncated: false,
+            },
+        );
+
+        let diff2 = diff_file(
+            "same.txt",
+            None,
+            rw_diff_engine::FileStatus::Modified,
+            &left,
+            &right,
+            &options,
+        );
+        model.set_diff(diff2, left.clone(), right.clone(), "l", "r", "same.txt");
+        assert_eq!(model.scroll_top_for(DiffListId::Shared), 8);
+        let targets = model.take_scroll_targets();
+        assert!(
+            targets
+                .iter()
+                .any(|t| t.list == DiffListId::Shared && t.row == 8)
+        );
+        assert_eq!(model.hunk_decision(0), HunkDecision::Accepted);
+        assert_eq!(model.syntax_spans(DiffSide::Left, 0).len(), 1);
+    }
+}

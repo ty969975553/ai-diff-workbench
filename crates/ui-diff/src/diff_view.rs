@@ -1,0 +1,1233 @@
+//! 双栏 Diff Viewer 的 GPUI 视图（[`DiffView`]）。
+//!
+//! 视图只负责渲染与把输入转发给 GPUI 无关的 [`DiffViewModel`]：
+//! - 双栏同步模式：单个 `uniform_list`，左右对齐行（含填充行）同一行渲染，
+//!   垂直滚动天然同步；行号栏固定，代码区共享水平偏移；
+//! - 独立滚动模式：两个 `uniform_list`，各自显示完整文件，互不联动；
+//! - Unified 模式：单个 `uniform_list`，显示旧 / 新行号与增删标记；
+//! - 语法高亮（宿主提供 span）、行内高亮、查找、选区、悬停操作条、Hunk 决策与导航；
+//! - 键盘动作在 [`bind_keys`] 注册，上下文为 [`KEY_CONTEXT`]。
+//!
+//! 本模块不进行文件 IO 或 Diff 计算；宿主在后台计算后通过 `set_diff` 与 `set_syntax`
+//! 注入结果。
+
+use std::ops::Range;
+use std::sync::Arc;
+
+use gpui::{
+    AnyElement, App, Bounds, ClipboardItem, Context, EventEmitter, FocusHandle, Focusable,
+    FontWeight, InteractiveElement as _, IntoElement, KeyBinding, MouseButton, MouseMoveEvent,
+    Overflow, ParentElement as _, Pixels, Render, ScrollEvent, ScrollStrategy, Styled as _,
+    UniformListScrollHandle, WeakEntity, Window, canvas, div, point, px, uniform_list,
+};
+use gpui_kit::component::ActiveTheme as _;
+use rw_diff_engine::{DiffOptions, FileDiff, HighlightedDocument, InlineMode, TextDocument};
+
+use crate::decisions::{HunkDecision, HunkDecisionChange};
+use crate::diff_model::{
+    DiffDisplayMode, DiffListId, DiffSide, DiffViewModel, DiffViewStatus, LineRange, LineSelection,
+};
+use crate::diff_render::{self, DiffLayout, DiffTheme, RowRenderEnv};
+use crate::model::{DEFAULT_FONT_SIZE_PX, row_height_px, top_row_for_offset};
+
+gpui_kit::actions!(
+    diff_view,
+    [
+        /// 跳到下一个变更块（Alt+Down / F7）。
+        NextHunk,
+        /// 跳到上一个变更块（Alt+Up / Shift+F7）。
+        PreviousHunk,
+        /// 在双栏与 Unified 视图之间切换（Ctrl+Alt+U）。
+        ToggleUnified,
+        /// 在同步滚动与独立滚动之间切换（Ctrl+Alt+S）。
+        ToggleSyncMode,
+        /// 切换空白字符显示（Ctrl+Alt+W）。
+        ToggleWhitespaceDisplay,
+        /// 循环切换行内高亮模式 Word / Char / Off（Ctrl+Alt+I）。
+        CycleInlineMode,
+        /// 切换忽略空白（Ctrl+Alt+E）。
+        ToggleIgnoreWhitespace,
+        /// 撤销最近一次 Hunk 决策（Ctrl+Z）。
+        UndoHunkDecision,
+        /// 重做最近一次被撤销的 Hunk 决策（Ctrl+Y）。
+        RedoHunkDecision,
+        /// 复制当前选区（Ctrl+C）。
+        CopySelection,
+    ]
+);
+
+/// 视图的键盘上下文名称；宿主绑定快捷键与菜单复用动作时使用同一字符串。
+pub const KEY_CONTEXT: &str = "DiffView";
+
+/// 在应用启动时注册全部 Diff Viewer 快捷键（上下文为 [`KEY_CONTEXT`]）。
+pub fn bind_keys(cx: &mut App) {
+    cx.bind_keys([
+        KeyBinding::new("alt-down", NextHunk, Some(KEY_CONTEXT)),
+        KeyBinding::new("f7", NextHunk, Some(KEY_CONTEXT)),
+        KeyBinding::new("alt-up", PreviousHunk, Some(KEY_CONTEXT)),
+        KeyBinding::new("shift-f7", PreviousHunk, Some(KEY_CONTEXT)),
+        KeyBinding::new("ctrl-alt-u", ToggleUnified, Some(KEY_CONTEXT)),
+        KeyBinding::new("ctrl-alt-s", ToggleSyncMode, Some(KEY_CONTEXT)),
+        KeyBinding::new("ctrl-alt-w", ToggleWhitespaceDisplay, Some(KEY_CONTEXT)),
+        KeyBinding::new("ctrl-alt-i", CycleInlineMode, Some(KEY_CONTEXT)),
+        KeyBinding::new("ctrl-alt-e", ToggleIgnoreWhitespace, Some(KEY_CONTEXT)),
+        KeyBinding::new("ctrl-z", UndoHunkDecision, Some(KEY_CONTEXT)),
+        KeyBinding::new("ctrl-y", RedoHunkDecision, Some(KEY_CONTEXT)),
+        KeyBinding::new("ctrl-c", CopySelection, Some(KEY_CONTEXT)),
+    ]);
+}
+
+/// Diff Viewer 向宿主发出的事件。
+#[derive(Clone, Debug, PartialEq)]
+pub enum DiffViewEvent {
+    /// 行内模式或忽略空白发生变化，请宿主按新 [`DiffOptions`] 重新计算 Diff。
+    RecomputeRequested {
+        /// 新的完整 Diff 选项（宿主计算完成后通过 `set_diff` 回传）。
+        options: DiffOptions,
+    },
+    /// 请求添加批注（1 开始闭区间行范围，位于指定侧）。
+    AddAnnotation {
+        /// 批注所在侧。
+        side: DiffSide,
+        /// 行范围（1 开始闭区间；有选区时为选区范围）。
+        line_range: LineRange,
+    },
+    /// 请求查看指定行附近的批注。
+    ViewAnnotations {
+        /// 批注所在侧。
+        side: DiffSide,
+        /// 行范围（1 开始闭区间）。
+        line_range: LineRange,
+    },
+    /// 选区发生变化（清除后 `selection` 为 `None`）。
+    SelectionChanged {
+        /// 当前选区。
+        selection: Option<LineSelection>,
+    },
+    /// Hunk 决策发生变化（接受 / 拒绝 / 撤销 / 重做）。
+    HunkDecisionChanged {
+        /// 被修改 hunk 的稳定 ID。
+        hunk_id: String,
+        /// 变更后的决策状态。
+        decision: HunkDecision,
+    },
+}
+
+/// 双栏 / 独立 / Unified Diff Viewer 视图（GPUI Entity）。
+pub struct DiffView {
+    focus_handle: FocusHandle,
+    model: DiffViewModel,
+    side_scroll: UniformListScrollHandle,
+    left_scroll: UniformListScrollHandle,
+    right_scroll: UniformListScrollHandle,
+    unified_scroll: UniformListScrollHandle,
+    hovered: Option<(DiffListId, usize)>,
+    measured_width: f32,
+    measured_height: f32,
+}
+
+impl DiffView {
+    /// 创建空的 Diff Viewer（默认 SideBySide、默认 DiffOptions）。
+    pub fn new(_window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self {
+            focus_handle: cx.focus_handle(),
+            model: DiffViewModel::new(),
+            side_scroll: UniformListScrollHandle::new(),
+            left_scroll: UniformListScrollHandle::new(),
+            right_scroll: UniformListScrollHandle::new(),
+            unified_scroll: UniformListScrollHandle::new(),
+            hovered: None,
+            measured_width: 0.0,
+            measured_height: 0.0,
+        }
+    }
+
+    /// 只读访问视图模型。
+    pub fn model(&self) -> &DiffViewModel {
+        &self.model
+    }
+
+    /// 可变访问视图模型；调用方负责在修改后调用 `cx.notify()`。
+    pub fn model_mut(&mut self) -> &mut DiffViewModel {
+        &mut self.model
+    }
+
+    /// 设置完整 Diff 与两侧文档（见 [`DiffViewModel::set_diff`]）。
+    // 宿主 API 固定携带 Diff、两侧文档、两个标题、路径与组件上下文，参数数量超过默认阈值。
+    #[allow(clippy::too_many_arguments)]
+    pub fn set_diff(
+        &mut self,
+        diff: FileDiff,
+        left: Arc<TextDocument>,
+        right: Arc<TextDocument>,
+        left_title: impl Into<String>,
+        right_title: impl Into<String>,
+        file_path: impl Into<String>,
+        cx: &mut Context<Self>,
+    ) {
+        self.model
+            .set_diff(diff, left, right, left_title, right_title, file_path);
+        self.hovered = None;
+        cx.notify();
+    }
+
+    /// 清空内容并回到空状态。
+    pub fn clear(&mut self, cx: &mut Context<Self>) {
+        self.model.clear();
+        self.hovered = None;
+        cx.notify();
+    }
+
+    /// 进入加载状态。
+    pub fn set_loading(&mut self, cx: &mut Context<Self>) {
+        self.model.set_loading();
+        self.hovered = None;
+        cx.notify();
+    }
+
+    /// 进入错误状态。
+    pub fn set_error(&mut self, message: impl Into<String>, cx: &mut Context<Self>) {
+        self.model.set_error(message);
+        self.hovered = None;
+        cx.notify();
+    }
+
+    /// 注入某一侧的语法高亮结果（后台计算完成后调用）。
+    pub fn set_syntax(
+        &mut self,
+        side: DiffSide,
+        highlighted: HighlightedDocument,
+        cx: &mut Context<Self>,
+    ) {
+        self.model.set_syntax(side, highlighted);
+        cx.notify();
+    }
+
+    /// 设置宿主提供的行级批注标记表。
+    pub fn set_line_markers(
+        &mut self,
+        markers: crate::diff_model::LineMarkers,
+        cx: &mut Context<Self>,
+    ) {
+        self.model.set_line_markers(markers);
+        cx.notify();
+    }
+
+    /// 设置 [`DiffOptions`]（不触发重新计算；宿主自行安排）。
+    pub fn set_options(&mut self, options: DiffOptions, cx: &mut Context<Self>) {
+        self.model.set_options(options);
+        cx.notify();
+    }
+
+    /// 设置显示模式。
+    pub fn set_display_mode(&mut self, mode: DiffDisplayMode, cx: &mut Context<Self>) {
+        self.model.set_display_mode(mode);
+        self.hovered = None;
+        cx.notify();
+    }
+
+    /// 设置是否显示空白字符。
+    pub fn set_show_whitespace(&mut self, show: bool, cx: &mut Context<Self>) {
+        self.model.set_show_whitespace(show);
+        cx.notify();
+    }
+
+    /// 设置查找查询文本（宿主拥有输入框，更新后转发到这里）。
+    pub fn set_query(&mut self, query: &str, cx: &mut Context<Self>) {
+        self.model.set_query(query);
+        cx.notify();
+    }
+
+    /// 跳到下一个查找命中。
+    pub fn find_next(&mut self, cx: &mut Context<Self>) {
+        self.model.find_next();
+        cx.notify();
+    }
+
+    /// 跳到上一个查找命中。
+    pub fn find_previous(&mut self, cx: &mut Context<Self>) {
+        self.model.find_previous();
+        cx.notify();
+    }
+
+    /// 聚焦本视图（使其接收 [`KEY_CONTEXT`] 下的快捷键）。
+    pub fn focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.focus_handle.focus(window, cx);
+    }
+
+    // ---- 动作与按钮处理（pub(crate)，供渲染辅助调用） ----------------------
+
+    pub(crate) fn goto_next_hunk(&mut self, cx: &mut Context<Self>) {
+        self.model.next_hunk();
+        self.hovered = None;
+        cx.notify();
+    }
+
+    pub(crate) fn goto_prev_hunk(&mut self, cx: &mut Context<Self>) {
+        self.model.previous_hunk();
+        self.hovered = None;
+        cx.notify();
+    }
+
+    pub(crate) fn apply_display_mode(&mut self, mode: DiffDisplayMode, cx: &mut Context<Self>) {
+        self.model.set_display_mode(mode);
+        self.hovered = None;
+        cx.notify();
+    }
+
+    pub(crate) fn toggle_unified_view(&mut self, cx: &mut Context<Self>) {
+        self.model.toggle_unified();
+        self.hovered = None;
+        cx.notify();
+    }
+
+    pub(crate) fn toggle_sync_view(&mut self, cx: &mut Context<Self>) {
+        self.model.toggle_sync_mode();
+        self.hovered = None;
+        cx.notify();
+    }
+
+    pub(crate) fn toggle_whitespace_view(&mut self, cx: &mut Context<Self>) {
+        self.model.toggle_whitespace_display();
+        cx.notify();
+    }
+
+    pub(crate) fn cycle_inline_and_emit(&mut self, cx: &mut Context<Self>) {
+        let options = self.model.cycle_inline_mode();
+        cx.emit(DiffViewEvent::RecomputeRequested { options });
+        cx.notify();
+    }
+
+    pub(crate) fn toggle_ignore_ws_and_emit(&mut self, cx: &mut Context<Self>) {
+        let options = self.model.toggle_ignore_whitespace();
+        cx.emit(DiffViewEvent::RecomputeRequested { options });
+        cx.notify();
+    }
+
+    pub(crate) fn accept_current_hunk(&mut self, cx: &mut Context<Self>) {
+        if let Some(change) = self.model.accept_current_hunk() {
+            self.emit_hunk_change(change, cx);
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn reject_current_hunk(&mut self, cx: &mut Context<Self>) {
+        if let Some(change) = self.model.reject_current_hunk() {
+            self.emit_hunk_change(change, cx);
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn undo_decision(&mut self, cx: &mut Context<Self>) {
+        if let Some(change) = self.model.undo_hunk_decision() {
+            self.emit_hunk_change(change, cx);
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn redo_decision(&mut self, cx: &mut Context<Self>) {
+        if let Some(change) = self.model.redo_hunk_decision() {
+            self.emit_hunk_change(change, cx);
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn copy_selection(&mut self, cx: &mut Context<Self>) {
+        if let Some(text) = self.model.selected_text() {
+            cx.write_to_clipboard(ClipboardItem::new_string(text));
+        }
+    }
+
+    fn emit_hunk_change(&mut self, change: HunkDecisionChange, cx: &mut Context<Self>) {
+        cx.emit(DiffViewEvent::HunkDecisionChanged {
+            hunk_id: change.hunk_id,
+            decision: change.decision,
+        });
+    }
+
+    pub(crate) fn set_hovered(
+        &mut self,
+        list: DiffListId,
+        row: usize,
+        hovered: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if hovered {
+            if self.hovered != Some((list, row)) {
+                self.hovered = Some((list, row));
+                cx.notify();
+            }
+        } else if self.hovered == Some((list, row)) {
+            self.hovered = None;
+            cx.notify();
+        }
+    }
+
+    pub(crate) fn handle_row_mouse_down(
+        &mut self,
+        list: DiffListId,
+        row: usize,
+        side: Option<DiffSide>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.focus_handle.focus(window, cx);
+        let Some((side, line)) = self.selection_target_line(list, row, side) else {
+            return;
+        };
+        let before = self.model.selection();
+        if self.model.begin_selection(side, line) {
+            let selection = self.model.selection();
+            if selection != before {
+                cx.emit(DiffViewEvent::SelectionChanged { selection });
+            }
+            cx.notify();
+        }
+    }
+
+    pub(crate) fn handle_row_mouse_move(
+        &mut self,
+        list: DiffListId,
+        row: usize,
+        side: Option<DiffSide>,
+        event: &MouseMoveEvent,
+        cx: &mut Context<Self>,
+    ) {
+        if event.pressed_button != Some(MouseButton::Left) {
+            return;
+        }
+        let Some((side, line)) = self.selection_target_line(list, row, side) else {
+            return;
+        };
+        if self
+            .model
+            .selection()
+            .is_some_and(|selection| selection.side == side && selection.focus == line)
+        {
+            return;
+        }
+        if self.model.extend_selection(side, line) {
+            let selection = self.model.selection();
+            cx.emit(DiffViewEvent::SelectionChanged { selection });
+            cx.notify();
+        }
+    }
+
+    pub(crate) fn emit_add_annotation(
+        &mut self,
+        list: DiffListId,
+        row: usize,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some((side, line_range)) = self.model.annotation_target_for_row(list, row) {
+            cx.emit(DiffViewEvent::AddAnnotation { side, line_range });
+        }
+    }
+
+    pub(crate) fn emit_view_annotations(
+        &mut self,
+        list: DiffListId,
+        row: usize,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some((side, line_range)) = self.model.view_annotation_target_for_row(list, row) {
+            cx.emit(DiffViewEvent::ViewAnnotations { side, line_range });
+        }
+    }
+
+    pub(crate) fn apply_hunk_decision_for_row(
+        &mut self,
+        list: DiffListId,
+        row: usize,
+        decision: HunkDecision,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(hunk_id) = self.model.row_hunk_id(list, row).map(str::to_string) else {
+            return;
+        };
+        if let Some(change) = self.model.set_hunk_decision(&hunk_id, decision) {
+            self.emit_hunk_change(change, cx);
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn copy_row_code(&mut self, list: DiffListId, row: usize, cx: &mut Context<Self>) {
+        if let Some(text) = self.model.copy_text_for_row(list, row) {
+            cx.write_to_clipboard(ClipboardItem::new_string(text));
+        }
+    }
+
+    pub(crate) fn copy_row_location(
+        &mut self,
+        list: DiffListId,
+        row: usize,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(text) = self.model.copy_location_for_row(list, row) {
+            cx.write_to_clipboard(ClipboardItem::new_string(text));
+        }
+    }
+
+    fn selection_target_line(
+        &self,
+        list: DiffListId,
+        row: usize,
+        side: Option<DiffSide>,
+    ) -> Option<(DiffSide, u32)> {
+        match side {
+            Some(side) => {
+                let line = self.model.row_side_line(list, row, side)?;
+                Some((side, line))
+            }
+            None => self.model.row_primary_side(list, row),
+        }
+    }
+
+    // ---- 键盘动作监听 -----------------------------------------------------
+
+    fn on_next_hunk(&mut self, _: &NextHunk, _window: &mut Window, cx: &mut Context<Self>) {
+        self.goto_next_hunk(cx);
+    }
+
+    fn on_previous_hunk(&mut self, _: &PreviousHunk, _window: &mut Window, cx: &mut Context<Self>) {
+        self.goto_prev_hunk(cx);
+    }
+
+    fn on_toggle_unified(
+        &mut self,
+        _: &ToggleUnified,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.toggle_unified_view(cx);
+    }
+
+    fn on_toggle_sync_mode(
+        &mut self,
+        _: &ToggleSyncMode,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.toggle_sync_view(cx);
+    }
+
+    fn on_toggle_whitespace(
+        &mut self,
+        _: &ToggleWhitespaceDisplay,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.toggle_whitespace_view(cx);
+    }
+
+    fn on_cycle_inline(
+        &mut self,
+        _: &CycleInlineMode,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.cycle_inline_and_emit(cx);
+    }
+
+    fn on_toggle_ignore_ws(
+        &mut self,
+        _: &ToggleIgnoreWhitespace,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.toggle_ignore_ws_and_emit(cx);
+    }
+
+    fn on_undo_decision(
+        &mut self,
+        _: &UndoHunkDecision,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.undo_decision(cx);
+    }
+
+    fn on_redo_decision(
+        &mut self,
+        _: &RedoHunkDecision,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.redo_decision(cx);
+    }
+
+    fn on_copy_selection(
+        &mut self,
+        _: &CopySelection,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.copy_selection(cx);
+    }
+
+    // ---- 滚动 -------------------------------------------------------------
+
+    fn scroll_handle(&self, list: DiffListId) -> &UniformListScrollHandle {
+        match list {
+            DiffListId::Shared => &self.side_scroll,
+            DiffListId::Unified => &self.unified_scroll,
+            DiffListId::Left => &self.left_scroll,
+            DiffListId::Right => &self.right_scroll,
+        }
+    }
+
+    fn on_shared_scroll(
+        &mut self,
+        event: &ScrollEvent,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.handle_scroll(DiffListId::Shared, event, cx);
+    }
+
+    fn on_left_scroll(
+        &mut self,
+        event: &ScrollEvent,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.handle_scroll(DiffListId::Left, event, cx);
+    }
+
+    fn on_right_scroll(
+        &mut self,
+        event: &ScrollEvent,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.handle_scroll(DiffListId::Right, event, cx);
+    }
+
+    fn on_unified_scroll(
+        &mut self,
+        event: &ScrollEvent,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.handle_scroll(DiffListId::Unified, event, cx);
+    }
+
+    fn handle_scroll(&mut self, list: DiffListId, event: &ScrollEvent, cx: &mut Context<Self>) {
+        let row_height = row_height_px(DEFAULT_FONT_SIZE_PX);
+        let delta = event.delta.pixel_delta(px(row_height));
+        let horizontal_delta_px = if event.modifiers.shift {
+            delta.x.as_f32() + delta.y.as_f32()
+        } else {
+            delta.x.as_f32()
+        };
+        if horizontal_delta_px.abs() > 0.01 {
+            self.model.scroll_horizontal_by(-horizontal_delta_px);
+        }
+        let handle = self.scroll_handle(list).clone();
+        if event.modifiers.shift && delta.y != px(0.0) {
+            let base = handle.0.borrow().base_handle.clone();
+            let current = base.offset();
+            base.set_offset(point(px(0.0), current.y - delta.y));
+        }
+        let base = handle.0.borrow().base_handle.clone();
+        let current = base.offset();
+        base.set_offset(point(px(0.0), current.y));
+        let top_row = top_row_for_offset(current.y.as_f32(), row_height);
+        self.model.set_scroll_top(list, top_row);
+        if self.hovered.is_some() {
+            self.hovered = None;
+        }
+        cx.notify();
+    }
+
+    fn apply_pending_scrolls(&mut self) {
+        let targets = self.model.take_scroll_targets();
+        for target in targets {
+            let count = self.model.row_count(target.list);
+            if count == 0 {
+                continue;
+            }
+            let row = target.row.min(count - 1);
+            let handle = self.scroll_handle(target.list).clone();
+            handle.scroll_to_item_strict(row, ScrollStrategy::Top);
+        }
+    }
+
+    fn reset_horizontal_offsets(&mut self) {
+        let handles = [
+            &self.side_scroll,
+            &self.left_scroll,
+            &self.right_scroll,
+            &self.unified_scroll,
+        ];
+        for handle in handles {
+            let base = handle.0.borrow().base_handle.clone();
+            let offset = base.offset();
+            if offset.x != px(0.0) {
+                base.set_offset(point(px(0.0), offset.y));
+            }
+        }
+    }
+
+    fn on_body_bounds(&mut self, width: f32, height: f32, cx: &mut Context<Self>) {
+        if (width - self.measured_width).abs() <= 0.5
+            && (height - self.measured_height).abs() <= 0.5
+        {
+            return;
+        }
+        self.measured_width = width;
+        self.measured_height = height;
+        self.model.set_viewport_width_px(width);
+        cx.notify();
+    }
+
+    // ---- 渲染：标题栏 -----------------------------------------------------
+
+    fn render_header(&self, theme: &DiffTheme, cx: &mut Context<Self>) -> AnyElement {
+        let weak = cx.weak_entity();
+        div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .flex_none()
+            .w_full()
+            .h(px(36.0))
+            .px(px(10.0))
+            .gap(px(6.0))
+            .bg(theme.title_bar)
+            .border_b_1()
+            .border_color(theme.border)
+            .overflow_hidden()
+            .child(self.render_header_title(theme))
+            .child(header_sep(theme))
+            .child(self.render_header_hunk_nav(theme, weak.clone()))
+            .child(header_sep(theme))
+            .child(self.render_header_modes(theme, weak.clone()))
+            .child(header_sep(theme))
+            .child(self.render_header_options(theme, weak.clone()))
+            .child(header_sep(theme))
+            .child(self.render_header_decisions(theme, weak))
+            .into_any_element()
+    }
+
+    fn render_header_title(&self, theme: &DiffTheme) -> AnyElement {
+        let path = self.model.path();
+        let left_title = self.model.left_title();
+        let right_title = self.model.right_title();
+        let title = if !left_title.is_empty() || !right_title.is_empty() {
+            format!("{left_title}  ⇄  {right_title}")
+        } else if !path.is_empty() {
+            path.to_string()
+        } else {
+            "Diff Viewer".to_string()
+        };
+        let stats = self
+            .model
+            .diff()
+            .map(|diff| {
+                format!(
+                    "+{} -{} ~{}",
+                    diff.stats.added, diff.stats.deleted, diff.stats.modified
+                )
+            })
+            .unwrap_or_default();
+        let mut row = div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(8.0))
+            .flex_1()
+            .min_w(px(0.0))
+            .overflow_hidden()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .truncate()
+                    .text_size(px(13.0))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(theme.text)
+                    .child(title),
+            );
+        if !stats.is_empty() {
+            row = row.child(
+                div()
+                    .flex_none()
+                    .text_size(px(11.0))
+                    .text_color(theme.muted_text)
+                    .child(stats),
+            );
+        }
+        row.into_any_element()
+    }
+
+    fn render_header_hunk_nav(&self, theme: &DiffTheme, weak: WeakEntity<Self>) -> AnyElement {
+        let enabled = self.model.is_ready() && self.model.hunk_count() > 0;
+        let label = self.model.current_hunk_label();
+        div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(3.0))
+            .flex_none()
+            .child(diff_render::toolbar_button(
+                theme,
+                "diff-prev-hunk",
+                "上一个",
+                false,
+                enabled,
+                weak.clone(),
+                |view, cx| view.goto_prev_hunk(cx),
+            ))
+            .child(
+                div()
+                    .px(px(3.0))
+                    .text_size(px(11.0))
+                    .text_color(theme.muted_text)
+                    .child(label),
+            )
+            .child(diff_render::toolbar_button(
+                theme,
+                "diff-next-hunk",
+                "下一个",
+                false,
+                enabled,
+                weak,
+                |view, cx| view.goto_next_hunk(cx),
+            ))
+            .into_any_element()
+    }
+
+    fn render_header_modes(&self, theme: &DiffTheme, weak: WeakEntity<Self>) -> AnyElement {
+        let enabled = self.model.is_ready();
+        let mode = self.model.display_mode();
+        let mut row = div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(3.0))
+            .flex_none();
+        for (index, (label, target)) in [
+            ("双栏", DiffDisplayMode::SideBySide),
+            ("独立", DiffDisplayMode::Independent),
+            ("统一", DiffDisplayMode::Unified),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let id = match index {
+                0 => "diff-mode-sbs",
+                1 => "diff-mode-ind",
+                _ => "diff-mode-unified",
+            };
+            row = row.child(diff_render::toolbar_button(
+                theme,
+                id,
+                label,
+                mode == target,
+                enabled,
+                weak.clone(),
+                move |view, cx| view.apply_display_mode(target, cx),
+            ));
+        }
+        row.into_any_element()
+    }
+
+    fn render_header_options(&self, theme: &DiffTheme, weak: WeakEntity<Self>) -> AnyElement {
+        let enabled = self.model.is_ready();
+        let show_ws = self.model.show_whitespace();
+        let options = self.model.options();
+        let ignore = options.ignore_whitespace;
+        let inline = inline_mode_label(options.inline.mode);
+        div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(3.0))
+            .flex_none()
+            .child(diff_render::toolbar_button(
+                theme,
+                "diff-toggle-whitespace",
+                "显示空白",
+                show_ws,
+                enabled,
+                weak.clone(),
+                |view, cx| view.toggle_whitespace_view(cx),
+            ))
+            .child(diff_render::toolbar_button(
+                theme,
+                "diff-toggle-ignore-ws",
+                "忽略空白",
+                ignore,
+                enabled,
+                weak.clone(),
+                |view, cx| view.toggle_ignore_ws_and_emit(cx),
+            ))
+            .child(diff_render::toolbar_button(
+                theme,
+                "diff-cycle-inline",
+                format!("行内:{inline}"),
+                options.inline.mode != InlineMode::Off,
+                enabled,
+                weak,
+                |view, cx| view.cycle_inline_and_emit(cx),
+            ))
+            .into_any_element()
+    }
+
+    fn render_header_decisions(&self, theme: &DiffTheme, weak: WeakEntity<Self>) -> AnyElement {
+        let current = self.model.current_hunk();
+        let has_current = current.is_some();
+        let decision = current
+            .map(|index| self.model.hunk_decision(index))
+            .unwrap_or(HunkDecision::Undecided);
+        let can_undo = self.model.decisions().can_undo();
+        let can_redo = self.model.decisions().can_redo();
+        div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(3.0))
+            .flex_none()
+            .child(diff_render::toolbar_button(
+                theme,
+                "diff-accept-hunk",
+                "接受 Hunk",
+                decision == HunkDecision::Accepted,
+                has_current,
+                weak.clone(),
+                |view, cx| view.accept_current_hunk(cx),
+            ))
+            .child(diff_render::toolbar_button(
+                theme,
+                "diff-reject-hunk",
+                "拒绝 Hunk",
+                decision == HunkDecision::Rejected,
+                has_current,
+                weak.clone(),
+                |view, cx| view.reject_current_hunk(cx),
+            ))
+            .child(diff_render::toolbar_button(
+                theme,
+                "diff-undo-decision",
+                "撤销",
+                false,
+                can_undo,
+                weak.clone(),
+                |view, cx| view.undo_decision(cx),
+            ))
+            .child(diff_render::toolbar_button(
+                theme,
+                "diff-redo-decision",
+                "重做",
+                false,
+                can_redo,
+                weak,
+                |view, cx| view.redo_decision(cx),
+            ))
+            .into_any_element()
+    }
+
+    // ---- 渲染：主体 -------------------------------------------------------
+
+    fn render_body(&mut self, theme: &DiffTheme, cx: &mut Context<Self>) -> AnyElement {
+        if !self.model.is_ready() || self.model.is_binary() || self.model.is_identical() {
+            return self.render_state(theme);
+        }
+        match self.model.display_mode() {
+            DiffDisplayMode::SideBySide => self.render_sbs_list(theme, cx),
+            DiffDisplayMode::Independent => self.render_independent_lists(theme, cx),
+            DiffDisplayMode::Unified => self.render_unified_list(theme, cx),
+        }
+    }
+
+    fn render_state(&self, theme: &DiffTheme) -> AnyElement {
+        let (title, subtitle, color) = match self.model.status() {
+            DiffViewStatus::Empty => (
+                "Diff Viewer".to_string(),
+                "尚未加载文件差异".to_string(),
+                theme.text,
+            ),
+            DiffViewStatus::Loading => (
+                "正在计算 Diff…".to_string(),
+                "请稍候".to_string(),
+                theme.muted_text,
+            ),
+            DiffViewStatus::Error(message) => {
+                ("无法显示 Diff".to_string(), message.clone(), theme.red)
+            }
+            DiffViewStatus::Ready => {
+                if self.model.is_binary() {
+                    (
+                        "二进制文件".to_string(),
+                        "该文件为二进制内容，不显示行级差异".to_string(),
+                        theme.text,
+                    )
+                } else {
+                    (
+                        "内容相同".to_string(),
+                        "两侧文件没有任何差异".to_string(),
+                        theme.muted_text,
+                    )
+                }
+            }
+        };
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(px(8.0))
+            .px(px(24.0))
+            .bg(theme.background)
+            .child(
+                div()
+                    .text_size(px(17.0))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(color)
+                    .child(title),
+            )
+            .child(
+                div()
+                    .text_size(px(12.5))
+                    .text_color(theme.muted_text)
+                    .child(subtitle),
+            )
+            .into_any_element()
+    }
+
+    fn render_sbs_list(&mut self, theme: &DiffTheme, cx: &mut Context<Self>) -> AnyElement {
+        let count = self.model.row_count(DiffListId::Shared);
+        let theme = *theme;
+        let processor = cx.processor(
+            move |this: &mut Self,
+                  range: Range<usize>,
+                  _window: &mut Window,
+                  cx: &mut Context<Self>| {
+                let layout = DiffLayout::from_model(&this.model);
+                let env = RowRenderEnv {
+                    model: &this.model,
+                    theme: &theme,
+                    layout: &layout,
+                    hovered: this.hovered,
+                };
+                let weak = cx.weak_entity();
+                range
+                    .map(|row| diff_render::render_sbs_row(&env, row, weak.clone()))
+                    .collect::<Vec<_>>()
+            },
+        );
+        let mut list = uniform_list("diff-sbs-list", count, processor)
+            .track_scroll(&self.side_scroll)
+            .size_full();
+        list.style().overflow.x = Some(Overflow::Scroll);
+        list.on_scroll(cx.listener(Self::on_shared_scroll))
+            .into_any_element()
+    }
+
+    fn render_independent_lists(
+        &mut self,
+        theme: &DiffTheme,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let left = self.render_independent_list(theme, DiffSide::Left, cx);
+        let right = self.render_independent_list(theme, DiffSide::Right, cx);
+        div()
+            .size_full()
+            .flex()
+            .flex_row()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .h_full()
+                    .overflow_hidden()
+                    .child(left),
+            )
+            .child(div().flex_none().w(px(1.0)).h_full().bg(theme.border))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .h_full()
+                    .overflow_hidden()
+                    .child(right),
+            )
+            .into_any_element()
+    }
+
+    fn render_independent_list(
+        &mut self,
+        theme: &DiffTheme,
+        side: DiffSide,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let list_id = match side {
+            DiffSide::Left => DiffListId::Left,
+            DiffSide::Right => DiffListId::Right,
+        };
+        let count = self.model.row_count(list_id);
+        let theme = *theme;
+        let processor = cx.processor(
+            move |this: &mut Self,
+                  range: Range<usize>,
+                  _window: &mut Window,
+                  cx: &mut Context<Self>| {
+                let layout = DiffLayout::from_model(&this.model);
+                let env = RowRenderEnv {
+                    model: &this.model,
+                    theme: &theme,
+                    layout: &layout,
+                    hovered: this.hovered,
+                };
+                let weak = cx.weak_entity();
+                range
+                    .map(|row| diff_render::render_independent_row(&env, side, row, weak.clone()))
+                    .collect::<Vec<_>>()
+            },
+        );
+        match side {
+            DiffSide::Left => {
+                let mut list = uniform_list("diff-left-list", count, processor)
+                    .track_scroll(&self.left_scroll)
+                    .size_full();
+                list.style().overflow.x = Some(Overflow::Scroll);
+                list.on_scroll(cx.listener(Self::on_left_scroll))
+                    .into_any_element()
+            }
+            DiffSide::Right => {
+                let mut list = uniform_list("diff-right-list", count, processor)
+                    .track_scroll(&self.right_scroll)
+                    .size_full();
+                list.style().overflow.x = Some(Overflow::Scroll);
+                list.on_scroll(cx.listener(Self::on_right_scroll))
+                    .into_any_element()
+            }
+        }
+    }
+
+    fn render_unified_list(&mut self, theme: &DiffTheme, cx: &mut Context<Self>) -> AnyElement {
+        let count = self.model.row_count(DiffListId::Unified);
+        let theme = *theme;
+        let processor = cx.processor(
+            move |this: &mut Self,
+                  range: Range<usize>,
+                  _window: &mut Window,
+                  cx: &mut Context<Self>| {
+                let layout = DiffLayout::from_model(&this.model);
+                let env = RowRenderEnv {
+                    model: &this.model,
+                    theme: &theme,
+                    layout: &layout,
+                    hovered: this.hovered,
+                };
+                let weak = cx.weak_entity();
+                range
+                    .map(|row| diff_render::render_unified_row(&env, row, weak.clone()))
+                    .collect::<Vec<_>>()
+            },
+        );
+        let mut list = uniform_list("diff-unified-list", count, processor)
+            .track_scroll(&self.unified_scroll)
+            .size_full();
+        list.style().overflow.x = Some(Overflow::Scroll);
+        list.on_scroll(cx.listener(Self::on_unified_scroll))
+            .into_any_element()
+    }
+}
+
+fn header_sep(theme: &DiffTheme) -> AnyElement {
+    div()
+        .flex_none()
+        .w(px(1.0))
+        .h(px(18.0))
+        .bg(theme.border)
+        .into_any_element()
+}
+
+fn inline_mode_label(mode: InlineMode) -> &'static str {
+    match mode {
+        InlineMode::Word => "Word",
+        InlineMode::Char => "Char",
+        InlineMode::Grapheme => "Grapheme",
+        InlineMode::Off => "Off",
+    }
+}
+
+impl Focusable for DiffView {
+    fn focus_handle(&self, _cx: &App) -> FocusHandle {
+        self.focus_handle.clone()
+    }
+}
+
+impl EventEmitter<DiffViewEvent> for DiffView {}
+
+impl Render for DiffView {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.apply_pending_scrolls();
+        self.reset_horizontal_offsets();
+        let theme = DiffTheme::from_theme(cx.theme());
+        let weak = cx.weak_entity();
+        let measure = canvas(
+            move |bounds: Bounds<Pixels>, _window: &mut Window, cx: &mut App| {
+                let width = bounds.size.width.as_f32();
+                let height = bounds.size.height.as_f32();
+                let _ = weak.update(cx, |view, cx| view.on_body_bounds(width, height, cx));
+            },
+            |_bounds, (), _window, _cx| {},
+        )
+        .absolute()
+        .left_0()
+        .top_0()
+        .size_full();
+        let header = self.render_header(&theme, cx);
+        let body = self.render_body(&theme, cx);
+        div()
+            .id("diff-view-root")
+            .size_full()
+            .min_w(px(0.0))
+            .min_h(px(0.0))
+            .flex()
+            .flex_col()
+            .bg(theme.background)
+            .text_color(theme.text)
+            .key_context(KEY_CONTEXT)
+            .track_focus(&self.focus_handle)
+            .on_action(cx.listener(Self::on_next_hunk))
+            .on_action(cx.listener(Self::on_previous_hunk))
+            .on_action(cx.listener(Self::on_toggle_unified))
+            .on_action(cx.listener(Self::on_toggle_sync_mode))
+            .on_action(cx.listener(Self::on_toggle_whitespace))
+            .on_action(cx.listener(Self::on_cycle_inline))
+            .on_action(cx.listener(Self::on_toggle_ignore_ws))
+            .on_action(cx.listener(Self::on_undo_decision))
+            .on_action(cx.listener(Self::on_redo_decision))
+            .on_action(cx.listener(Self::on_copy_selection))
+            .child(header)
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h(px(0.0))
+                    .min_w(px(0.0))
+                    .w_full()
+                    .overflow_hidden()
+                    .child(measure)
+                    .child(body),
+            )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inline_mode_labels_cover_all_modes() {
+        assert_eq!(inline_mode_label(InlineMode::Word), "Word");
+        assert_eq!(inline_mode_label(InlineMode::Char), "Char");
+        assert_eq!(inline_mode_label(InlineMode::Grapheme), "Grapheme");
+        assert_eq!(inline_mode_label(InlineMode::Off), "Off");
+    }
+}

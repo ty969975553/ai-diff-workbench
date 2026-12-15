@@ -1,0 +1,1274 @@
+//! Diff Viewer 的行渲染辅助（GPUI 元素构建）。
+//!
+//! 与 [`crate::diff_view::DiffView`] 分离，保持每个渲染函数短小；本模块只读取
+//! [`DiffViewModel`] 的数据与几何常量，所有状态修改都通过 `WeakEntity<DiffView>`
+//! 转发回视图。
+
+use std::ops::Range;
+
+use gpui::{
+    AnyElement, App, ClickEvent, Context, ElementId, Font, FontFallbacks, FontStyle, FontWeight,
+    HighlightStyle, Hsla, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
+    MouseMoveEvent, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
+    StyledText, WeakEntity, Window, div, font, px, rgb,
+};
+use gpui_kit::component::{Theme, h_flex};
+use rw_diff_engine::{InlineChange, SyntaxColor, SyntaxSpan};
+
+use crate::decisions::HunkDecision;
+use crate::diff_model::{DiffListId, DiffSide, DiffViewModel, LineSelection};
+use crate::diff_view::DiffView;
+use crate::model::{DEFAULT_FONT_SIZE_PX, row_height_px};
+use crate::whitespace::WhitespaceDisplay;
+
+/// 行号栏宽度（逻辑像素），可容纳 5 位行号与决策 / 批注标记。
+const GUTTER_WIDTH_PX: f32 = 64.0;
+/// Unified 模式增删标记列宽度（逻辑像素）。
+const UNIFIED_MARKER_WIDTH_PX: f32 = 18.0;
+/// 代码区左内边距（逻辑像素）。
+const CODE_PAD_LEFT_PX: f32 = 10.0;
+
+/// 从 GPUI Kit 主题派生出的 Diff 调色板（`Copy`，便于在行渲染闭包中捕获）。
+#[derive(Clone, Copy)]
+pub(crate) struct DiffTheme {
+    pub background: Hsla,
+    pub title_bar: Hsla,
+    pub border: Hsla,
+    pub text: Hsla,
+    pub muted_text: Hsla,
+    pub gutter_text: Hsla,
+    pub accent: Hsla,
+    pub red: Hsla,
+    pub green: Hsla,
+    pub selection_bg: Hsla,
+    pub selection_gutter: Hsla,
+    pub added_bg: Hsla,
+    pub deleted_bg: Hsla,
+    pub modified_bg: Hsla,
+    pub gutter_added_bg: Hsla,
+    pub gutter_deleted_bg: Hsla,
+    pub gutter_modified_bg: Hsla,
+    pub added_inline_bg: Hsla,
+    pub deleted_inline_bg: Hsla,
+    pub modified_inline_bg: Hsla,
+    pub filler_bg: Hsla,
+    pub find_bg: Hsla,
+    pub find_current_bg: Hsla,
+    pub find_current_fg: Hsla,
+    pub button_bg: Hsla,
+    pub button_hover_bg: Hsla,
+    pub button_active_bg: Hsla,
+    pub button_active_fg: Hsla,
+    pub annotation_marker: Hsla,
+    pub accepted: Hsla,
+    pub rejected: Hsla,
+    pub glyph_text: Hsla,
+}
+
+impl DiffTheme {
+    /// 由当前 GPUI Kit 主题构造调色板。
+    pub(crate) fn from_theme(theme: &Theme) -> Self {
+        DiffTheme {
+            background: theme.background,
+            title_bar: theme.title_bar,
+            border: theme.border,
+            text: theme.foreground,
+            muted_text: theme.muted_foreground,
+            gutter_text: theme.muted_foreground,
+            accent: theme.blue,
+            red: theme.red,
+            green: theme.green,
+            selection_bg: theme.blue.opacity(0.20),
+            selection_gutter: theme.blue.opacity(0.32),
+            added_bg: theme.green.opacity(0.15),
+            deleted_bg: theme.red.opacity(0.15),
+            modified_bg: theme.yellow.opacity(0.13),
+            gutter_added_bg: theme.green.opacity(0.24),
+            gutter_deleted_bg: theme.red.opacity(0.24),
+            gutter_modified_bg: theme.yellow.opacity(0.20),
+            added_inline_bg: theme.green.opacity(0.46),
+            deleted_inline_bg: theme.red.opacity(0.46),
+            modified_inline_bg: theme.yellow.opacity(0.44),
+            filler_bg: theme.secondary.opacity(0.55),
+            find_bg: theme.warning.opacity(0.35),
+            find_current_bg: theme.warning,
+            find_current_fg: theme.background,
+            button_bg: theme.secondary.opacity(0.80),
+            button_hover_bg: theme.list_hover,
+            button_active_bg: theme.blue,
+            button_active_fg: theme.primary_foreground,
+            annotation_marker: theme.blue,
+            accepted: theme.green,
+            rejected: theme.red,
+            glyph_text: theme.muted_foreground.opacity(0.70),
+        }
+    }
+
+    fn cell_bg(&self, kind: rw_diff_engine::DiffRowKind, rejected: bool) -> Hsla {
+        use rw_diff_engine::DiffRowKind;
+        let color = match kind {
+            DiffRowKind::Equal => self.background,
+            DiffRowKind::Modified => self.modified_bg,
+            DiffRowKind::Deleted => self.deleted_bg,
+            DiffRowKind::Added => self.added_bg,
+        };
+        if rejected { dim(color, 0.45) } else { color }
+    }
+
+    fn gutter_bg(&self, kind: rw_diff_engine::DiffRowKind, rejected: bool) -> Hsla {
+        use rw_diff_engine::DiffRowKind;
+        let color = match kind {
+            DiffRowKind::Equal => self.background,
+            DiffRowKind::Modified => self.gutter_modified_bg,
+            DiffRowKind::Deleted => self.gutter_deleted_bg,
+            DiffRowKind::Added => self.gutter_added_bg,
+        };
+        if rejected { dim(color, 0.45) } else { color }
+    }
+
+    fn inline_bg(&self, kind: rw_diff_engine::DiffRowKind) -> Hsla {
+        use rw_diff_engine::DiffRowKind;
+        match kind {
+            DiffRowKind::Equal => self.modified_inline_bg,
+            DiffRowKind::Modified => self.modified_inline_bg,
+            DiffRowKind::Deleted => self.deleted_inline_bg,
+            DiffRowKind::Added => self.added_inline_bg,
+        }
+    }
+}
+
+fn dim(color: Hsla, factor: f32) -> Hsla {
+    Hsla {
+        a: color.a * factor,
+        ..color
+    }
+}
+
+/// 行渲染需要的几何参数（每帧由视图模型推导一次）。
+#[derive(Clone, Copy)]
+pub(crate) struct DiffLayout {
+    pub row_height: f32,
+    pub font_size: f32,
+    pub gutter_font_size: f32,
+    pub gutter_width: f32,
+    pub unified_marker_width: f32,
+    pub code_pad_left: f32,
+    pub h_offset: f32,
+}
+
+impl DiffLayout {
+    /// 由当前视图模型构造布局参数。
+    pub(crate) fn from_model(model: &DiffViewModel) -> Self {
+        let font_size = DEFAULT_FONT_SIZE_PX;
+        DiffLayout {
+            row_height: row_height_px(font_size),
+            font_size,
+            gutter_font_size: (font_size * 0.9).max(8.0),
+            gutter_width: GUTTER_WIDTH_PX,
+            unified_marker_width: UNIFIED_MARKER_WIDTH_PX,
+            code_pad_left: CODE_PAD_LEFT_PX,
+            h_offset: model.h_offset_px(),
+        }
+    }
+}
+
+/// 单行渲染的共享环境（模型、主题、布局与当前悬停行）。
+pub(crate) struct RowRenderEnv<'a> {
+    pub model: &'a DiffViewModel,
+    pub theme: &'a DiffTheme,
+    pub layout: &'a DiffLayout,
+    pub hovered: Option<(DiffListId, usize)>,
+}
+
+/// 构造等宽字体：首选 Cascadia Mono，回退 Consolas（CJK / emoji 由系统回退）。
+pub(crate) fn mono_font() -> Font {
+    let mut mono = font("Cascadia Mono");
+    mono.fallbacks = Some(FontFallbacks::from_fonts(vec![
+        "Consolas".to_string(),
+        "Microsoft YaHei UI".to_string(),
+    ]));
+    mono
+}
+
+// ---- 行级渲染入口 ---------------------------------------------------------
+
+/// 渲染双栏同步模式的一行：左半边 | 分隔线 | 右半边 + 悬停操作条。
+pub(crate) fn render_sbs_row(
+    env: &RowRenderEnv<'_>,
+    row: usize,
+    weak: WeakEntity<DiffView>,
+) -> AnyElement {
+    let theme = env.theme;
+    let layout = env.layout;
+    let Some(diff_row) = env.model.sbs_row(row) else {
+        return render_empty_row(layout, theme);
+    };
+    let decision = env.model.row_decision(DiffListId::Shared, row);
+    let rejected = decision == HunkDecision::Rejected;
+    let hunk_start = env.model.row_is_hunk_start(DiffListId::Shared, row);
+
+    let left_spec = HalfSpec {
+        list: DiffListId::Shared,
+        row,
+        side: DiffSide::Left,
+        line_index: diff_row.left,
+        kind: diff_row.kind,
+        highlights: &diff_row.left_highlights,
+        decision,
+        rejected,
+        hunk_start,
+        selected: side_selected(env.model, DiffSide::Left, diff_row.left),
+    };
+    let right_spec = HalfSpec {
+        list: DiffListId::Shared,
+        row,
+        side: DiffSide::Right,
+        line_index: diff_row.right,
+        kind: diff_row.kind,
+        highlights: &diff_row.right_highlights,
+        decision,
+        rejected,
+        hunk_start,
+        selected: side_selected(env.model, DiffSide::Right, diff_row.right),
+    };
+    let left = render_sbs_half(env, &left_spec, weak.clone());
+    let right = render_sbs_half(env, &right_spec, weak.clone());
+
+    let hover_weak = weak.clone();
+    let mut row_el = div()
+        .id(("sbs-row", row))
+        .relative()
+        .w_full()
+        .h(px(layout.row_height))
+        .flex()
+        .flex_row()
+        .items_center()
+        .overflow_hidden()
+        .bg(theme.background)
+        .on_hover(move |hovered: &bool, _window: &mut Window, cx: &mut App| {
+            let hovered = *hovered;
+            let _ = hover_weak.update(cx, |view, cx| {
+                view.set_hovered(DiffListId::Shared, row, hovered, cx);
+            });
+        })
+        .child(left)
+        .child(div().flex_none().w(px(1.0)).h_full().bg(theme.border))
+        .child(right);
+    if env.hovered == Some((DiffListId::Shared, row)) {
+        row_el = row_el.child(render_hover_bar(env, DiffListId::Shared, row, weak));
+    }
+    row_el.into_any_element()
+}
+
+/// 渲染独立滚动模式的一行（仅该侧整文件，无填充行）。
+pub(crate) fn render_independent_row(
+    env: &RowRenderEnv<'_>,
+    side: DiffSide,
+    row: usize,
+    weak: WeakEntity<DiffView>,
+) -> AnyElement {
+    let list = match side {
+        DiffSide::Left => DiffListId::Left,
+        DiffSide::Right => DiffListId::Right,
+    };
+    let Some(info) = env.model.side_line_info(side, row).cloned() else {
+        return render_empty_row(env.layout, env.theme);
+    };
+    let decision = env.model.row_decision(list, row);
+    let rejected = decision == HunkDecision::Rejected;
+    let hunk_start = env.model.row_is_hunk_start(list, row);
+    let selected = side_selected(env.model, side, Some(row));
+    let spec = HalfSpec {
+        list,
+        row,
+        side,
+        line_index: Some(row),
+        kind: info.kind,
+        highlights: &info.highlights,
+        decision,
+        rejected,
+        hunk_start,
+        selected,
+    };
+    let (gutter, code, bg) = side_parts(env, &spec);
+
+    let base = match side {
+        DiffSide::Left => "ind-left-row",
+        DiffSide::Right => "ind-right-row",
+    };
+    let hover_weak = weak.clone();
+    let down_weak = weak.clone();
+    let move_weak = weak.clone();
+    let mut row_el = div()
+        .id((base, row))
+        .relative()
+        .w_full()
+        .h(px(env.layout.row_height))
+        .flex()
+        .flex_row()
+        .items_center()
+        .overflow_hidden()
+        .bg(bg)
+        .on_hover(move |hovered: &bool, _window: &mut Window, cx: &mut App| {
+            let hovered = *hovered;
+            let _ = hover_weak.update(cx, |view, cx| view.set_hovered(list, row, hovered, cx));
+        })
+        .on_mouse_down(
+            MouseButton::Left,
+            move |_event: &MouseDownEvent, window: &mut Window, cx: &mut App| {
+                let _ = down_weak.update(cx, |view, cx| {
+                    view.handle_row_mouse_down(list, row, Some(side), window, cx);
+                });
+            },
+        )
+        .on_mouse_move(
+            move |event: &MouseMoveEvent, _window: &mut Window, cx: &mut App| {
+                let _ = move_weak.update(cx, |view, cx| {
+                    view.handle_row_mouse_move(list, row, Some(side), event, cx);
+                });
+            },
+        )
+        .child(gutter)
+        .child(code);
+    if env.hovered == Some((list, row)) {
+        row_el = row_el.child(render_hover_bar(env, list, row, weak));
+    }
+    row_el.into_any_element()
+}
+
+/// 渲染 Unified 模式的一行：旧行号 | 新行号 | 增删标记 | 代码 + 悬停操作条。
+pub(crate) fn render_unified_row(
+    env: &RowRenderEnv<'_>,
+    row: usize,
+    weak: WeakEntity<DiffView>,
+) -> AnyElement {
+    let theme = env.theme;
+    let layout = env.layout;
+    let model = env.model;
+    let Some(unified) = model.unified_row(row) else {
+        return render_empty_row(layout, theme);
+    };
+    let Some(diff_line) = model.unified_line(row) else {
+        return render_empty_row(layout, theme);
+    };
+    let Some(descriptor) = unified_row_descriptor(unified, theme) else {
+        return render_empty_row(layout, theme);
+    };
+    let decision = model.row_decision(DiffListId::Unified, row);
+    let rejected = decision == HunkDecision::Rejected;
+    let hunk_start = model.row_is_hunk_start(DiffListId::Unified, row);
+    let selected = model.selection().is_some_and(|selection: LineSelection| {
+        model
+            .row_side_line(DiffListId::Unified, row, selection.side)
+            .is_some_and(|line| selection.range().contains(line))
+    });
+    let bg = if selected {
+        theme.selection_bg
+    } else {
+        theme.cell_bg(descriptor.kind, rejected)
+    };
+    let gutter_bg = if selected {
+        theme.selection_gutter
+    } else {
+        theme.gutter_bg(descriptor.kind, rejected)
+    };
+    let (old_gutter, new_gutter) = render_unified_gutters(
+        model,
+        theme,
+        layout,
+        unified,
+        UnifiedGutterState {
+            hunk_start,
+            decision,
+            rejected,
+            selected,
+            gutter_bg,
+        },
+    );
+    let marker_cell = unified_marker_cell(layout, &descriptor, bg);
+    let code = render_code_cell(
+        model,
+        theme,
+        layout,
+        &CodeCellSpec {
+            side: descriptor.side,
+            doc_line: descriptor.doc_line,
+            kind: descriptor.kind,
+            highlights: &diff_line.highlights,
+            rejected,
+        },
+    );
+
+    let hover_weak = weak.clone();
+    let down_weak = weak.clone();
+    let move_weak = weak.clone();
+    let mut row_el = div()
+        .id(("unified-row", row))
+        .relative()
+        .w_full()
+        .h(px(layout.row_height))
+        .flex()
+        .flex_row()
+        .items_center()
+        .overflow_hidden()
+        .bg(bg)
+        .on_hover(move |hovered: &bool, _window: &mut Window, cx: &mut App| {
+            let hovered = *hovered;
+            let _ = hover_weak.update(cx, |view, cx| {
+                view.set_hovered(DiffListId::Unified, row, hovered, cx);
+            });
+        })
+        .on_mouse_down(
+            MouseButton::Left,
+            move |_event: &MouseDownEvent, window: &mut Window, cx: &mut App| {
+                let _ = down_weak.update(cx, |view, cx| {
+                    view.handle_row_mouse_down(DiffListId::Unified, row, None, window, cx);
+                });
+            },
+        )
+        .on_mouse_move(
+            move |event: &MouseMoveEvent, _window: &mut Window, cx: &mut App| {
+                let _ = move_weak.update(cx, |view, cx| {
+                    view.handle_row_mouse_move(DiffListId::Unified, row, None, event, cx);
+                });
+            },
+        )
+        .child(old_gutter)
+        .child(new_gutter)
+        .child(marker_cell)
+        .child(code);
+    if env.hovered == Some((DiffListId::Unified, row)) {
+        row_el = row_el.child(render_hover_bar(env, DiffListId::Unified, row, weak));
+    }
+    row_el.into_any_element()
+}
+
+struct UnifiedRowDescriptor {
+    side: DiffSide,
+    doc_line: usize,
+    kind: rw_diff_engine::DiffRowKind,
+    marker: &'static str,
+    marker_color: Hsla,
+}
+
+fn unified_row_descriptor(
+    unified: &rw_diff_engine::UnifiedRow,
+    theme: &DiffTheme,
+) -> Option<UnifiedRowDescriptor> {
+    use rw_diff_engine::{DiffLineKind, DiffRowKind};
+    let (side, line, kind, marker, marker_color) = match unified.kind {
+        DiffLineKind::Context => (
+            DiffSide::Right,
+            unified.new_line,
+            DiffRowKind::Equal,
+            "",
+            theme.muted_text,
+        ),
+        DiffLineKind::Deleted => (
+            DiffSide::Left,
+            unified.old_line,
+            DiffRowKind::Deleted,
+            "-",
+            theme.red,
+        ),
+        DiffLineKind::Added => (
+            DiffSide::Right,
+            unified.new_line,
+            DiffRowKind::Added,
+            "+",
+            theme.green,
+        ),
+    };
+    let doc_line = line.and_then(|l| usize::try_from(l.saturating_sub(1)).ok())?;
+    Some(UnifiedRowDescriptor {
+        side,
+        doc_line,
+        kind,
+        marker,
+        marker_color,
+    })
+}
+
+struct UnifiedGutterState {
+    hunk_start: bool,
+    decision: HunkDecision,
+    rejected: bool,
+    selected: bool,
+    gutter_bg: Hsla,
+}
+
+fn render_unified_gutters(
+    model: &DiffViewModel,
+    theme: &DiffTheme,
+    layout: &DiffLayout,
+    unified: &rw_diff_engine::UnifiedRow,
+    state: UnifiedGutterState,
+) -> (AnyElement, AnyElement) {
+    let current_hunk = Some(unified.hunk_index) == model.current_hunk();
+    let old_count = unified
+        .old_line
+        .map(|line| model.marker_count(DiffSide::Left, line))
+        .unwrap_or(0);
+    let new_count = unified
+        .new_line
+        .map(|line| model.marker_count(DiffSide::Right, line))
+        .unwrap_or(0);
+    let old_gutter = render_gutter(
+        theme,
+        layout,
+        &GutterSpec {
+            line_no: unified.old_line,
+            bg: state.gutter_bg,
+            selected: state.selected,
+            hunk_start: state.hunk_start && unified.old_line.is_some(),
+            decision: state.decision,
+            annotation_count: old_count,
+            rejected: state.rejected,
+            current_hunk,
+        },
+    );
+    let new_gutter = render_gutter(
+        theme,
+        layout,
+        &GutterSpec {
+            line_no: unified.new_line,
+            bg: state.gutter_bg,
+            selected: state.selected,
+            hunk_start: state.hunk_start && unified.old_line.is_none(),
+            decision: state.decision,
+            annotation_count: new_count,
+            rejected: state.rejected,
+            current_hunk,
+        },
+    );
+    (old_gutter, new_gutter)
+}
+
+fn unified_marker_cell(
+    layout: &DiffLayout,
+    descriptor: &UnifiedRowDescriptor,
+    bg: Hsla,
+) -> AnyElement {
+    div()
+        .flex_none()
+        .w(px(layout.unified_marker_width))
+        .h_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .font(mono_font())
+        .text_size(px(layout.font_size))
+        .line_height(px(layout.row_height))
+        .text_color(descriptor.marker_color)
+        .bg(bg)
+        .child(descriptor.marker)
+        .into_any_element()
+}
+
+// ---- 侧半行与代码单元格 ---------------------------------------------------
+
+struct HalfSpec<'a> {
+    list: DiffListId,
+    row: usize,
+    side: DiffSide,
+    line_index: Option<usize>,
+    kind: rw_diff_engine::DiffRowKind,
+    highlights: &'a [InlineChange],
+    decision: HunkDecision,
+    rejected: bool,
+    hunk_start: bool,
+    selected: bool,
+}
+
+struct GutterSpec {
+    line_no: Option<u32>,
+    bg: Hsla,
+    selected: bool,
+    hunk_start: bool,
+    decision: HunkDecision,
+    annotation_count: usize,
+    rejected: bool,
+    current_hunk: bool,
+}
+
+struct CodeCellSpec<'a> {
+    side: DiffSide,
+    doc_line: usize,
+    kind: rw_diff_engine::DiffRowKind,
+    highlights: &'a [InlineChange],
+    rejected: bool,
+}
+
+fn render_empty_row(layout: &DiffLayout, theme: &DiffTheme) -> AnyElement {
+    div()
+        .w_full()
+        .h(px(layout.row_height))
+        .bg(theme.background)
+        .into_any_element()
+}
+
+fn side_selected(model: &DiffViewModel, side: DiffSide, line_index: Option<usize>) -> bool {
+    let (Some(selection), Some(line_index)) = (model.selection(), line_index) else {
+        return false;
+    };
+    if selection.side != side {
+        return false;
+    }
+    u32::try_from(line_index.saturating_add(1))
+        .ok()
+        .is_some_and(|line| selection.range().contains(line))
+}
+
+fn side_parts(env: &RowRenderEnv<'_>, spec: &HalfSpec<'_>) -> (AnyElement, AnyElement, Hsla) {
+    let theme = env.theme;
+    let layout = env.layout;
+    let model = env.model;
+    let filler = spec.line_index.is_none();
+    let bg = if filler {
+        theme.filler_bg
+    } else if spec.selected {
+        theme.selection_bg
+    } else {
+        theme.cell_bg(spec.kind, spec.rejected)
+    };
+    let gutter_bg = if filler {
+        theme.filler_bg
+    } else if spec.selected {
+        theme.selection_gutter
+    } else {
+        theme.gutter_bg(spec.kind, spec.rejected)
+    };
+    let line_no = spec
+        .line_index
+        .and_then(|index| u32::try_from(index.saturating_add(1)).ok());
+    let annotation_count = line_no
+        .map(|line| model.marker_count(spec.side, line))
+        .unwrap_or(0);
+    let current_hunk = model
+        .row_hunk_index(spec.list, spec.row)
+        .is_some_and(|hunk| Some(hunk) == model.current_hunk());
+    let gutter = render_gutter(
+        theme,
+        layout,
+        &GutterSpec {
+            line_no,
+            bg: gutter_bg,
+            selected: spec.selected,
+            hunk_start: spec.hunk_start,
+            decision: spec.decision,
+            annotation_count,
+            rejected: spec.rejected,
+            current_hunk,
+        },
+    );
+    let code = match spec.line_index {
+        Some(doc_line) => render_code_cell(
+            model,
+            theme,
+            layout,
+            &CodeCellSpec {
+                side: spec.side,
+                doc_line,
+                kind: spec.kind,
+                highlights: spec.highlights,
+                rejected: spec.rejected,
+            },
+        ),
+        None => div()
+            .flex()
+            .flex_1()
+            .min_w(px(0.0))
+            .h_full()
+            .bg(theme.filler_bg)
+            .into_any_element(),
+    };
+    (gutter, code, bg)
+}
+
+fn render_sbs_half(
+    env: &RowRenderEnv<'_>,
+    spec: &HalfSpec<'_>,
+    weak: WeakEntity<DiffView>,
+) -> AnyElement {
+    let (gutter, code, bg) = side_parts(env, spec);
+    let base = match spec.side {
+        DiffSide::Left => "sbs-half-left",
+        DiffSide::Right => "sbs-half-right",
+    };
+    let list = spec.list;
+    let row = spec.row;
+    let side = spec.side;
+    let down_weak = weak.clone();
+    let move_weak = weak;
+    div()
+        .id((base, row))
+        .flex_1()
+        .min_w(px(0.0))
+        .h_full()
+        .flex()
+        .flex_row()
+        .items_center()
+        .overflow_hidden()
+        .bg(bg)
+        .on_mouse_down(
+            MouseButton::Left,
+            move |_event: &MouseDownEvent, window: &mut Window, cx: &mut App| {
+                let _ = down_weak.update(cx, |view, cx| {
+                    view.handle_row_mouse_down(list, row, Some(side), window, cx);
+                });
+            },
+        )
+        .on_mouse_move(
+            move |event: &MouseMoveEvent, _window: &mut Window, cx: &mut App| {
+                let _ = move_weak.update(cx, |view, cx| {
+                    view.handle_row_mouse_move(list, row, Some(side), event, cx);
+                });
+            },
+        )
+        .child(gutter)
+        .child(code)
+        .into_any_element()
+}
+
+fn render_gutter(theme: &DiffTheme, layout: &DiffLayout, spec: &GutterSpec) -> AnyElement {
+    let mark = if spec.hunk_start {
+        match spec.decision {
+            HunkDecision::Accepted => Some(("✓", theme.accepted)),
+            HunkDecision::Rejected => Some(("✕", theme.rejected)),
+            HunkDecision::Undecided => None,
+        }
+    } else {
+        None
+    };
+    let annotation = if mark.is_none() && spec.annotation_count > 0 {
+        Some(("●", theme.annotation_marker))
+    } else {
+        None
+    };
+    let indicator = mark.or(annotation);
+    let text_color = if spec.selected {
+        theme.text
+    } else if spec.rejected {
+        theme.gutter_text.opacity(0.6)
+    } else {
+        theme.gutter_text
+    };
+    let mut gutter = div()
+        .flex_none()
+        .relative()
+        .w(px(layout.gutter_width))
+        .h_full()
+        .flex()
+        .items_center()
+        .justify_end()
+        .pr(px(6.0))
+        .bg(spec.bg)
+        .border_r_1()
+        .border_color(theme.border)
+        .font(mono_font())
+        .text_size(px(layout.gutter_font_size))
+        .line_height(px(layout.row_height))
+        .text_color(text_color);
+    if spec.current_hunk {
+        gutter = gutter.child(
+            div()
+                .absolute()
+                .left(px(0.0))
+                .top(px(0.0))
+                .w(px(2.0))
+                .h_full()
+                .bg(theme.accent),
+        );
+    }
+    if let Some((glyph, color)) = indicator {
+        gutter = gutter.child(
+            div()
+                .absolute()
+                .left(px(4.0))
+                .top(px(0.0))
+                .h_full()
+                .flex()
+                .items_center()
+                .text_size(px(10.0))
+                .text_color(color)
+                .child(glyph),
+        );
+    }
+    if let Some(line_no) = spec.line_no {
+        gutter = gutter.child(format!("{line_no}"));
+    }
+    gutter.into_any_element()
+}
+
+fn render_code_cell(
+    model: &DiffViewModel,
+    theme: &DiffTheme,
+    layout: &DiffLayout,
+    spec: &CodeCellSpec<'_>,
+) -> AnyElement {
+    let source = model.line_text(spec.side, spec.doc_line).unwrap_or("");
+    let syntax = model.syntax_spans(spec.side, spec.doc_line);
+    let doc_line_u32 = u32::try_from(spec.doc_line).unwrap_or(u32::MAX);
+    let raw_find = model.find_spans_on_line(spec.side, doc_line_u32);
+    let current = model.find_current();
+    let find: Vec<(usize, usize, bool)> = raw_find
+        .iter()
+        .map(|&(start, end)| {
+            let is_current = current.is_some_and(|hit| {
+                hit.side == spec.side
+                    && hit.line == doc_line_u32
+                    && hit.start_byte == start
+                    && hit.end_byte == end
+            });
+            (start, end, is_current)
+        })
+        .collect();
+    let default_color = if spec.rejected {
+        theme.text.opacity(0.55)
+    } else {
+        theme.text
+    };
+    let (display_text, highlights) = build_line_highlights(&HighlightInput {
+        source,
+        syntax,
+        inline: spec.highlights,
+        find: &find,
+        show_whitespace: model.show_whitespace(),
+        rejected: spec.rejected,
+        default_color,
+        glyph_color: theme.glyph_text,
+        inline_bg: theme.inline_bg(spec.kind),
+        find_bg: theme.find_bg,
+        find_current_bg: theme.find_current_bg,
+        find_current_fg: theme.find_current_fg,
+    });
+    let mut inner = div()
+        .flex_none()
+        .flex()
+        .flex_row()
+        .items_center()
+        .ml(px(-layout.h_offset))
+        .whitespace_nowrap()
+        .font(mono_font())
+        .text_size(px(layout.font_size))
+        .line_height(px(layout.row_height))
+        .text_color(default_color);
+    if !display_text.is_empty() {
+        let shared = SharedString::from(display_text);
+        let styled = if highlights.is_empty() {
+            StyledText::new(shared)
+        } else {
+            StyledText::new(shared).with_highlights(highlights)
+        };
+        inner = inner.child(styled);
+    }
+    div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .flex_1()
+        .min_w(px(0.0))
+        .h_full()
+        .overflow_hidden()
+        .pl(px(layout.code_pad_left))
+        .child(inner)
+        .into_any_element()
+}
+
+// ---- 文本高亮合成 --------------------------------------------------------
+
+struct HighlightInput<'a> {
+    source: &'a str,
+    syntax: &'a [SyntaxSpan],
+    inline: &'a [InlineChange],
+    find: &'a [(usize, usize, bool)],
+    show_whitespace: bool,
+    rejected: bool,
+    default_color: Hsla,
+    glyph_color: Hsla,
+    inline_bg: Hsla,
+    find_bg: Hsla,
+    find_current_bg: Hsla,
+    find_current_fg: Hsla,
+}
+
+/// 把源行文本转换为显示文本（可选空白字形），并合成语法前景、行内 / 查找背景。
+fn build_line_highlights(
+    input: &HighlightInput<'_>,
+) -> (String, Vec<(Range<usize>, HighlightStyle)>) {
+    let display = WhitespaceDisplay::new(input.source, input.show_whitespace);
+    let text = display.text().to_string();
+    if text.is_empty() {
+        return (text, Vec::new());
+    }
+    let mapped_syntax = map_syntax_spans(input.syntax, input.source, &display, &text);
+    let mapped_inline = map_inline_changes(input.inline, input.source, &display, &text);
+    let mapped_find = map_find_ranges(input.find, input.source, &display, &text);
+    let mut boundaries = collect_boundaries(
+        &text,
+        &mapped_syntax,
+        &mapped_inline,
+        &mapped_find,
+        &display,
+    );
+    boundaries.sort_unstable();
+    boundaries.dedup();
+    let mut highlights = Vec::new();
+    for pair in boundaries.windows(2) {
+        let (start, end) = (pair[0], pair[1]);
+        if start >= end {
+            continue;
+        }
+        let style = segment_style(
+            input,
+            &display,
+            start,
+            &mapped_syntax,
+            &mapped_inline,
+            &mapped_find,
+        );
+        highlights.push((start..end, style));
+    }
+    (text, highlights)
+}
+
+fn map_syntax_spans(
+    syntax: &[SyntaxSpan],
+    source: &str,
+    display: &WhitespaceDisplay,
+    text: &str,
+) -> Vec<(Range<usize>, SyntaxSpan)> {
+    syntax
+        .iter()
+        .filter_map(|span| {
+            let range = span.range();
+            if range.start >= range.end || range.end > source.len() {
+                return None;
+            }
+            let mapped = display.map_range(range.start, range.end);
+            if mapped.start < mapped.end && mapped.end <= text.len() {
+                Some((mapped, *span))
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+fn map_inline_changes(
+    inline: &[InlineChange],
+    source: &str,
+    display: &WhitespaceDisplay,
+    text: &str,
+) -> Vec<Range<usize>> {
+    inline
+        .iter()
+        .filter_map(|change| {
+            let range = change.range();
+            if range.start >= range.end || range.end > source.len() {
+                return None;
+            }
+            let mapped = display.map_range(range.start, range.end);
+            if mapped.start < mapped.end && mapped.end <= text.len() {
+                Some(mapped)
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+fn map_find_ranges(
+    find: &[(usize, usize, bool)],
+    source: &str,
+    display: &WhitespaceDisplay,
+    text: &str,
+) -> Vec<(Range<usize>, bool)> {
+    find.iter()
+        .filter_map(|&(start, end, current)| {
+            if start >= end || end > source.len() {
+                return None;
+            }
+            let mapped = display.map_range(start, end);
+            if mapped.start < mapped.end && mapped.end <= text.len() {
+                Some((mapped, current))
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+fn collect_boundaries(
+    text: &str,
+    syntax: &[(Range<usize>, SyntaxSpan)],
+    inline: &[Range<usize>],
+    find: &[(Range<usize>, bool)],
+    display: &WhitespaceDisplay,
+) -> Vec<usize> {
+    let mut boundaries = vec![0, text.len()];
+    for (range, _) in syntax {
+        boundaries.push(range.start);
+        boundaries.push(range.end);
+    }
+    for range in inline {
+        boundaries.push(range.start);
+        boundaries.push(range.end);
+    }
+    for (range, _) in find {
+        boundaries.push(range.start);
+        boundaries.push(range.end);
+    }
+    for range in display.glyph_ranges() {
+        boundaries.push(range.start);
+        boundaries.push(range.end);
+    }
+    boundaries
+}
+
+fn segment_style(
+    input: &HighlightInput<'_>,
+    display: &WhitespaceDisplay,
+    start: usize,
+    syntax: &[(Range<usize>, SyntaxSpan)],
+    inline: &[Range<usize>],
+    find: &[(Range<usize>, bool)],
+) -> HighlightStyle {
+    let is_glyph = display
+        .glyph_ranges()
+        .iter()
+        .any(|range| range.start <= start && start < range.end);
+    let syntax_hit = syntax
+        .iter()
+        .find(|(range, _)| range.start <= start && start < range.end)
+        .map(|(_, span)| *span);
+    let find_hit = find
+        .iter()
+        .find(|(range, _)| range.start <= start && start < range.end);
+    let is_current = find_hit.is_some_and(|(_, current)| *current);
+    let has_find = find_hit.is_some();
+    let has_inline = inline
+        .iter()
+        .any(|range| range.start <= start && start < range.end);
+    let background_color = if is_current {
+        Some(input.find_current_bg)
+    } else if has_find {
+        Some(input.find_bg)
+    } else if has_inline {
+        Some(input.inline_bg)
+    } else {
+        None
+    };
+    let color = if is_current {
+        Some(input.find_current_fg)
+    } else if is_glyph {
+        Some(input.glyph_color)
+    } else if let Some(span) = syntax_hit {
+        Some(syntax_color_to_hsla(span.foreground))
+    } else {
+        Some(input.default_color)
+    };
+    let (font_weight, font_style) = if is_glyph {
+        (None, None)
+    } else if let Some(span) = syntax_hit {
+        (
+            if span.bold {
+                Some(FontWeight::BOLD)
+            } else {
+                None
+            },
+            if span.italic {
+                Some(FontStyle::Italic)
+            } else {
+                None
+            },
+        )
+    } else {
+        (None, None)
+    };
+    HighlightStyle {
+        color,
+        font_weight,
+        font_style,
+        background_color,
+        underline: None,
+        strikethrough: None,
+        fade_out: if input.rejected && !is_current {
+            Some(0.55)
+        } else {
+            None
+        },
+    }
+}
+
+fn syntax_color_to_hsla(color: SyntaxColor) -> Hsla {
+    let (r, g, b) = color.rgb();
+    rgb(((r as u32) << 16) | ((g as u32) << 8) | b as u32).into()
+}
+
+// ---- 悬停操作条与工具栏按钮 -----------------------------------------------
+
+fn row_element_id(base: &'static str, row: usize, tag: &'static str) -> ElementId {
+    let row_id: ElementId = (base, row).into();
+    (row_id, tag).into()
+}
+
+/// 构造工具栏 / 悬停操作条按钮：点击时不冒泡，经 `WeakEntity` 更新视图。
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn toolbar_button(
+    theme: &DiffTheme,
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    active: bool,
+    enabled: bool,
+    weak: WeakEntity<DiffView>,
+    handler: impl Fn(&mut DiffView, &mut Context<DiffView>) + 'static,
+) -> AnyElement {
+    let bg = if active {
+        theme.button_active_bg
+    } else {
+        theme.button_bg
+    };
+    let fg = if active {
+        theme.button_active_fg
+    } else if enabled {
+        theme.muted_text
+    } else {
+        theme.muted_text.opacity(0.45)
+    };
+    let hover_bg = theme.button_hover_bg;
+    let border = theme.border;
+    let label: SharedString = label.into();
+    let mut el = div()
+        .id(id)
+        .flex_none()
+        .h(px(20.0))
+        .px(px(5.0))
+        .rounded(px(4.0))
+        .flex()
+        .items_center()
+        .text_size(px(10.5))
+        .line_height(px(20.0))
+        .text_color(fg)
+        .bg(bg)
+        .border_1()
+        .border_color(border)
+        .child(label);
+    if enabled {
+        el = el
+            .cursor_pointer()
+            .hover(move |style| style.bg(hover_bg))
+            .on_mouse_down(MouseButton::Left, |_event, _window, cx| {
+                cx.stop_propagation();
+            })
+            .on_click(
+                move |_event: &ClickEvent, _window: &mut Window, cx: &mut App| {
+                    cx.stop_propagation();
+                    let _ = weak.update(cx, |view, cx| handler(view, cx));
+                },
+            );
+    }
+    el.into_any_element()
+}
+
+fn render_hover_bar(
+    env: &RowRenderEnv<'_>,
+    list: DiffListId,
+    row: usize,
+    weak: WeakEntity<DiffView>,
+) -> AnyElement {
+    let theme = env.theme;
+    let model = env.model;
+    let base = match list {
+        DiffListId::Shared => "sbs-row",
+        DiffListId::Unified => "unified-row",
+        DiffListId::Left => "ind-left-row",
+        DiffListId::Right => "ind-right-row",
+    };
+    let mut bar = h_flex()
+        .absolute()
+        .right(px(8.0))
+        .top(px(2.0))
+        .h(px(18.0))
+        .gap(px(2.0))
+        .px(px(3.0))
+        .items_center()
+        .rounded(px(4.0))
+        .bg(theme.title_bar)
+        .border_1()
+        .border_color(theme.border);
+
+    if model.annotation_target_for_row(list, row).is_some() {
+        bar = bar.child(toolbar_button(
+            theme,
+            row_element_id(base, row, "add-annotation"),
+            "添加批注",
+            false,
+            true,
+            weak.clone(),
+            move |view, cx| view.emit_add_annotation(list, row, cx),
+        ));
+    }
+    if model.view_annotation_target_for_row(list, row).is_some() {
+        bar = bar.child(toolbar_button(
+            theme,
+            row_element_id(base, row, "view-annotations"),
+            "查看批注",
+            false,
+            true,
+            weak.clone(),
+            move |view, cx| view.emit_view_annotations(list, row, cx),
+        ));
+    }
+    if model.row_has_changed_line(list, row) && model.row_hunk_id(list, row).is_some() {
+        let decision = model.row_decision(list, row);
+        let accept_id = row_element_id(base, row, "accept-hunk");
+        let reject_id = row_element_id(base, row, "reject-hunk");
+        bar = bar
+            .child(toolbar_button(
+                theme,
+                accept_id,
+                "接受 Hunk",
+                decision == HunkDecision::Accepted,
+                true,
+                weak.clone(),
+                move |view, cx| {
+                    view.apply_hunk_decision_for_row(list, row, HunkDecision::Accepted, cx);
+                },
+            ))
+            .child(toolbar_button(
+                theme,
+                reject_id,
+                "拒绝 Hunk",
+                decision == HunkDecision::Rejected,
+                true,
+                weak.clone(),
+                move |view, cx| {
+                    view.apply_hunk_decision_for_row(list, row, HunkDecision::Rejected, cx);
+                },
+            ));
+    }
+    if model.copy_text_for_row(list, row).is_some() {
+        bar = bar.child(toolbar_button(
+            theme,
+            row_element_id(base, row, "copy-code"),
+            "复制代码",
+            false,
+            true,
+            weak.clone(),
+            move |view, cx| view.copy_row_code(list, row, cx),
+        ));
+    }
+    if model.copy_location_for_row(list, row).is_some() {
+        bar = bar.child(toolbar_button(
+            theme,
+            row_element_id(base, row, "copy-location"),
+            "复制位置",
+            false,
+            true,
+            weak.clone(),
+            move |view, cx| view.copy_row_location(list, row, cx),
+        ));
+    }
+    bar.into_any_element()
+}

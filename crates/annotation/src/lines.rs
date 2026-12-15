@@ -57,22 +57,74 @@ impl<T: AsRef<str>, const N: usize> LineSource for [T; N] {
     }
 }
 
-/// 把整段文本拆分为行（自动识别 LF / CRLF / CR）。
+/// 把整段文本拆分为行（与 `rw-diff-engine` 的 `TextDocument` 一致，支持 CRLF / LF / 单独 CR）。
 ///
 /// 规则：
 /// - 空文本返回空 `Vec`（零行）；
-/// - 以 `\n` 结尾的文本不产生末尾的空行（`"a\n"` 为 1 行）；
-/// - 行内保留行首缩进，移除行尾 `\r`（CRLF 输入的 `\r`）。
+/// - `\r\n`、`\n` 与单独的 `\r` 都视为行终止符，终止符不属于行内容；
+/// - 以行终止符结尾的文本不产生末尾的空行（`"a\n"`、`"a\r"` 均为 1 行，`"\n"` 为 1 行空内容）；
+/// - 行内保留行首缩进与除终止符外的全部字符。
 pub fn split_lines(text: &str) -> Vec<&str> {
     if text.is_empty() {
         return Vec::new();
     }
-    let mut lines: Vec<&str> = text
-        .split('\n')
-        .map(|line| line.strip_suffix('\r').unwrap_or(line))
-        .collect();
-    if text.ends_with('\n') {
-        lines.pop();
+    let bytes = text.as_bytes();
+    let mut lines = Vec::new();
+    let mut start = 0usize;
+    let mut index = 0usize;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'\n' => {
+                lines.push(&text[start..index]);
+                index += 1;
+                start = index;
+            }
+            b'\r' => {
+                lines.push(&text[start..index]);
+                if index + 1 < bytes.len() && bytes[index + 1] == b'\n' {
+                    index += 2;
+                } else {
+                    index += 1;
+                }
+                start = index;
+            }
+            _ => index += 1,
+        }
+    }
+    if start < bytes.len() {
+        lines.push(&text[start..]);
     }
     lines
+}
+
+#[cfg(test)]
+mod tests {
+    use super::split_lines;
+
+    /// RS-10 / RC-09：单独的 CR 必须与 diff-engine 一样作为换行符。
+    #[test]
+    fn rs_10_split_lines_treats_lone_cr_as_eol() {
+        assert_eq!(
+            split_lines("line1\rline2\rline3\r"),
+            vec!["line1", "line2", "line3"]
+        );
+        assert_eq!(split_lines("a\rb\r"), vec!["a", "b"]);
+        assert_eq!(split_lines("a\rb"), vec!["a", "b"]);
+        assert_eq!(split_lines("\r"), vec![""]);
+    }
+
+    /// RC-09：混合 LF / CRLF / CR 与 diff-engine 的切分语义一致。
+    #[test]
+    fn rc_09_split_lines_matches_mixed_eol_semantics() {
+        assert_eq!(
+            split_lines("mixed\r\nlf\ncr\rend"),
+            vec!["mixed", "lf", "cr", "end"]
+        );
+        assert_eq!(split_lines("a\r\nb"), vec!["a", "b"]);
+        assert_eq!(split_lines("a\rb\r\n"), vec!["a", "b"]);
+        assert!(split_lines("").is_empty());
+        assert_eq!(split_lines("\n"), vec![""]);
+        assert_eq!(split_lines("\r\n"), vec![""]);
+        assert_eq!(split_lines("a\n\nb"), vec!["a", "", "b"]);
+    }
 }

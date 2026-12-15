@@ -19,7 +19,10 @@ mod snapshot;
 mod store;
 
 pub use error::{PersistenceError, Result};
-pub use snapshot::{ChangeKind, MATERIALIZE_MARKER_FILE, PathChange, SnapshotFile, SnapshotStore};
+pub use snapshot::{
+    ChangeKind, MATERIALIZE_MARKER_FILE, PathChange, SnapshotChangeKind, SnapshotFile,
+    SnapshotPathChange, SnapshotStore, WrittenSnapshotFile, WrittenTree, materialize_marker_path,
+};
 pub use store::{
     AgentImportRecord, ApplyHistoryRecord, ApplyMode, AuditEntry, SCHEMA_VERSION, Store,
     StoredApplyRecord, StoredPlan,

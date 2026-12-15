@@ -270,7 +270,8 @@ fn commit_info(commit: &gix::Commit<'_>) -> Result<CommitInfo, GitError> {
         .message()
         .map_err(|e| GitError::git(format!("解析提交 {full_id} 消息"), e))?;
     let summary_cow = message.summary();
-    let summary = to_slashes(&lossy(summary_cow.as_ref()));
+    // 提交说明是文本而非路径，必须逐字保留（包括反斜杠）。
+    let summary = lossy(summary_cow.as_ref());
     let author = commit
         .author()
         .map_err(|e| GitError::git(format!("解析提交 {full_id} 作者"), e))?;

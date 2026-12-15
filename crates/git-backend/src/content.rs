@@ -97,19 +97,44 @@ impl GitRepo {
         let Some(raw) = self.read_worktree_file(&rel)? else {
             return Ok(None);
         };
+        Ok(Some(self.worktree_bytes_in_git_form(&rel, &raw)?))
+    }
+
+    /// 把任意「工作区形式」（worktree form）字节按仓库 clean 过滤器转换为 Git 存储形式字节。
+    ///
+    /// 结果与 `git hash-object --stdin --path=<path>` 的过滤结果一致，可用于把快照中的
+    /// Original（工作区原始字节）与 HEAD / Index（Git 存储形式）按 Git 规则比较，而不必
+    /// 读取磁盘上的当前文件。`path` 用于匹配 `core.autocrlf` 配置与 `.gitattributes` 规则。
+    ///
+    /// 仓库为 bare（没有工作区）时返回 [`GitError::NoWorktree`]；该操作只读，不写对象库与 index。
+    pub fn worktree_bytes_in_git_form(
+        &self,
+        path: &str,
+        worktree_bytes: &[u8],
+    ) -> Result<Vec<u8>, GitError> {
+        let rel = validate_rel_path(path)?;
+        if self.workdir.is_none() {
+            return Err(GitError::NoWorktree {
+                path: self.git_dir.clone(),
+            });
+        }
         let repo = self.local();
         let (mut pipeline, index) = repo
             .filter_pipeline(None)
             .map_err(|e| GitError::git(format!("初始化 clean 过滤器 `{rel}`"), e))?;
         let index_state: &gix::index::State = &index;
         let mut outcome = pipeline
-            .convert_to_git(std::io::Cursor::new(&raw), Path::new(&rel), index_state)
+            .convert_to_git(
+                std::io::Cursor::new(worktree_bytes),
+                Path::new(&rel),
+                index_state,
+            )
             .map_err(|e| GitError::git(format!("clean 过滤 `{rel}`"), e))?;
         let mut git_bytes = Vec::new();
         outcome
             .read_to_end(&mut git_bytes)
             .map_err(|e| GitError::git(format!("读取 clean 过滤结果 `{rel}`"), e))?;
-        Ok(Some(git_bytes))
+        Ok(git_bytes)
     }
 }
 

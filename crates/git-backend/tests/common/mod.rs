@@ -155,6 +155,15 @@ pub fn hash_object_stdin(dir: &Path, bytes: &[u8]) -> String {
     git_with_stdin(dir, &["hash-object", "--stdin"], bytes)
 }
 
+/// 按 `path` 的属性计算 stdin 字节在 clean 过滤后的 blob ID（等价于 git 存储形式哈希）。
+pub fn hash_object_path_stdin(dir: &Path, path: &str, bytes: &[u8]) -> String {
+    git_with_stdin(
+        dir,
+        &["hash-object", "--stdin", &format!("--path={path}")],
+        bytes,
+    )
+}
+
 /// Canonicalize a path and strip the Windows verbatim prefix, for comparing paths with the API output.
 pub fn plain_path(path: &Path) -> PathBuf {
     let canonical = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());

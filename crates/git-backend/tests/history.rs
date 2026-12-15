@@ -23,6 +23,25 @@ fn find_change<'a>(
 }
 
 #[test]
+fn rc_10_commit_summary_preserves_backslashes() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = repo_dir(&tmp);
+    init_repo(&dir);
+    write_file(&dir, "a.txt", b"a\n");
+    let message = r"fix C:\src\app.rs path";
+    let commit = commit_all(&dir, message);
+
+    let repo = GitRepo::open(&dir).unwrap();
+    let log = repo.log(None, 1).unwrap();
+    assert_eq!(log.len(), 1);
+    assert_eq!(log[0].id, commit);
+    assert_eq!(log[0].summary, message);
+    let history = repo.file_history("a.txt", 1).unwrap();
+    assert_eq!(history.len(), 1);
+    assert_eq!(history[0].summary, message);
+}
+
+#[test]
 fn log_commit_changes_compare_and_file_history() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = repo_dir(&tmp);

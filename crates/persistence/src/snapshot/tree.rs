@@ -1,5 +1,5 @@
-//! 私有快照库的底层对象写入（强制写入主库 `repo.objects.write_buf`，不经过 alternates）
-//! 与 tree 遍历/查找。
+//! 私有快照库的底层对象写入（先按内容哈希判断私有库中是否已存在，不存在时通过
+//! `write_buf_with_known_id` 写入主库；不经过 alternates）与 tree 遍历/查找。
 
 use std::collections::BTreeMap;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -21,28 +21,127 @@ pub(crate) struct TreeFile {
     pub(crate) oid: ObjectId,
 }
 
-/// 校验相对路径：禁止绝对路径、反斜杠、空段、`.`/`..`、`.git`、冒号、控制字符与尾随点/空格。
+/// Windows 保留设备名（大小写不敏感；`NUL.txt`、`con.foo` 等带扩展名形式同样保留）。
+const RESERVED_DEVICE_NAMES: &[&str] = &[
+    "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "COM1", "COM2", "COM3", "COM4", "COM5",
+    "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8",
+    "LPT9",
+];
+
+/// 判断路径组件是否为 Windows 保留设备名（取首个 `.` 之前的部分，忽略大小写与尾部空格）。
+fn is_windows_reserved_name(segment: &str) -> bool {
+    let base = segment.split('.').next().unwrap_or(segment);
+    let base = base.trim_end_matches([' ', '.']);
+    if base.is_empty() {
+        return false;
+    }
+    RESERVED_DEVICE_NAMES
+        .iter()
+        .any(|reserved| base.eq_ignore_ascii_case(reserved))
+}
+
+/// 校验相对路径：禁止绝对路径、反斜杠、空段、`.`/`..`、`.git`（大小写不敏感）、Windows
+/// 非法字符（`< > : " | ? *` 与控制字符）、保留设备名（含带扩展名形式）、超长组件（>255
+/// UTF-16 码元）与尾随点/空格。
 pub(crate) fn validate_rel_path(path: &str) -> Result<()> {
-    if path.is_empty()
-        || path.len() > 4096
-        || path.starts_with('/')
-        || path.ends_with('/')
-        || path.contains('\\')
-        || path.contains('\0')
-    {
-        return Err(PersistenceError::InvalidPath(path.to_owned()));
+    let invalid = |reason: &str| PersistenceError::InvalidPath(format!("{path}: {reason}"));
+    if path.is_empty() {
+        return Err(invalid("empty path"));
+    }
+    if path.len() > 4096 {
+        return Err(invalid("path longer than 4096 bytes"));
+    }
+    if path.starts_with('/') || path.ends_with('/') {
+        return Err(invalid("absolute path or trailing separator"));
+    }
+    if path.contains('\\') {
+        return Err(invalid("backslash separator not allowed"));
+    }
+    if path.contains('\0') {
+        return Err(invalid("NUL byte not allowed"));
     }
     for segment in path.split('/') {
-        let invalid = segment.is_empty()
-            || segment == "."
-            || segment == ".."
-            || segment == ".git"
-            || segment.contains(':')
-            || segment.chars().any(char::is_control)
-            || segment.ends_with(' ')
-            || segment.ends_with('.');
-        if invalid {
-            return Err(PersistenceError::InvalidPath(path.to_owned()));
+        if segment.is_empty() {
+            return Err(invalid("empty path component"));
+        }
+        if segment == "." || segment == ".." {
+            return Err(invalid("`.` or `..` component not allowed"));
+        }
+        if segment.eq_ignore_ascii_case(".git") {
+            return Err(invalid("`.git` component not allowed"));
+        }
+        if segment.encode_utf16().count() > 255 {
+            return Err(invalid("component longer than 255 UTF-16 code units"));
+        }
+        if segment.ends_with(' ') || segment.ends_with('.') {
+            return Err(invalid("component must not end with dot or space"));
+        }
+        if segment.contains(':') {
+            return Err(invalid("colon / ADS not allowed"));
+        }
+        if segment.chars().any(char::is_control) {
+            return Err(invalid("control character not allowed"));
+        }
+        if segment
+            .chars()
+            .any(|c| matches!(c, '<' | '>' | '"' | '|' | '?' | '*'))
+        {
+            return Err(invalid("Windows illegal character"));
+        }
+        if is_windows_reserved_name(segment) {
+            return Err(invalid("Windows reserved device name"));
+        }
+    }
+    Ok(())
+}
+
+/// 校验一组相对路径：逐条校验、拒绝重复、大小写不敏感冲突以及文件/目录前缀冲突。
+///
+/// 用于写入 tree、物化与目录回写前的统一预校验，保证不会有两个在不同大小写文件系统上
+/// 合并为同一物理路径的条目（RS-7）。
+pub(crate) fn validate_path_set<'a, I>(paths: I) -> Result<()>
+where
+    I: IntoIterator<Item = &'a str>,
+{
+    let paths: Vec<&str> = paths.into_iter().collect();
+    let mut seen: BTreeMap<String, String> = BTreeMap::new();
+    for path in &paths {
+        validate_rel_path(path)?;
+        let lower = path.to_lowercase();
+        if let Some(existing) = seen.get(&lower) {
+            if existing == path {
+                return Err(PersistenceError::InvalidPath(format!(
+                    "duplicate path: {path}"
+                )));
+            }
+            return Err(PersistenceError::InvalidPath(format!(
+                "case-insensitive path collision: `{existing}` conflicts with `{path}`"
+            )));
+        }
+        seen.insert(lower, (*path).to_owned());
+    }
+    let mut directories: BTreeMap<String, String> = BTreeMap::new();
+    for path in &paths {
+        let mut start = 0usize;
+        while let Some(offset) = path[start..].find('/') {
+            let slash = start + offset;
+            let ancestor = &path[..slash];
+            let lower = ancestor.to_lowercase();
+            if let Some(existing) = seen.get(&lower) {
+                return Err(PersistenceError::InvalidPath(format!(
+                    "case-insensitive file/directory path conflict: `{existing}` conflicts with `{path}`"
+                )));
+            }
+            if let Some(existing) = directories.get(&lower) {
+                if existing != ancestor {
+                    return Err(PersistenceError::InvalidPath(format!(
+                        "case-insensitive directory collision: `{existing}` conflicts with `{ancestor}` in `{path}`"
+                    )));
+                }
+            } else {
+                directories.insert(lower, ancestor.to_owned());
+            }
+            start = slash + 1;
         }
     }
     Ok(())
@@ -54,13 +153,20 @@ pub(crate) fn parse_oid(hex: &str) -> Result<ObjectId> {
         .map_err(|_| PersistenceError::InvalidObjectId(hex.to_owned()))
 }
 
-/// 强制把一个对象写入私有主对象库（`write_buf` 不检查 alternate 是否已有该对象）。
+/// 把对象写入私有主对象库；若同一对象已存在（例如多个层共享相同 blob）则直接复用。
+///
+/// 对象 ID 由内容确定性计算，因此重复内容只压缩/写入一次（PF-3）。
 pub(crate) fn write_object_private(
     repo: &gix::Repository,
     kind: Kind,
     data: &[u8],
 ) -> Result<ObjectId> {
-    Ok(repo.objects.write_buf(kind, data)?)
+    let oid = gix::objs::compute_hash(repo.object_hash(), kind, data)?;
+    if repo.objects.exists_without_refresh(&oid) {
+        return Ok(oid);
+    }
+    repo.objects.write_buf_with_known_id(kind, data, oid)?;
+    Ok(oid)
 }
 
 /// 写入 blob（私有主对象库）。
@@ -103,9 +209,9 @@ pub(crate) fn write_tree_private(
     repo: &gix::Repository,
     entries: &BTreeMap<String, (EntryKind, ObjectId)>,
 ) -> Result<ObjectId> {
+    validate_path_set(entries.keys().map(String::as_str))?;
     let mut root: BTreeMap<String, TreeNode> = BTreeMap::new();
     for (path, (kind, oid)) in entries {
-        validate_rel_path(path)?;
         let components: Vec<&str> = path.split('/').collect();
         insert_node(&mut root, &components, *kind, *oid, path)?;
     }

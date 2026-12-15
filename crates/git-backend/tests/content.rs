@@ -168,6 +168,124 @@ fn clean_filter_honours_autocrlf_and_gitattributes() {
 }
 
 #[test]
+fn rc_08_worktree_bytes_in_git_form_matches_git_clean_filters() {
+    // core.autocrlf=true：任意工作区形式字节按 clean 规则转成 LF，与磁盘当前内容无关。
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = repo_dir(&tmp);
+    init_repo(&dir);
+    git(&dir, &["config", "core.autocrlf", "true"]);
+    write_file(&dir, "crlf.txt", b"line1\nline2\n");
+    git(&dir, &["add", "crlf.txt"]);
+    git(&dir, &["commit", "-q", "-m", "init"]);
+    std::fs::remove_file(dir.join("crlf.txt")).unwrap();
+    git(&dir, &["checkout", "--", "crlf.txt"]);
+    let head_blob = repo_head_blob(&dir, "crlf.txt");
+    let repo = GitRepo::open(&dir).unwrap();
+
+    let original = b"line1\r\nline2\r\n";
+    let cleaned = repo
+        .worktree_bytes_in_git_form("crlf.txt", original)
+        .unwrap();
+    assert_eq!(cleaned, b"line1\nline2\n");
+    assert_eq!(cleaned, repo.read_head_file("crlf.txt").unwrap().unwrap());
+    assert_eq!(
+        repo.read_head_file("crlf.txt").unwrap().unwrap(),
+        read_file(&dir, "crlf.txt")
+            .iter()
+            .copied()
+            .filter(|byte| *byte != b'\r')
+            .collect::<Vec<u8>>()
+    );
+    assert_eq!(
+        hash_object_stdin(&dir, &cleaned),
+        head_blob,
+        "clean form must hash to the HEAD blob"
+    );
+    assert_eq!(
+        hash_object_path_stdin(&dir, "crlf.txt", original),
+        hash_object_stdin(&dir, &cleaned)
+    );
+    // 传入的字节可以来自快照（与磁盘上的工作区文件内容不同）。
+    let historical = b"old line\r\nsecond\r\n";
+    assert_eq!(
+        repo.worktree_bytes_in_git_form("crlf.txt", historical)
+            .unwrap(),
+        b"old line\nsecond\n"
+    );
+    assert_eq!(
+        hash_object_stdin(
+            &dir,
+            &repo
+                .worktree_bytes_in_git_form("crlf.txt", historical)
+                .unwrap()
+        ),
+        hash_object_path_stdin(&dir, "crlf.txt", historical)
+    );
+
+    // .gitattributes 的 text/eol 规则对任意路径生效。
+    let tmp2 = tempfile::tempdir().unwrap();
+    let dir2 = repo_dir(&tmp2);
+    init_repo(&dir2);
+    write_file(
+        &dir2,
+        ".gitattributes",
+        b"*.txt text eol=crlf\n*.raw -text\n",
+    );
+    write_file(&dir2, "sub/f.txt", b"alpha\nbeta\n");
+    write_file(&dir2, "sub/data.raw", b"keep\r\nme\r\n");
+    git(&dir2, &["add", "-A"]);
+    git(&dir2, &["commit", "-q", "-m", "attrs"]);
+    let repo2 = GitRepo::open(&dir2).unwrap();
+
+    let arbitrary = b"alpha\r\nchanged\r\n";
+    let cleaned2 = repo2
+        .worktree_bytes_in_git_form("sub/f.txt", arbitrary)
+        .unwrap();
+    assert_eq!(cleaned2, b"alpha\nchanged\n");
+    assert_eq!(
+        hash_object_stdin(&dir2, &cleaned2),
+        hash_object_path_stdin(&dir2, "sub/f.txt", arbitrary)
+    );
+    // `-text` 文件不做换行转换。
+    let raw = b"keep\r\nme\r\n";
+    assert_eq!(
+        repo2
+            .worktree_bytes_in_git_form("sub/data.raw", raw)
+            .unwrap(),
+        raw
+    );
+}
+
+fn repo_head_blob(dir: &std::path::Path, path: &str) -> String {
+    git(dir, &["rev-parse", &format!("HEAD:{path}")])
+}
+
+#[test]
+fn worktree_bytes_in_git_form_rejects_invalid_paths_and_bare_repos() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = repo_dir(&tmp);
+    init_repo(&dir);
+    write_file(&dir, "a.txt", b"a\n");
+    commit_all(&dir, "base");
+    let repo = GitRepo::open(&dir).unwrap();
+    assert!(matches!(
+        repo.worktree_bytes_in_git_form("../escape", b"x"),
+        Err(GitError::InvalidPath { .. })
+    ));
+
+    let bare_dir = tmp.path().join("bare.git");
+    git(
+        tmp.path(),
+        &["init", "-q", "--bare", bare_dir.to_str().unwrap()],
+    );
+    let bare = GitRepo::open(&bare_dir).unwrap();
+    assert!(matches!(
+        bare.worktree_bytes_in_git_form("a.txt", b"a"),
+        Err(GitError::NoWorktree { .. })
+    ));
+}
+
+#[test]
 fn invalid_paths_and_revisions_return_context_errors() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = repo_dir(&tmp);

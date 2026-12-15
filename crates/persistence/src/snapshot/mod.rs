@@ -1,27 +1,33 @@
 //! 独立私有快照对象库 [`SnapshotStore`]（D-008）。
 //!
 //! - 在应用数据目录下创建完全独立的 bare Git 对象库，**不使用 alternates**，永不打开用户仓库；
-//! - 所有对象通过 `repo.objects.write_buf` 强制写入私有主对象库；
+//! - 所有对象按内容哈希写入私有主对象库（相同内容只写一次并复用对象 ID，不依赖 alternates）；
 //! - BaseSnapshot 与每个 Version 都是私有提交，通过 `refs/rw/<kind>/<id>` 保持可达；
 //! - Version 可物化为普通目录供外部 Agent 编辑，再经 [`SnapshotStore::snapshot_dir`] 回写为新提交。
 
 mod materialize;
 mod tree;
 
-use std::collections::BTreeMap;
+pub use materialize::materialize_marker_path;
+
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::{Path, PathBuf};
 
 use gix::objs::tree::EntryKind;
 
 use tree::{
-    commit_tree, is_executable, lookup_entry, parse_oid, validate_rel_path, walk_tree,
-    write_blob_private, write_commit_private, write_tree_private,
+    commit_tree, is_executable, lookup_entry, parse_oid, validate_path_set, validate_rel_path,
+    walk_tree, write_blob_private, write_commit_private, write_tree_private,
 };
 
 use crate::error::{PersistenceError, Result};
 
-/// 物化目录根部标记文件名；不属于 Version tree，`snapshot_dir` 会忽略它。
+/// 旧版物化目录根部的标记文件名；不属于 Version tree。
+///
+/// 新物化目录把标记写到目标目录同级的旁路文件（[`materialize_marker_path`]），使仓库中
+/// 合法存在的同名文件（`.workbench-version.json`）可以像普通文件一样被快照与物化（RS-11）；
+/// 本常量保留用于识别并兼容既有物化目录。
 pub const MATERIALIZE_MARKER_FILE: &str = ".workbench-version.json";
 
 /// 由外部提供写入快照 tree 的单个文件。
@@ -83,6 +89,70 @@ pub struct PathChange {
     pub kind: ChangeKind,
 }
 
+/// 含重命名检测的快照变化类型（[`SnapshotStore::changed_paths_with_renames`]）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SnapshotChangeKind {
+    /// 右侧新增该路径。
+    Added,
+    /// 右侧删除了该路径。
+    Deleted,
+    /// 内容或可执行位发生变化。
+    Modified,
+    /// 文件从 `old_path` 重命名到 `path`（内容相同）。
+    Renamed,
+}
+
+impl SnapshotChangeKind {
+    /// 稳定的小写标识（`added` / `deleted` / `modified` / `renamed`）。
+    pub const fn as_str(&self) -> &'static str {
+        match self {
+            Self::Added => "added",
+            Self::Deleted => "deleted",
+            Self::Modified => "modified",
+            Self::Renamed => "renamed",
+        }
+    }
+}
+
+impl fmt::Display for SnapshotChangeKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// 含旧路径信息的单个快照变化（重命名时 `old_path` 为源路径）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SnapshotPathChange {
+    /// 变化后的 `/` 分隔路径（重命名为新路径，删除为被删除路径）。
+    pub path: String,
+    /// 重命名前的源路径；非重命名为 `None`。
+    pub old_path: Option<String>,
+    /// 变化类型。
+    pub kind: SnapshotChangeKind,
+}
+
+/// 写入快照 tree 后每个文件的元数据（无需从对象库重新读取 blob）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WrittenSnapshotFile {
+    /// `/` 分隔的相对路径。
+    pub path: String,
+    /// 是否带可执行位。
+    pub executable: bool,
+    /// 私有对象库中的 blob ID（40 位十六进制）。
+    pub blob_id: String,
+    /// 文件字节长度。
+    pub size: u64,
+}
+
+/// [`SnapshotStore::write_tree_from_files_with_metadata`] 的结果。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WrittenTree {
+    /// 根 tree ID（40 位十六进制）。
+    pub tree_id: String,
+    /// 写入的文件元数据，按路径排序。
+    pub files: Vec<WrittenSnapshotFile>,
+}
+
 /// 独立私有 bare 快照对象库。
 pub struct SnapshotStore {
     repo: gix::Repository,
@@ -126,33 +196,47 @@ impl SnapshotStore {
 
     /// 把一组文件写为私有 blob 并构造 tree，返回根 tree ID（40 位十六进制）。
     ///
-    /// 所有 blob 与 tree 均通过 `write_buf` 强制写入私有主对象库；路径必须为合法相对路径且不得重复。
+    /// 所有路径在写入任何对象之前统一校验：必须为合法 Windows 相对路径，不得重复、不得存在
+    /// 大小写不敏感的碰撞或文件/目录前缀冲突。相同内容只写入一次并复用 blob ID（PF-3）。
     pub fn write_tree_from_files<I>(&self, files: I) -> Result<String>
     where
         I: IntoIterator<Item = SnapshotFile>,
     {
+        Ok(self.write_tree_from_files_with_metadata(files)?.tree_id)
+    }
+
+    /// 与 [`SnapshotStore::write_tree_from_files`] 相同，但同时返回每个文件的 blob ID 与大小，
+    /// 使调用方构造文件元数据时无需再读取对象库（PF-3）。
+    pub fn write_tree_from_files_with_metadata<I>(&self, files: I) -> Result<WrittenTree>
+    where
+        I: IntoIterator<Item = SnapshotFile>,
+    {
+        let files: Vec<SnapshotFile> = files.into_iter().collect();
+        validate_path_set(files.iter().map(|file| file.path.as_str()))?;
         let mut entries: BTreeMap<String, (EntryKind, gix::ObjectId)> = BTreeMap::new();
+        let mut written = Vec::with_capacity(files.len());
         for file in files {
-            validate_rel_path(&file.path)?;
-            if file.path == MATERIALIZE_MARKER_FILE {
-                return Err(PersistenceError::InvalidPath(file.path));
-            }
-            if entries.contains_key(&file.path) {
-                return Err(PersistenceError::InvalidPath(format!(
-                    "duplicate path: {}",
-                    file.path
-                )));
-            }
             let oid = write_blob_private(&self.repo, &file.bytes)?;
             let kind = if file.executable {
                 EntryKind::BlobExecutable
             } else {
                 EntryKind::Blob
             };
+            let size = u64::try_from(file.bytes.len()).unwrap_or(u64::MAX);
+            written.push(WrittenSnapshotFile {
+                path: file.path.clone(),
+                executable: file.executable,
+                blob_id: oid.to_hex().to_string(),
+                size,
+            });
             entries.insert(file.path, (kind, oid));
         }
         let tree_id = write_tree_private(&self.repo, &entries)?;
-        Ok(tree_id.to_hex().to_string())
+        written.sort_by(|a, b| a.path.cmp(&b.path));
+        Ok(WrittenTree {
+            tree_id: tree_id.to_hex().to_string(),
+            files: written,
+        })
     }
 
     /// 在 `tree` 之上创建提交，返回 commit ID（40 位十六进制）。
@@ -256,6 +340,8 @@ impl SnapshotStore {
     }
 
     /// 列出 `commit` 对应快照中的全部文件，返回 `(path, executable, blob id, size)`，按路径排序。
+    ///
+    /// 文件大小通过对象头读取，无需解压/加载完整 blob 内容（PF-3）。
     pub fn list_files(&self, commit: &str) -> Result<Vec<(String, bool, String, u64)>> {
         let (_, tree_id) = commit_tree(&self.repo, commit)?;
         let mut out = Vec::new();
@@ -263,8 +349,13 @@ impl SnapshotStore {
             if file.kind == EntryKind::Commit {
                 continue;
             }
-            let data = self.repo.find_blob(file.oid)?.data.clone();
-            let size = u64::try_from(data.len()).unwrap_or(u64::MAX);
+            let size = match self.repo.try_find_header(file.oid)? {
+                Some(header) => header.size(),
+                None => {
+                    let data = self.repo.find_blob(file.oid)?.data.clone();
+                    u64::try_from(data.len()).unwrap_or(u64::MAX)
+                }
+            };
             out.push((
                 file.path,
                 is_executable(file.kind),
@@ -308,6 +399,89 @@ impl SnapshotStore {
                 (None, None) => {}
             }
         }
+        Ok(changes)
+    }
+
+    /// 比较两个提交的 tree 并识别精确内容重命名（blob ID 相同的删除 + 新增配对），
+    /// 返回按 `(path, old_path)` 排序的变化列表（`a -> b`）。
+    ///
+    /// 重命名报告为单条 [`SnapshotChangeKind::Renamed`]（`path` 为新路径，`old_path` 为旧路径），
+    /// 不再重复报告 Deleted + Added；无法配对的新增/删除保持原有语义（MX-01）。
+    pub fn changed_paths_with_renames(&self, a: &str, b: &str) -> Result<Vec<SnapshotPathChange>> {
+        let left = self.tree_entries(a)?;
+        let right = self.tree_entries(b)?;
+        let mut changes = Vec::new();
+        let mut deleted: BTreeMap<gix::ObjectId, Vec<String>> = BTreeMap::new();
+        let mut added: BTreeMap<gix::ObjectId, Vec<String>> = BTreeMap::new();
+        let mut all_paths: BTreeSet<String> = BTreeSet::new();
+        all_paths.extend(left.keys().cloned());
+        all_paths.extend(right.keys().cloned());
+        for path in all_paths {
+            match (left.get(&path), right.get(&path)) {
+                (None, Some((_, right_oid))) => {
+                    added.entry(*right_oid).or_default().push(path);
+                }
+                (Some((_, left_oid)), None) => {
+                    deleted.entry(*left_oid).or_default().push(path);
+                }
+                (Some((left_kind, left_oid)), Some((right_kind, right_oid))) => {
+                    let changed = left_oid != right_oid
+                        || is_executable(*left_kind) != is_executable(*right_kind)
+                        || left_kind != right_kind;
+                    if changed {
+                        changes.push(SnapshotPathChange {
+                            path,
+                            old_path: None,
+                            kind: SnapshotChangeKind::Modified,
+                        });
+                    }
+                }
+                (None, None) => {}
+            }
+        }
+        let mut paired_old: BTreeSet<String> = BTreeSet::new();
+        let mut paired_new: BTreeSet<String> = BTreeSet::new();
+        for (oid, old_paths) in &deleted {
+            let Some(new_paths) = added.get(oid) else {
+                continue;
+            };
+            for (old_path, new_path) in old_paths.iter().zip(new_paths.iter()) {
+                paired_old.insert(old_path.clone());
+                paired_new.insert(new_path.clone());
+                changes.push(SnapshotPathChange {
+                    path: new_path.clone(),
+                    old_path: Some(old_path.clone()),
+                    kind: SnapshotChangeKind::Renamed,
+                });
+            }
+        }
+        for old_paths in deleted.values() {
+            for old_path in old_paths {
+                if !paired_old.contains(old_path) {
+                    changes.push(SnapshotPathChange {
+                        path: old_path.clone(),
+                        old_path: None,
+                        kind: SnapshotChangeKind::Deleted,
+                    });
+                }
+            }
+        }
+        for new_paths in added.values() {
+            for new_path in new_paths {
+                if !paired_new.contains(new_path) {
+                    changes.push(SnapshotPathChange {
+                        path: new_path.clone(),
+                        old_path: None,
+                        kind: SnapshotChangeKind::Added,
+                    });
+                }
+            }
+        }
+        changes.sort_by(|a, b| {
+            a.path
+                .cmp(&b.path)
+                .then_with(|| a.old_path.cmp(&b.old_path))
+        });
         Ok(changes)
     }
 

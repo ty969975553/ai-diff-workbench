@@ -411,11 +411,20 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.input_bar.open(mode, window, cx);
+        let value = if mode == InputMode::Find {
+            self.current_find_query(cx)
+        } else {
+            String::new()
+        };
+        self.input_bar.open_with_value(mode, &value, window, cx);
         match mode {
             InputMode::Find => {
                 tracing::info!(target: "workbench", "input bar opened from palette: mode=find");
-                self.set_status("查找：输入文本后按 Enter 或 F3 查找", false, cx);
+                self.set_status(
+                    "查找：输入文本即时高亮，Enter / F3 下一个命中，Esc 关闭",
+                    false,
+                    cx,
+                );
             }
             InputMode::GoToLine => {
                 tracing::info!(

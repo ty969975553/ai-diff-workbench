@@ -2634,7 +2634,7 @@ impl Workbench {
     }
 
     /// 当前查找查询：输入栏可见时优先取输入栏内容，否则取 DiffView 保存的查询。
-    fn current_find_query(&self, cx: &App) -> String {
+    pub(crate) fn current_find_query(&self, cx: &App) -> String {
         if self.input_bar.mode() == Some(InputMode::Find) {
             let typed = self.input_bar.value(cx);
             if !typed.is_empty() {
@@ -2976,9 +2976,15 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.input_bar.open(InputMode::Find, window, cx);
+        let previous = self.current_find_query(cx);
+        self.input_bar
+            .open_with_value(InputMode::Find, &previous, window, cx);
         tracing::info!(target: "workbench", "input bar opened: mode=find");
-        self.set_status("查找：输入文本后按 Enter 或 F3 查找", false, cx);
+        self.set_status(
+            "查找：输入文本即时高亮，Enter / F3 下一个命中，Esc 关闭",
+            false,
+            cx,
+        );
     }
 
     pub(crate) fn on_find_next(

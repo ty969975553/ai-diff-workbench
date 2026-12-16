@@ -70,10 +70,24 @@ impl InputBar {
 
     /// 打开输入栏：切换占位提示、清空旧内容并把焦点移到输入框。
     pub fn open(&mut self, mode: InputMode, window: &mut Window, cx: &mut App) {
+        self.open_with_value(mode, "", window, cx);
+    }
+
+    /// 打开输入栏并预填内容（非空时全选，方便直接输入新查询覆盖）。
+    pub fn open_with_value(
+        &mut self,
+        mode: InputMode,
+        value: &str,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
         self.mode = Some(mode);
         self.state.update(cx, |state, cx| {
             state.set_placeholder(mode.placeholder(), window, cx);
-            state.set_value("", window, cx);
+            state.set_value(value, window, cx);
+            if !value.is_empty() {
+                state.select_all(window, cx);
+            }
             state.focus(window, cx);
         });
     }

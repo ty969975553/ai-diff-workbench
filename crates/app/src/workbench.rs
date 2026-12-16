@@ -327,6 +327,8 @@ pub(crate) struct OpenFileState {
     pub from_head: bool,
     /// 读取失败 / 二进制等错误说明。
     pub error: Option<String>,
+    /// 静默重载（仓库刷新 / 主题切换触发）：不切标签页、不覆盖状态栏提示。
+    pub silent: bool,
 }
 
 /// 历史提交 A / B 槽位。
@@ -511,6 +513,10 @@ pub(crate) struct Workbench {
     pub(crate) blame_cancel: Option<Arc<AtomicBool>>,
     /// 阅读视图的增量语法高亮缓存（与 DiffView 的分开，避免互相顶替缓存槽位）。
     pub(crate) file_syntax_cache: Arc<Mutex<crate::syntax_job::SyntaxCache>>,
+    /// 阅读视图语法任务的取消标志（切换文件 / 关闭时置位并替换）。
+    pub(crate) file_syntax_cancel: Arc<AtomicBool>,
+    /// 打开新仓库后需要清空文件筛选输入框（渲染时拿到 window 再重置）。
+    pub(crate) file_filter_reset_pending: bool,
     pub(crate) input_bar: InputBar,
     pub(crate) gpu_name: Arc<Mutex<Option<String>>>,
     pub(crate) last_scale_factor: f32,
@@ -618,9 +624,9 @@ fn subscribe_events(
     subscriptions.push(cx.subscribe_in(
         file_filter_input,
         &*window,
-        |this, _input, event: &InputEvent, _window, cx| match event {
+        |this, _input, event: &InputEvent, window, cx| match event {
             InputEvent::Change => this.on_file_filter_changed(cx),
-            InputEvent::PressEnter { .. } => this.on_file_filter_enter(cx),
+            InputEvent::PressEnter { .. } => this.on_file_filter_enter(window, cx),
             _ => {}
         },
     ));
@@ -752,6 +758,8 @@ impl Workbench {
             blame_generation: 0,
             blame_cancel: None,
             file_syntax_cache: Arc::new(Mutex::new(crate::syntax_job::SyntaxCache::default())),
+            file_syntax_cancel: Arc::new(AtomicBool::new(false)),
+            file_filter_reset_pending: false,
             input_bar: InputBar::new(input_state),
             gpu_name,
             last_scale_factor: scale,
@@ -875,6 +883,9 @@ impl Workbench {
         if let Some(flag) = self.file_cancel.take() {
             flag.store(true, Ordering::Relaxed);
         }
+        // 切换 / 关闭文件时中止在途的视口语法高亮，避免旧文件继续占用 CPU 或写缓存槽。
+        self.file_syntax_cancel.store(true, Ordering::Relaxed);
+        self.file_syntax_cancel = Arc::new(AtomicBool::new(false));
         self.file_generation = self.file_generation.wrapping_add(1);
         self.file_generation
     }
@@ -1517,6 +1528,7 @@ impl Workbench {
                 self.workspace = Workspace::Repo(Box::new(repo_state));
                 self.cancel_diff_job();
                 self.repo_diff_stale = false;
+                self.file_filter_reset_pending = true;
                 self.next_file_generation();
                 self.next_blame_generation();
                 self.file_cancel = None;
@@ -1664,8 +1676,19 @@ impl Workbench {
         selected_commit: Option<CommitInfo>,
         cx: &mut Context<Self>,
     ) {
+        // 仅当用户正停留在「历史」标签页时才更新其任务 / 状态栏提示；其余情况静默刷新列表，
+        // 不切换标签页、不抢「已刷新仓库」的状态提示。
+        let reader_visible = self.reader_active();
+        let announce = matches!(
+            &self.workspace,
+            Workspace::Repo(state) if state.tab == LeftTab::History
+        );
         if let Some(commit) = selected_commit {
-            self.select_commit(commit, cx);
+            if announce {
+                self.select_commit(commit, cx);
+            } else {
+                self.select_commit_inner(commit, false, cx);
+            }
         }
         let compare_pair = match &self.workspace {
             Workspace::Repo(state) => {
@@ -1688,7 +1711,11 @@ impl Workbench {
             _ => None,
         };
         if let Some(path) = history_path {
-            self.request_file_history_for(path, cx);
+            if announce {
+                self.request_file_history_for(path, cx);
+            } else {
+                self.request_file_history_for_inner(path, false, cx);
+            }
         }
         let current_repo_target = self
             .current
@@ -1697,16 +1724,20 @@ impl Workbench {
                 DiffOrigin::Repo(target) => Some(target.clone()),
                 DiffOrigin::Compare | DiffOrigin::Session => None,
             });
-        if self.reader_active() {
-            // 阅读视图打开时只重载当前文件（保持在「文件」标签页，不抢占状态栏）；
-            // 当前 Diff 暂时落后于工作区，切回「更改」标签页时再重载。
-            if let Workspace::Repo(state) = &self.workspace
-                && let Some(open) = state.open_file.clone()
-            {
+        let open_file = match &self.workspace {
+            Workspace::Repo(state) => state.open_file.clone(),
+            _ => None,
+        };
+        // 已打开的阅读文件无论当前在哪个标签页都静默重载：内容、HEAD 回退标记与语法主题保持最新。
+        if let Some(open) = open_file {
+            self.reload_open_file_silent(open.path, open.mode, cx);
+            if reader_visible {
+                // 阅读视图可见时当前 Diff 暂时落后于工作区，离开「文件」标签页时再重载。
                 self.repo_diff_stale = current_repo_target.is_some();
-                self.open_repo_file(open.path, open.mode, cx);
+                return;
             }
-        } else if let Some(target) = current_repo_target {
+        }
+        if let Some(target) = current_repo_target {
             self.repo_diff_stale = false;
             self.open_repo_target(target, cx);
         }
@@ -1722,6 +1753,8 @@ impl Workbench {
         };
         let mut options = self.diff_view.read(cx).model().options().clone();
         options.ignore_eol = false;
+        // 新加载的 Diff 基于最新工作区，不再需要「离开阅读视图时重载」。
+        self.repo_diff_stale = false;
         let generation = self.next_diff_generation();
         let cancel = Arc::new(AtomicBool::new(false));
         self.diff_cancel = Some(cancel.clone());
@@ -1872,9 +1905,16 @@ impl Workbench {
 
     /// 选中提交并加载其变更文件列表。
     pub(crate) fn select_commit(&mut self, commit: CommitInfo, cx: &mut Context<Self>) {
+        self.select_commit_inner(commit, true, cx);
+    }
+
+    /// 选中提交并加载变更列表；`announce` 为假时静默刷新（不切标签页、不抢状态栏）。
+    fn select_commit_inner(&mut self, commit: CommitInfo, announce: bool, cx: &mut Context<Self>) {
         let repo = match &mut self.workspace {
             Workspace::Repo(state) => {
-                state.tab = LeftTab::History;
+                if announce {
+                    state.tab = LeftTab::History;
+                }
                 state.selected_commit = Some(commit.clone());
                 state.commit_changes.clear();
                 state.commit_changes_loading = true;
@@ -1886,10 +1926,12 @@ impl Workbench {
         let generation = self.next_commit_generation();
         let commit_id = commit.id.clone();
         let commit_for_job = commit_id.clone();
-        self.set_task("读取提交变更…", cx);
+        if announce {
+            self.set_task("读取提交变更…", cx);
+        }
         tracing::info!(
             target: "workbench",
-            "commit selected: id={} short={} summary={:?}",
+            "commit selected: id={} short={} summary={:?} announce={announce}",
             commit_id,
             commit.short_id,
             commit.summary
@@ -1901,7 +1943,7 @@ impl Workbench {
                 )
                 .await;
             let _ = this.update(cx, |this, cx| {
-                this.on_commit_changes_loaded(generation, &commit_id, result, cx);
+                this.on_commit_changes_loaded(generation, &commit_id, announce, result, cx);
             });
         })
         .detach();
@@ -1912,6 +1954,7 @@ impl Workbench {
         &mut self,
         generation: u64,
         commit_id: &str,
+        announce: bool,
         result: Result<Vec<TreeChange>, JobError>,
         cx: &mut Context<Self>,
     ) {
@@ -1935,16 +1978,20 @@ impl Workbench {
                     }
                     Err(error) => {
                         state.pending_commit_file = None;
-                        self.set_task("空闲", cx);
-                        let message = job_error_message(error);
-                        self.set_status(format!("读取提交变更失败：{message}"), true, cx);
+                        if announce {
+                            self.set_task("空闲", cx);
+                            let message = job_error_message(error);
+                            self.set_status(format!("读取提交变更失败：{message}"), true, cx);
+                        }
                         return;
                     }
                 }
             }
             _ => return,
         };
-        self.set_task("空闲", cx);
+        if announce {
+            self.set_task("空闲", cx);
+        }
         let count = match &self.workspace {
             Workspace::Repo(state) => state.commit_changes.len(),
             _ => 0,
@@ -1961,7 +2008,9 @@ impl Workbench {
                 return;
             }
         }
-        self.set_status(format!("提交 {commit_id}：{count} 个文件变更"), false, cx);
+        if announce {
+            self.set_status(format!("提交 {commit_id}：{count} 个文件变更"), false, cx);
+        }
         cx.notify();
     }
 
@@ -2186,9 +2235,21 @@ impl Workbench {
 
     /// 为指定路径加载文件历史。
     pub(crate) fn request_file_history_for(&mut self, path: String, cx: &mut Context<Self>) {
+        self.request_file_history_for_inner(path, true, cx);
+    }
+
+    /// 为指定路径加载文件历史；`announce` 为假时静默刷新（不切标签页、不抢状态栏）。
+    fn request_file_history_for_inner(
+        &mut self,
+        path: String,
+        announce: bool,
+        cx: &mut Context<Self>,
+    ) {
         let repo = match &mut self.workspace {
             Workspace::Repo(state) => {
-                state.tab = LeftTab::History;
+                if announce {
+                    state.tab = LeftTab::History;
+                }
                 state.file_history = Some(FileHistoryView {
                     path: path.clone(),
                     commits: Vec::new(),
@@ -2199,10 +2260,12 @@ impl Workbench {
             _ => return,
         };
         let generation = self.next_history_generation();
-        self.set_task("读取文件历史…", cx);
+        if announce {
+            self.set_task("读取文件历史…", cx);
+        }
         tracing::info!(
             target: "workbench",
-            "file history started: path={}",
+            "file history started: path={} announce={announce}",
             path
         );
         let path_for_job = path.clone();
@@ -2211,7 +2274,7 @@ impl Workbench {
                 .background_spawn(async move { repo_job::load_file_history(&repo, &path_for_job) })
                 .await;
             let _ = this.update(cx, |this, cx| {
-                this.on_file_history_loaded(generation, &path, result, cx);
+                this.on_file_history_loaded(generation, &path, announce, result, cx);
             });
         })
         .detach();
@@ -2222,6 +2285,7 @@ impl Workbench {
         &mut self,
         generation: u64,
         path: &str,
+        announce: bool,
         result: Result<Vec<CommitInfo>, JobError>,
         cx: &mut Context<Self>,
     ) {
@@ -2244,17 +2308,22 @@ impl Workbench {
                     }
                     Err(error) => {
                         state.file_history = None;
-                        self.set_task("空闲", cx);
-                        let message = job_error_message(error);
-                        self.set_status(format!("读取文件历史失败：{message}"), true, cx);
+                        if announce {
+                            self.set_task("空闲", cx);
+                            let message = job_error_message(error);
+                            self.set_status(format!("读取文件历史失败：{message}"), true, cx);
+                        }
+                        cx.notify();
                         return;
                     }
                 }
             }
             _ => return,
         };
-        self.set_task("空闲", cx);
-        self.set_status(format!("文件历史 {path}：{count} 个提交"), false, cx);
+        if announce {
+            self.set_task("空闲", cx);
+            self.set_status(format!("文件历史 {path}：{count} 个提交"), false, cx);
+        }
         cx.notify();
     }
 
@@ -2796,7 +2865,11 @@ impl Workbench {
             return;
         }
         self.input_bar.close();
-        self.diff_view.update(cx, |view, cx| view.focus(window, cx));
+        if self.reader_active() {
+            self.file_view.update(cx, |view, cx| view.focus(window, cx));
+        } else {
+            self.diff_view.update(cx, |view, cx| view.focus(window, cx));
+        }
         tracing::info!(target: "workbench", "input bar closed");
         cx.notify();
     }

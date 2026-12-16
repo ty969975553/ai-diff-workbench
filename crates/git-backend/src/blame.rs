@@ -137,12 +137,21 @@ fn run_git_blame(args: &[OsString], path: &str, cancel: &AtomicBool) -> Result<V
         path: path.to_owned(),
         message,
     };
-    let mut child = Command::new("git")
+    let mut command = Command::new("git");
+    command
         .args(args)
         .env("GIT_TERMINAL_PROMPT", "0")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
+        .stderr(Stdio::piped());
+    // GUI 子系统可执行文件启动控制台程序时不希望弹出黑色窗口。
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    let mut child = command
         .spawn()
         .map_err(|error| fail(format!("无法启动 git：{error}")))?;
     // 独立线程读取 stdout / stderr，避免大输出填满管道导致子进程阻塞。

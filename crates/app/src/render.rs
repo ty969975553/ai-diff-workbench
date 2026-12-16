@@ -1370,6 +1370,16 @@ impl Render for Workbench {
             self.last_scale_factor = scale;
         }
         let palette = UiPalette::from_theme(cx.theme());
+        // 打开新仓库：清空上次仓库残留的文件筛选输入框（set_value 不触发 Change，需手动同步状态）。
+        if self.file_filter_reset_pending {
+            self.file_filter_reset_pending = false;
+            let input = self.file_filter_input.clone();
+            input.update(cx, |state, cx| {
+                if !state.value().is_empty() {
+                    state.set_value("", window, cx);
+                }
+            });
+        }
         let title_bar = self.render_title_bar(palette, cx);
         let top_bar = self.render_top_bar(cx);
         let picker_panel = self.render_session_picker_panel(palette, cx);
@@ -1793,7 +1803,10 @@ impl Workbench {
                 cx,
                 |this, cx| this.set_open_file_mode(FileViewMode::Blame, cx),
             ));
-        if badge.is_some() {
+        // 重命名的旧路径等只有文件树徽标、没有状态条目：不显示「查看差异」避免点击后报错。
+        if badge.is_some()
+            && crate::repo_files::find_status_file(&state.groups, &open.path).is_some()
+        {
             header = header.child(toolbar_button(
                 "file-open-diff",
                 "查看差异",

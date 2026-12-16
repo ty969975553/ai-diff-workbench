@@ -114,6 +114,9 @@ pub(crate) fn highlight_range(
         let mut guard = cache
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if cancel.load(Ordering::Relaxed) {
+            return Err(SyntaxError::Cancelled);
+        }
         guard.get_or_create(side, slot, theme, path, document)
     };
     let Some(incremental) = incremental else {
@@ -200,6 +203,12 @@ mod tests {
         .expect("second");
         assert_eq!(two.len(), 1);
         assert!(!two[0].is_empty());
+        // 缓存槽确实换成了第二份文档的高亮器（而不是复用旧实例）。
+        let guard = cache.lock().expect("cache lock");
+        let cached = guard.left.as_ref().expect("left cached");
+        assert_eq!(cached.path, "b.rs");
+        assert!(Arc::ptr_eq(&cached.document, &second));
+        assert!(!Arc::ptr_eq(&cached.document, &first));
     }
 
     #[test]

@@ -642,6 +642,9 @@ pub(crate) struct RepoFileEntry {
 }
 
 /// 由状态条目得出 Files 标签页的变更徽标（未跟踪显示 `?`，冲突显示 `U`）。
+///
+/// 同时存在暂存与未暂存变更时：工作区删除优先显示 `D`，否则优先展示暂存区相对 HEAD 的
+/// 语义（如 `A` + 未暂存 `M` 显示 `A`，`R` + 未暂存 `M` 显示 `R`）。
 fn badge_for_status(entry: &StatusEntry) -> &'static str {
     if entry.conflicted {
         return "U";
@@ -649,7 +652,10 @@ fn badge_for_status(entry: &StatusEntry) -> &'static str {
     if entry.untracked {
         return "?";
     }
-    match entry.unstaged.or(entry.staged) {
+    if entry.unstaged == Some(ChangeKind::Deleted) {
+        return "D";
+    }
+    match entry.staged.or(entry.unstaged) {
         Some(kind) => badge_for_kind(kind),
         None => "M",
     }
@@ -1065,6 +1071,30 @@ mod tests {
         assert_eq!(badge_for_kind(ChangeKind::Deleted), "D");
         assert_eq!(badge_for_kind(ChangeKind::Renamed), "R");
         assert_eq!(badge_for_kind(ChangeKind::TypeChange), "M");
+    }
+
+    #[test]
+    fn badge_for_status_prefers_staged_semantics_but_keeps_worktree_delete() {
+        let added_then_modified = entry(
+            "new.rs",
+            Some(ChangeKind::Added),
+            Some(ChangeKind::Modified),
+        );
+        assert_eq!(badge_for_status(&added_then_modified), "A");
+        let renamed_then_modified = entry(
+            "b.rs",
+            Some(ChangeKind::Renamed),
+            Some(ChangeKind::Modified),
+        );
+        assert_eq!(badge_for_status(&renamed_then_modified), "R");
+        let modified_then_deleted = entry(
+            "old.rs",
+            Some(ChangeKind::Modified),
+            Some(ChangeKind::Deleted),
+        );
+        assert_eq!(badge_for_status(&modified_then_deleted), "D");
+        let unstaged_only = entry("x.rs", None, Some(ChangeKind::Modified));
+        assert_eq!(badge_for_status(&unstaged_only), "M");
     }
 
     #[test]

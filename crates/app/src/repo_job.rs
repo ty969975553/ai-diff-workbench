@@ -177,12 +177,24 @@ pub(crate) fn read_repo_file(
     cancel: &AtomicBool,
 ) -> Result<RepoFileContent, JobError> {
     check_cancel(cancel)?;
-    if let Some(workdir) = repo.workdir()
-        && workdir.join(path).is_dir()
-    {
-        return Err(JobError::Message(format!(
-            "`{path}` 是目录 / 子模块条目，无法以文本方式阅读"
-        )));
+    if let Some(workdir) = repo.workdir() {
+        let file = workdir.join(path);
+        let meta = std::fs::metadata(&file).ok();
+        if meta.as_ref().is_some_and(std::fs::Metadata::is_dir) {
+            return Err(JobError::Message(format!(
+                "`{path}` 是目录 / 子模块条目，无法以文本方式阅读"
+            )));
+        }
+        // 先看文件大小再整体读取，避免误点超大未跟踪文件时先把整份内容读进内存。
+        if let Some(meta) = meta
+            && meta.is_file()
+            && meta.len() > MAX_FILE_BYTES
+        {
+            return Err(JobError::Message(format!(
+                "文件过大（{} 字节，超过上限 {MAX_FILE_BYTES} 字节）",
+                meta.len()
+            )));
+        }
     }
     let (bytes, from_head) = match repo.read_worktree_file(path).map_err(map_service_error)? {
         Some(bytes) => (bytes, false),

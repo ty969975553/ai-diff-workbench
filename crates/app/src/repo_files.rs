@@ -52,12 +52,23 @@ impl Workbench {
         cx.notify();
     }
 
-    /// 设置文件树键盘游标并重绘。
+    /// 设置文件树键盘游标并重绘（同时把游标行滚动到视口内）。
     pub(crate) fn set_tree_cursor(&mut self, index: Option<usize>, cx: &mut Context<Self>) {
-        if let Workspace::Repo(state) = &mut self.workspace
-            && state.tree_cursor != index
-        {
-            state.tree_cursor = index;
+        let changed = if let Workspace::Repo(state) = &mut self.workspace {
+            if state.tree_cursor != index {
+                state.tree_cursor = index;
+                true
+            } else {
+                false
+            }
+        } else {
+            false
+        };
+        if changed {
+            if let Some(index) = index {
+                let handle = self.file_tree_scroll.clone();
+                handle.scroll_to_item_strict(index, gpui::ScrollStrategy::Nearest);
+            }
             cx.notify();
         }
     }
@@ -95,7 +106,11 @@ impl Workbench {
         let index = current.unwrap_or(0).min(rows.len() - 1);
         match key {
             "down" => {
-                self.set_tree_cursor(Some((index + 1).min(rows.len() - 1)), cx);
+                let next = match current {
+                    Some(current) => (current + 1).min(rows.len() - 1),
+                    None => 0,
+                };
+                self.set_tree_cursor(Some(next), cx);
                 true
             }
             "up" => {
@@ -165,20 +180,44 @@ impl Workbench {
         mode: FileViewMode,
         cx: &mut Context<Self>,
     ) {
+        self.start_open_repo_file(path, mode, true, false, cx);
+    }
+
+    /// 静默重载当前阅读文件（保持所在标签页与状态栏提示不变）。
+    pub(crate) fn reload_open_file_silent(
+        &mut self,
+        path: String,
+        mode: FileViewMode,
+        cx: &mut Context<Self>,
+    ) {
+        self.start_open_repo_file(path, mode, false, true, cx);
+    }
+
+    fn start_open_repo_file(
+        &mut self,
+        path: String,
+        mode: FileViewMode,
+        switch_tab: bool,
+        silent: bool,
+        cx: &mut Context<Self>,
+    ) {
         let repo = match &mut self.workspace {
             Workspace::Repo(state) => {
-                state.tab = LeftTab::Files;
+                if switch_tab {
+                    state.tab = LeftTab::Files;
+                }
                 state.open_file = Some(OpenFileState {
                     path: path.clone(),
                     mode,
                     from_head: false,
                     error: None,
+                    silent,
                 });
                 state.repo.clone()
             }
             _ => return,
         };
-        // 取消上一份文件的读取与 Blame。
+        // 取消上一份文件的读取、Blame 与语法高亮任务。
         self.next_blame_generation();
         let generation = self.next_file_generation();
         let cancel = Arc::new(AtomicBool::new(false));
@@ -187,11 +226,13 @@ impl Workbench {
             view.set_show_blame(mode == FileViewMode::Blame, cx);
             view.set_error(format!("正在加载 {path}…"), cx);
         });
-        self.set_task("读取文件…", cx);
-        self.set_status(format!("正在打开文件 {path}…"), false, cx);
+        if !silent {
+            self.set_task("读取文件…", cx);
+            self.set_status(format!("正在打开文件 {path}…"), false, cx);
+        }
         tracing::info!(
             target: "workbench",
-            "file open started: gen={generation} path={path} mode={}",
+            "file open started: gen={generation} path={path} mode={} silent={silent}",
             mode.label()
         );
         let path_for_job = path.clone();
@@ -225,11 +266,13 @@ impl Workbench {
             return;
         }
         self.file_cancel = None;
-        let still_open = matches!(
-            &self.workspace,
-            Workspace::Repo(state)
-                if state.open_file.as_ref().is_some_and(|open| open.path == path)
-        );
+        let (still_open, silent) = match &self.workspace {
+            Workspace::Repo(state) => match state.open_file.as_ref() {
+                Some(open) if open.path == path => (true, open.silent),
+                _ => (false, false),
+            },
+            _ => (false, false),
+        };
         if !still_open {
             return;
         }
@@ -245,17 +288,19 @@ impl Workbench {
                     open.from_head = from_head;
                     open.error = None;
                 }
-                self.set_task("空闲", cx);
-                if from_head {
-                    self.set_status(
-                        format!("已打开 {path}（工作区文件不存在，显示 HEAD 版本）"),
-                        false,
-                        cx,
-                    );
-                } else {
-                    self.set_status(format!("已打开 {path}"), false, cx);
+                if !silent {
+                    self.set_task("空闲", cx);
+                    if from_head {
+                        self.set_status(
+                            format!("已打开 {path}（工作区文件不存在，显示 HEAD 版本）"),
+                            false,
+                            cx,
+                        );
+                    } else {
+                        self.set_status(format!("已打开 {path}"), false, cx);
+                    }
                 }
-                tracing::info!(target: "workbench", "file opened: path={path} from_head={from_head}");
+                tracing::info!(target: "workbench", "file opened: path={path} from_head={from_head} silent={silent}");
                 self.ensure_blame_if_needed(cx);
             }
             Err(JobError::Cancelled) => {}
@@ -269,8 +314,10 @@ impl Workbench {
                 self.file_view.update(cx, |view, cx| {
                     view.set_error(message.clone(), cx);
                 });
-                self.set_task("空闲", cx);
-                self.set_status(format!("打开文件失败：{message}"), true, cx);
+                if !silent {
+                    self.set_task("空闲", cx);
+                    self.set_status(format!("打开文件失败：{message}"), true, cx);
+                }
                 tracing::warn!(target: "workbench", "file open failed: path={path} error={message}");
             }
         }
@@ -294,6 +341,20 @@ impl Workbench {
             && let Some(open) = state.open_file.as_mut()
         {
             open.mode = mode;
+        }
+        // 从 Blame 切回阅读：取消在途 Blame 加载并复位加载态，避免状态栏任务卡在「计算 Blame…」。
+        if current == FileViewMode::Blame && mode == FileViewMode::Read {
+            self.next_blame_generation();
+            self.blame_cancel = None;
+            let has_blame = self.file_view.read(cx).has_blame();
+            self.file_view.update(cx, |view, cx| {
+                if !has_blame {
+                    view.clear_blame(cx);
+                }
+            });
+            if self.task_state.starts_with("计算 Blame") {
+                self.set_task("空闲", cx);
+            }
         }
         self.file_view.update(cx, |view, cx| {
             view.set_show_blame(mode == FileViewMode::Blame, cx);
@@ -319,6 +380,11 @@ impl Workbench {
         self.file_cancel = None;
         self.blame_cancel = None;
         self.file_view.update(cx, |view, cx| view.clear(cx));
+        // 关闭时取消的在途读取 / Blame 不会再回报完成，这里复位任务提示。
+        if self.task_state.starts_with("读取文件") || self.task_state.starts_with("计算 Blame")
+        {
+            self.set_task("空闲", cx);
+        }
         tracing::info!(target: "workbench", "file view closed");
         // 阅读期间刷新过仓库时，关闭后展示的 Diff 需要重载为最新内容。
         self.reload_stale_repo_diff(cx);
@@ -414,6 +480,7 @@ impl Workbench {
                 if state.open_file.as_ref().is_some_and(|open| open.path == path && open.mode == FileViewMode::Blame)
         );
         if !still_blame {
+            self.set_task("空闲", cx);
             return;
         }
         self.set_task("空闲", cx);
@@ -504,6 +571,9 @@ impl Workbench {
         self.switch_tab(LeftTab::Files, cx);
         if let Workspace::Repo(state) = &mut self.workspace {
             state.changed_only = false;
+            state.file_filter.clear();
+            state.tree_cursor = None;
+            cx.notify();
         }
         let input = self.file_filter_input.clone();
         input.update(cx, |state, cx| {
@@ -583,7 +653,11 @@ impl Workbench {
     }
 
     /// 筛选输入框按 Enter：打开筛选结果中的第一个文件（快速打开）。
-    pub(crate) fn on_file_filter_enter(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn on_file_filter_enter(
+        &mut self,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
         let first = self
             .visible_file_rows()
             .into_iter()
@@ -601,6 +675,8 @@ impl Workbench {
                     _ => FileViewMode::Read,
                 };
                 self.open_repo_file(path, mode, cx);
+                // 把焦点交给阅读视图，避免 Ctrl+C 等快捷键继续被筛选框截获。
+                self.file_view.update(cx, |view, cx| view.focus(window, cx));
             }
             None => self.set_status("筛选条件下没有匹配的文件", true, cx),
         }
@@ -675,7 +751,7 @@ impl Workbench {
         };
         let slot = self.active_syntax_slot();
         let cache = self.file_syntax_cache.clone();
-        let cancel = Arc::new(AtomicBool::new(false));
+        let cancel = self.file_syntax_cancel.clone();
         let epoch = self.file_generation;
         let start = event.start_line;
         let end = event.end_line;
@@ -771,7 +847,7 @@ fn blame_rows_from_service(blame: &FileBlame) -> Vec<BlameRow> {
 }
 
 /// 在更改分组中查找某路径对应的状态文件（优先 冲突 > 未跟踪 > 未暂存 > 已暂存）。
-fn find_status_file(groups: &[StatusGroup], path: &str) -> Option<StatusFile> {
+pub(crate) fn find_status_file(groups: &[StatusGroup], path: &str) -> Option<StatusFile> {
     let priority = |group: crate::repo_model::ChangeGroup| match group {
         crate::repo_model::ChangeGroup::Conflicted => 0,
         crate::repo_model::ChangeGroup::Untracked => 1,

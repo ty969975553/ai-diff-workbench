@@ -566,6 +566,14 @@ impl FileView {
         true
     }
 
+    /// 当前视口顶部对应的 0 起始行号（用于静默重载后恢复阅读位置）。
+    pub fn top_line(&self) -> usize {
+        let row_height = row_height_px(self.font_size);
+        let base = self.scroll.0.borrow().base_handle.clone();
+        let top = crate::model::top_row_for_offset(base.offset().y.as_f32(), row_height);
+        top.min(self.line_count().saturating_sub(1))
+    }
+
     // ---- 行选区与复制 -------------------------------------------------------
 
     /// 当前选中的行范围（0 起始、闭区间），没有选区时为 `None`。

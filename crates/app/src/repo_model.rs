@@ -848,6 +848,83 @@ pub(crate) enum FileTreeRow {
         /// 变更徽标。
         badge: Option<&'static str>,
     },
+    /// 筛选 / 快速打开时的扁平结果行（按匹配度排序，附带所在目录提示）。
+    SearchFile {
+        /// 仓库相对路径。
+        path: String,
+        /// 文件名。
+        name: String,
+        /// 所在目录（根目录文件为空）。
+        parent: String,
+        /// 变更徽标。
+        badge: Option<&'static str>,
+    },
+}
+
+/// 判断 `needle` 是否为 `haystack` 的子序列（字符按顺序出现，可不连续）。
+fn is_subsequence(needle: &str, haystack: &str) -> bool {
+    let mut chars = haystack.chars();
+    needle
+        .chars()
+        .all(|ch| chars.any(|candidate| candidate == ch))
+}
+
+/// 筛选 / 快速打开：在全部文件条目中按匹配度排序返回扁平结果行。
+///
+/// 排序优先级：文件名完全匹配 > 文件名前缀 > 文件名包含 > 路径包含 > 路径子序列模糊匹配；
+/// 同级按路径长度、再按字典序（忽略大小写）。`changed_only` 为真时只保留有变更徽标的文件。
+pub(crate) fn search_file_rows(
+    entries: &[RepoFileEntry],
+    filter: &str,
+    changed_only: bool,
+) -> Vec<FileTreeRow> {
+    let needle = filter.trim().to_lowercase();
+    if needle.is_empty() {
+        return Vec::new();
+    }
+    let fuzzy = needle.chars().count() >= 2;
+    let mut ranked: Vec<(u8, usize, String, &RepoFileEntry)> = entries
+        .iter()
+        .filter(|entry| !changed_only || entry.badge.is_some())
+        .filter_map(|entry| {
+            let lower_path = entry.path.to_lowercase();
+            let name_lower = lower_path.rsplit('/').next().unwrap_or(&lower_path);
+            let rank = if name_lower == needle {
+                0
+            } else if name_lower.starts_with(&needle) {
+                1
+            } else if name_lower.contains(&needle) {
+                2
+            } else if lower_path.contains(&needle) {
+                3
+            } else if fuzzy && is_subsequence(&needle, &lower_path) {
+                4
+            } else {
+                return None;
+            };
+            Some((rank, entry.path.chars().count(), lower_path, entry))
+        })
+        .collect();
+    ranked.sort_by(|a, b| {
+        a.0.cmp(&b.0)
+            .then_with(|| a.1.cmp(&b.1))
+            .then_with(|| a.2.cmp(&b.2))
+    });
+    ranked
+        .into_iter()
+        .map(|(_, _, _, entry)| {
+            let (parent, name) = match entry.path.rsplit_once('/') {
+                Some((parent, name)) => (parent.to_string(), name.to_string()),
+                None => (String::new(), entry.path.clone()),
+            };
+            FileTreeRow::SearchFile {
+                path: entry.path.clone(),
+                name,
+                parent,
+                badge: entry.badge,
+            }
+        })
+        .collect()
 }
 
 /// 把目录树展平为可见行。
@@ -1419,7 +1496,8 @@ mod tests {
                     badge,
                     ..
                 } => (path.clone(), *collapsed, *badge),
-                FileTreeRow::File { path, badge, .. } => (path.clone(), false, *badge),
+                FileTreeRow::File { path, badge, .. }
+                | FileTreeRow::SearchFile { path, badge, .. } => (path.clone(), false, *badge),
             })
             .collect();
         assert_eq!(
@@ -1439,7 +1517,9 @@ mod tests {
         let paths: Vec<&str> = rows
             .iter()
             .map(|row| match row {
-                FileTreeRow::Dir { path, .. } | FileTreeRow::File { path, .. } => path.as_str(),
+                FileTreeRow::Dir { path, .. }
+                | FileTreeRow::File { path, .. }
+                | FileTreeRow::SearchFile { path, .. } => path.as_str(),
             })
             .collect();
         assert_eq!(
@@ -1459,7 +1539,9 @@ mod tests {
         let paths: Vec<&str> = rows
             .iter()
             .map(|row| match row {
-                FileTreeRow::Dir { path, .. } | FileTreeRow::File { path, .. } => path.as_str(),
+                FileTreeRow::Dir { path, .. }
+                | FileTreeRow::File { path, .. }
+                | FileTreeRow::SearchFile { path, .. } => path.as_str(),
             })
             .collect();
         assert_eq!(paths, vec!["src", "src/deep", "src/deep/new.rs"]);
@@ -1491,7 +1573,9 @@ mod tests {
         let paths: Vec<&str> = rows
             .iter()
             .map(|row| match row {
-                FileTreeRow::Dir { path, .. } | FileTreeRow::File { path, .. } => path.as_str(),
+                FileTreeRow::Dir { path, .. }
+                | FileTreeRow::File { path, .. }
+                | FileTreeRow::SearchFile { path, .. } => path.as_str(),
             })
             .collect();
         assert_eq!(
@@ -1515,5 +1599,84 @@ mod tests {
         assert_eq!(merge_tree_badge(Some("D"), Some("?")), Some("?"));
         assert_eq!(merge_tree_badge(Some("?"), Some("U")), Some("U"));
         assert_eq!(merge_tree_badge(Some("M"), Some("M")), Some("M"));
+    }
+
+    #[test]
+    fn search_file_rows_ranks_filename_matches_before_path_matches() {
+        let entries = vec![
+            RepoFileEntry {
+                path: "README.md".into(),
+                badge: None,
+            },
+            RepoFileEntry {
+                path: "docs/README.md".into(),
+                badge: None,
+            },
+            RepoFileEntry {
+                path: "spikes/x/README.md".into(),
+                badge: Some("M"),
+            },
+            RepoFileEntry {
+                path: "crates/app/src/main.rs".into(),
+                badge: None,
+            },
+            RepoFileEntry {
+                path: "crates/app/src/reader.rs".into(),
+                badge: Some("A"),
+            },
+        ];
+        let search = |query: &str, changed_only: bool| -> Vec<(String, String, String)> {
+            search_file_rows(&entries, query, changed_only)
+                .into_iter()
+                .map(|row| match row {
+                    FileTreeRow::SearchFile {
+                        path, name, parent, ..
+                    } => (path, name, parent),
+                    other => panic!("expected SearchFile, got {other:?}"),
+                })
+                .collect()
+        };
+
+        // 文件名完全匹配优先，同级按路径长度排序。
+        let readme = search("readme", false);
+        assert_eq!(
+            readme.iter().map(|row| row.0.as_str()).collect::<Vec<_>>(),
+            vec!["README.md", "docs/README.md", "spikes/x/README.md"]
+        );
+        assert_eq!(
+            readme[0],
+            ("README.md".into(), "README.md".into(), String::new())
+        );
+        assert_eq!(
+            readme[1],
+            ("docs/README.md".into(), "README.md".into(), "docs".into())
+        );
+
+        // 文件名前缀匹配优先于路径包含匹配。
+        let main = search("main", false);
+        assert_eq!(main[0].0, "crates/app/src/main.rs");
+
+        // 路径子序列模糊匹配（srcmain -> crates/app/src/main.rs）。
+        let fuzzy = search("srcmain", false);
+        assert_eq!(fuzzy.len(), 1);
+        assert_eq!(fuzzy[0].0, "crates/app/src/main.rs");
+
+        // 仅改动时过滤掉无徽标文件。
+        let changed = search("readme", true);
+        assert_eq!(
+            changed.iter().map(|row| row.0.as_str()).collect::<Vec<_>>(),
+            vec!["spikes/x/README.md"]
+        );
+        let changed_rs = search("src", true);
+        assert_eq!(
+            changed_rs
+                .iter()
+                .map(|row| row.0.as_str())
+                .collect::<Vec<_>>(),
+            vec!["crates/app/src/reader.rs"]
+        );
+
+        assert!(search("no-such-file", false).is_empty());
+        assert!(search("   ", false).is_empty());
     }
 }

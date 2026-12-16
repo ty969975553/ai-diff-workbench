@@ -1556,9 +1556,14 @@ impl Workbench {
                 .into_any_element();
         }
         if rows.is_empty() {
-            return column
-                .child(note_text("没有匹配的文件", palette))
-                .into_any_element();
+            let message = if !state.file_filter.trim().is_empty() {
+                format!("没有匹配「{}」的文件", state.file_filter.trim())
+            } else if state.changed_only {
+                "当前没有改动的文件".to_string()
+            } else {
+                "没有匹配的文件".to_string()
+            };
+            return column.child(note_text(message, palette)).into_any_element();
         }
         let row_count = rows.len();
         let processor = cx.processor(
@@ -1711,6 +1716,72 @@ impl Workbench {
                             .text_color(name_color)
                             .child(name.clone()),
                     );
+                if let Some(badge) = badge {
+                    el = el.child(tree_badge(badge, palette));
+                }
+                el.into_any_element()
+            }
+            FileTreeRow::SearchFile {
+                path,
+                name,
+                parent,
+                badge,
+            } => {
+                let path_for_click = path.clone();
+                let selected = open_path == Some(path.as_str());
+                let bg = if selected {
+                    palette.blue.opacity(0.22)
+                } else if cursor {
+                    palette.blue.opacity(0.14)
+                } else {
+                    palette.sidebar
+                };
+                let hover_bg = if selected {
+                    palette.blue.opacity(0.34)
+                } else {
+                    palette.list_hover
+                };
+                let mut el = div()
+                    .id(("file-tree-search", row_index))
+                    .w_full()
+                    .h(px(24.0))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .pl(px(12.0))
+                    .pr(px(10.0))
+                    .bg(bg)
+                    .cursor_pointer()
+                    .hover(move |style| style.bg(hover_bg))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        cx.stop_propagation();
+                        this.panel_focus.focus(window, cx);
+                        this.set_tree_cursor(Some(row_index), cx);
+                        this.on_file_tree_file_clicked(path_for_click.clone(), cx);
+                    }))
+                    .child(
+                        div()
+                            .flex_none()
+                            .max_w(px(180.0))
+                            .truncate()
+                            .text_size(px(12.0))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(palette.foreground.opacity(0.9))
+                            .child(name.clone()),
+                    );
+                if !parent.is_empty() {
+                    el = el.child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .truncate()
+                            .text_size(px(10.5))
+                            .text_color(palette.muted_foreground)
+                            .child(parent.clone()),
+                    );
+                } else {
+                    el = el.child(div().flex_1());
+                }
                 if let Some(badge) = badge {
                     el = el.child(tree_badge(badge, palette));
                 }

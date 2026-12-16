@@ -329,6 +329,8 @@ pub(crate) struct OpenFileState {
     pub error: Option<String>,
     /// 静默重载（仓库刷新 / 主题切换触发）：不切标签页、不覆盖状态栏提示。
     pub silent: bool,
+    /// 静默重载后要恢复的视口顶部行号（0 起始）。
+    pub restore_line: Option<usize>,
 }
 
 /// 历史提交 A / B 槽位。
@@ -702,8 +704,9 @@ impl Workbench {
             view.set_font_family(&settings.editor_font_family, cx);
             view.set_font_size(settings.editor_font_size_px, cx);
         });
-        let file_filter_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("筛选文件（回车打开首个）"));
+        let file_filter_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("筛选 / 快速打开文件（回车打开首个）")
+        });
         let input_state =
             cx.new(|cx| InputState::new(window, cx).placeholder(InputMode::Find.placeholder()));
         let session_title_input =

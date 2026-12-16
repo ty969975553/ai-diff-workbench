@@ -24,14 +24,26 @@ impl Workbench {
     }
 
     /// 当前可见的文件树行（折叠 / 筛选后）；渲染与「筛选回车打开首个文件」共用。
+    ///
+    /// 筛选文本非空时切换为按匹配度排序的扁平结果列表（快速打开），清空后恢复目录树。
     pub(crate) fn visible_file_rows(&self) -> Vec<FileTreeRow> {
         match &self.workspace {
-            Workspace::Repo(state) => crate::repo_model::flatten_file_tree(
-                &state.file_tree,
-                &state.expanded_dirs,
-                &state.file_filter,
-                state.changed_only,
-            ),
+            Workspace::Repo(state) => {
+                if state.file_filter.trim().is_empty() {
+                    crate::repo_model::flatten_file_tree(
+                        &state.file_tree,
+                        &state.expanded_dirs,
+                        "",
+                        state.changed_only,
+                    )
+                } else {
+                    crate::repo_model::search_file_rows(
+                        &state.file_entries,
+                        &state.file_filter,
+                        state.changed_only,
+                    )
+                }
+            }
             _ => Vec::new(),
         }
     }
@@ -144,7 +156,7 @@ impl Workbench {
             "enter" => {
                 match rows[index].clone() {
                     FileTreeRow::Dir { path, .. } => self.on_file_tree_dir_clicked(path, cx),
-                    FileTreeRow::File { path, .. } => {
+                    FileTreeRow::File { path, .. } | FileTreeRow::SearchFile { path, .. } => {
                         let mode = match &self.workspace {
                             Workspace::Repo(state) => state
                                 .open_file
@@ -180,25 +192,35 @@ impl Workbench {
         mode: FileViewMode,
         cx: &mut Context<Self>,
     ) {
-        self.start_open_repo_file(path, mode, true, false, cx);
+        self.start_open_repo_file(path, mode, true, false, None, cx);
     }
 
-    /// 静默重载当前阅读文件（保持所在标签页与状态栏提示不变）。
+    /// 静默重载当前阅读文件（保持所在标签页与状态栏提示不变，并恢复视口位置）。
     pub(crate) fn reload_open_file_silent(
         &mut self,
         path: String,
         mode: FileViewMode,
         cx: &mut Context<Self>,
     ) {
-        self.start_open_repo_file(path, mode, false, true, cx);
+        let restore_line = {
+            let view = self.file_view.read(cx);
+            if view.is_ready() && view.path() == path {
+                Some(view.top_line())
+            } else {
+                None
+            }
+        };
+        self.start_open_repo_file(path, mode, false, true, restore_line, cx);
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn start_open_repo_file(
         &mut self,
         path: String,
         mode: FileViewMode,
         switch_tab: bool,
         silent: bool,
+        restore_line: Option<usize>,
         cx: &mut Context<Self>,
     ) {
         let repo = match &mut self.workspace {
@@ -212,6 +234,7 @@ impl Workbench {
                     from_head: false,
                     error: None,
                     silent,
+                    restore_line,
                 });
                 state.repo.clone()
             }
@@ -282,11 +305,19 @@ impl Workbench {
                 self.file_view.update(cx, |view, cx| {
                     view.set_file(Arc::new(content.document), path.clone(), path.clone(), cx);
                 });
+                let mut restore_line = None;
                 if let Workspace::Repo(state) = &mut self.workspace
                     && let Some(open) = state.open_file.as_mut()
                 {
                     open.from_head = from_head;
                     open.error = None;
+                    restore_line = open.restore_line.take();
+                }
+                if let Some(line) = restore_line
+                    && let Ok(line) = u32::try_from(line.saturating_add(1))
+                {
+                    self.file_view
+                        .update(cx, |view, cx| view.scroll_to_line(line, cx));
                 }
                 if !silent {
                     self.set_task("空闲", cx);
@@ -581,7 +612,11 @@ impl Workbench {
             state.focus(window, cx);
         });
         tracing::info!(target: "workbench", "quick open focused");
-        self.set_status("快速打开：输入文件路径或名称，回车打开首个匹配", false, cx);
+        self.set_status(
+            "快速打开：输入文件名或路径（子序列模糊匹配，文件名优先），回车打开首个",
+            false,
+            cx,
+        );
     }
 
     /// 以阅读视图打开当前仓库文件（当前 Diff 对应的文件，或当前已打开的阅读文件）。
@@ -662,7 +697,7 @@ impl Workbench {
             .visible_file_rows()
             .into_iter()
             .find_map(|row| match row {
-                FileTreeRow::File { path, .. } => Some(path),
+                FileTreeRow::File { path, .. } | FileTreeRow::SearchFile { path, .. } => Some(path),
                 FileTreeRow::Dir { .. } => None,
             });
         match first {

@@ -366,6 +366,7 @@ Release 构建不弹控制台是预期行为（Windows GUI 子系统）。设置
 | [docs/PROGRESS.md](docs/PROGRESS.md) | 阶段进度、测试记录、截图与性能数据（验收流程写入） |
 | [docs/AI-REVIEW-POLICY.md](docs/AI-REVIEW-POLICY.md) | AI 技术评估与人工协商规范（草案 v0.1，Phase 5 定稿） |
 | [docs/AGENT-PROTOCOL.md](docs/AGENT-PROTOCOL.md) | Agent 无关的文件协议：Review Package / Assessment / ModificationPlan / AgentResult（草案 v0.1，Phase 6 定稿） |
+| [docs/AI-WORKFLOW.md](docs/AI-WORKFLOW.md) | AI 工作流与审查交互设计（草案 v0.2）：阶段一 / 阶段二分工、设计思路、角色与状态模型、端到端交互流程、界面交互、多轮延续、当前实现差异与待确认问题 |
 | [docs/reports/phase0-windows11-validation.md](docs/reports/phase0-windows11-validation.md) | Phase 0 Windows 11 技术验证报告（验收流程写入） |
 | [docs/reports/performance.md](docs/reports/performance.md) | 性能基准报告（引擎 / 服务 / UI 帧时间，统一测试阶段） |
 | [docs/research/01-gpui-windows.md](docs/research/01-gpui-windows.md) | GPUI 0.3.0 在 Windows 11 上的技术验证 |

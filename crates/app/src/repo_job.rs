@@ -131,11 +131,29 @@ pub(crate) fn project_name_for(repo: &RepoHandle, requested: &Path) -> String {
 pub(crate) fn scan_repo(repo: &RepoHandle, cancel: &AtomicBool) -> Result<RepoSnapshot, JobError> {
     check_cancel(cancel)?;
     let head = repo.head().map_err(map_service_error)?;
-    let status = repo.status(cancel).map_err(map_service_error)?;
+    // 工作区状态扫描最慢；提交日志与 HEAD 文件路径在独立线程并行读取（只读访问，互不干扰）。
+    let (status_result, log_result, paths_result) = std::thread::scope(|scope| {
+        let log_handle = {
+            let repo = repo.clone();
+            scope.spawn(move || repo.log(None, LOG_LIMIT))
+        };
+        let paths_handle = {
+            let repo = repo.clone();
+            scope.spawn(move || repo.head_tree_paths(cancel))
+        };
+        let status = repo.status(cancel);
+        let log = log_handle.join();
+        let paths = paths_handle.join();
+        (status, log, paths)
+    });
+    let status = status_result.map_err(map_service_error)?;
     check_cancel(cancel)?;
-    let log = repo.log(None, LOG_LIMIT).map_err(map_service_error)?;
-    check_cancel(cancel)?;
-    let head_paths = repo.head_tree_paths(cancel).map_err(map_service_error)?;
+    let log = log_result
+        .map_err(|_| JobError::Message("读取提交日志失败".to_string()))?
+        .map_err(map_service_error)?;
+    let head_paths = paths_result
+        .map_err(|_| JobError::Message("读取仓库文件列表失败".to_string()))?
+        .map_err(map_service_error)?;
     Ok(RepoSnapshot {
         head,
         status,

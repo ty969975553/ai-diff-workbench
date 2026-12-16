@@ -11,8 +11,9 @@ use std::sync::Arc;
 use gpui::{
     AnyElement, App, Bounds, ClipboardItem, Context, EventEmitter, FocusHandle, Focusable,
     InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, Overflow,
-    ParentElement as _, Pixels, Render, ScrollEvent, ScrollStrategy, SharedString, Styled as _,
-    StyledText, UniformListScrollHandle, WeakEntity, Window, canvas, div, px, uniform_list,
+    ParentElement as _, Pixels, Render, ScrollEvent, ScrollStrategy, SharedString,
+    StatefulInteractiveElement as _, Styled as _, StyledText, UniformListScrollHandle, WeakEntity,
+    Window, canvas, div, px, uniform_list,
 };
 use gpui_kit::component::ActiveTheme as _;
 use rw_diff_engine::{SyntaxSpan, TextDocument};
@@ -182,6 +183,8 @@ pub struct FileView {
     pending_scroll: Option<(usize, ScrollStrategy)>,
     /// 行选区（0 起始闭区间；拖动 / Shift+点击扩展）。
     selection: Option<LineSelection>,
+    /// 当前悬停行（0 起始）。
+    hovered_row: Option<usize>,
 }
 
 /// 阅读视图的行选区（0 起始、闭区间，方向无关）。
@@ -231,6 +234,7 @@ impl FileView {
             measured_height: 0.0,
             pending_scroll: None,
             selection: None,
+            hovered_row: None,
         }
     }
 
@@ -320,6 +324,7 @@ impl FileView {
         self.h_offset_px = 0.0;
         self.pending_scroll = Some((0, ScrollStrategy::Top));
         self.selection = None;
+        self.hovered_row = None;
         cx.notify();
     }
 
@@ -351,6 +356,7 @@ impl FileView {
         self.h_offset_px = 0.0;
         self.max_line_chars = 0;
         self.selection = None;
+        self.hovered_row = None;
         cx.notify();
     }
 
@@ -574,6 +580,14 @@ impl FileView {
         }
     }
 
+    /// 记录当前悬停行（用于行悬停高亮）。
+    pub fn set_hovered_row(&mut self, line: Option<usize>, cx: &mut Context<Self>) {
+        if self.hovered_row != line {
+            self.hovered_row = line;
+            cx.notify();
+        }
+    }
+
     /// 清除行选区。
     pub fn clear_selection(&mut self, cx: &mut Context<Self>) {
         if self.selection.take().is_some() {
@@ -731,6 +745,7 @@ impl FileView {
             gutter_width: self.gutter_width(),
             h_offset: self.h_offset_px,
             show_blame: self.show_blame,
+            hovered: self.hovered_row,
         }
     }
 
@@ -784,6 +799,7 @@ struct RowEnv {
     gutter_width: f32,
     h_offset: f32,
     show_blame: bool,
+    hovered: Option<usize>,
 }
 
 /// 渲染单行：行号栏 + 可选 Blame 列 + 代码文本（语法 / 查找高亮）+ 行选区。
@@ -799,13 +815,18 @@ fn render_file_row(
     let selected = view
         .selection
         .is_some_and(|selection| selection.contains(idx));
+    let hovered = env.hovered == Some(idx);
     let row_bg = if selected {
         theme.selection_bg
+    } else if hovered {
+        theme.filler_bg
     } else {
         theme.background
     };
     let gutter_bg = if selected {
         theme.selection_gutter
+    } else if hovered {
+        theme.filler_bg
     } else {
         theme.background
     };
@@ -912,8 +933,19 @@ fn render_file_row(
         .child(inner);
 
     let down_weak = weak.clone();
-    let move_weak = weak;
+    let move_weak = weak.clone();
+    let hover_weak = weak;
     row.child(code)
+        .on_hover(move |hovered: &bool, _window: &mut Window, cx: &mut App| {
+            let hovered = *hovered;
+            let _ = hover_weak.update(cx, |view, cx| {
+                if hovered {
+                    view.set_hovered_row(Some(idx), cx);
+                } else if view.hovered_row == Some(idx) {
+                    view.set_hovered_row(None, cx);
+                }
+            });
+        })
         .on_mouse_down(
             MouseButton::Left,
             move |event: &MouseDownEvent, window: &mut Window, cx: &mut App| {

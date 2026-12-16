@@ -715,6 +715,26 @@ pub(crate) fn build_repo_file_entries(
         .collect()
 }
 
+/// 收集所有包含有变更徽标文件的目录路径（用于开启「仅改动」时自动展开）。
+pub(crate) fn changed_dir_paths(entries: &[RepoFileEntry]) -> Vec<String> {
+    let mut dirs = BTreeSet::new();
+    for entry in entries {
+        if entry.badge.is_none() {
+            continue;
+        }
+        let parts: Vec<&str> = entry.path.split('/').collect();
+        let mut prefix = String::new();
+        for part in &parts[..parts.len().saturating_sub(1)] {
+            if !prefix.is_empty() {
+                prefix.push('/');
+            }
+            prefix.push_str(part);
+            dirs.insert(prefix.clone());
+        }
+    }
+    dirs.into_iter().collect()
+}
+
 /// 文件树节点。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum FileTreeNode {
@@ -1010,8 +1030,9 @@ fn collect_tree_rows(
     changed_only: bool,
     out: &mut Vec<FileTreeRow>,
 ) -> bool {
-    // 筛选或「仅改动」时强制展开包含匹配项的目录。
-    let forcing = filtering || changed_only;
+    // 文本筛选时强制展开包含匹配项的目录；「仅改动」只过滤文件，目录折叠状态照常生效。
+    let forcing = filtering;
+    let restrict = filtering || changed_only;
     let mut matched_any = false;
     for node in nodes {
         match node {
@@ -1036,7 +1057,7 @@ fn collect_tree_rows(
                 children,
                 badge,
             } => {
-                if forcing {
+                if restrict {
                     let mut child_rows = Vec::new();
                     if collect_tree_rows(
                         children,
@@ -1047,14 +1068,17 @@ fn collect_tree_rows(
                         changed_only,
                         &mut child_rows,
                     ) {
+                        let is_expanded = forcing || expanded.contains(path);
                         out.push(FileTreeRow::Dir {
                             path: path.clone(),
                             name: name.clone(),
                             depth,
-                            collapsed: false,
+                            collapsed: !is_expanded,
                             badge: *badge,
                         });
-                        out.extend(child_rows);
+                        if is_expanded {
+                            out.extend(child_rows);
+                        }
                         matched_any = true;
                     }
                 } else {
@@ -1616,7 +1640,12 @@ mod tests {
             },
         ];
         let tree = build_file_tree(&entries);
-        let rows = flatten_file_tree(&tree, &BTreeSet::new(), "", true);
+        let changed_dirs: BTreeSet<String> = changed_dir_paths(&entries).into_iter().collect();
+        assert_eq!(
+            changed_dirs.iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["docs", "src", "src/deep"]
+        );
+        let rows = flatten_file_tree(&tree, &changed_dirs, "", true);
         let paths: Vec<&str> = rows
             .iter()
             .map(|row| match row {
@@ -1635,6 +1664,22 @@ mod tests {
                 "src/deep/new.rs",
                 "src/lib.rs"
             ]
+        );
+        // 「仅改动」下目录仍可手动折叠：折叠 src/deep 后保留目录行（带聚合徽标），隐藏子项。
+        let mut collapsed = changed_dirs.clone();
+        collapsed.remove("src/deep");
+        let rows = flatten_file_tree(&tree, &collapsed, "", true);
+        let paths: Vec<&str> = rows
+            .iter()
+            .map(|row| match row {
+                FileTreeRow::Dir { path, .. }
+                | FileTreeRow::File { path, .. }
+                | FileTreeRow::SearchFile { path, .. } => path.as_str(),
+            })
+            .collect();
+        assert_eq!(
+            paths,
+            vec!["docs", "docs/note.md", "src", "src/deep", "src/lib.rs"]
         );
     }
 

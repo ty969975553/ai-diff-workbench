@@ -1541,7 +1541,7 @@ impl Workbench {
                     )
                     .child(toolbar_button(
                         "files-changed-only",
-                        "仅改动",
+                        format!("仅改动 {}", state.changed_file_count),
                         state.changed_only,
                         true,
                         palette,

@@ -746,11 +746,16 @@ impl Workbench {
 
     // ---- 筛选输入 -----------------------------------------------------------
 
-    /// 切换文件树的「仅改动」筛选。
+    /// 切换文件树的「仅改动」筛选（开启时自动展开包含变更文件的目录，之后仍可手动折叠）。
     pub(crate) fn toggle_changed_only_filter(&mut self, cx: &mut Context<Self>) {
         if let Workspace::Repo(state) = &mut self.workspace {
             state.changed_only = !state.changed_only;
             let changed_only = state.changed_only;
+            if changed_only {
+                for dir in crate::repo_model::changed_dir_paths(&state.file_entries) {
+                    state.expanded_dirs.insert(dir);
+                }
+            }
             tracing::info!(target: "workbench", "file tree changed-only filter: {changed_only}");
             cx.notify();
         }

@@ -223,6 +223,8 @@ pub(crate) struct RepoState {
     pub pending_commit_file: Option<String>,
     /// Files 标签页：全部文件条目（HEAD 树 + 状态 + 未跟踪）。
     pub file_entries: Vec<RepoFileEntry>,
+    /// Files 标签页：有变更徽标的文件数量（含重命名旧路径）。
+    pub changed_file_count: usize,
     /// Files 标签页：文件树（目录 + 文件 + 变更徽标）。
     pub file_tree: Vec<FileTreeNode>,
     /// Files 标签页：已展开的目录路径（默认全部折叠，大仓库只显示顶层）。
@@ -259,6 +261,7 @@ impl RepoState {
             .cloned();
         let file_entries = build_repo_file_entries(&snapshot.head_paths, &snapshot.status);
         let file_tree = build_file_tree(&file_entries);
+        let changed_file_count = file_entries.iter().filter(|e| e.badge.is_some()).count();
         let state = Self {
             repo,
             project_name,
@@ -277,6 +280,7 @@ impl RepoState {
             selection: None,
             pending_commit_file: None,
             file_entries,
+            changed_file_count,
             file_tree,
             expanded_dirs: BTreeSet::new(),
             file_filter: String::new(),
@@ -292,7 +296,17 @@ impl RepoState {
         self.head = snapshot.head;
         self.groups = group_status(&snapshot.status);
         self.file_entries = build_repo_file_entries(&snapshot.head_paths, &snapshot.status);
+        self.changed_file_count = self
+            .file_entries
+            .iter()
+            .filter(|entry| entry.badge.is_some())
+            .count();
         self.file_tree = build_file_tree(&self.file_entries);
+        if self.changed_only {
+            for dir in crate::repo_model::changed_dir_paths(&self.file_entries) {
+                self.expanded_dirs.insert(dir);
+            }
+        }
         self.log = snapshot.log;
     }
 }

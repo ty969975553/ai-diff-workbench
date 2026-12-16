@@ -272,14 +272,8 @@ impl Workbench {
                 if switch_tab {
                     state.tab = LeftTab::Files;
                     // 展开祖先目录，清空筛选回到树视图时能定位到刚打开的文件。
-                    let mut prefix = String::new();
-                    let parts: Vec<&str> = path.split('/').collect();
-                    for part in &parts[..parts.len().saturating_sub(1)] {
-                        if !prefix.is_empty() {
-                            prefix.push('/');
-                        }
-                        prefix.push_str(part);
-                        state.expanded_dirs.insert(prefix.clone());
+                    for dir in crate::repo_model::ancestor_dirs(&path) {
+                        state.expanded_dirs.insert(dir);
                     }
                 }
                 state.open_file = Some(OpenFileState {
@@ -299,7 +293,7 @@ impl Workbench {
         let generation = self.next_file_generation();
         if silent {
             // 静默重载取代了在途的读取 / Blame 任务：其完成回调会按代次被丢弃，这里复位任务标签。
-            self.clear_task_if_superseded(&["读取文件", "计算 Blame"], cx);
+            self.clear_task_if_superseded(&["读取文件…", "计算 Blame…"], cx);
         }
         let cancel = Arc::new(AtomicBool::new(false));
         self.file_cancel = Some(cancel.clone());
@@ -441,7 +435,7 @@ impl Workbench {
                     view.clear_blame(cx);
                 }
             });
-            if self.task_state.starts_with("计算 Blame") {
+            if self.task_state.starts_with("计算 Blame…") {
                 self.set_task("空闲", cx);
             }
         }
@@ -471,7 +465,7 @@ impl Workbench {
         self.blame_cancel = None;
         self.file_view.update(cx, |view, cx| view.clear(cx));
         // 关闭时取消的在途读取 / Blame 不会再回报完成，这里复位任务提示。
-        if self.task_state.starts_with("读取文件") || self.task_state.starts_with("计算 Blame")
+        if self.task_state.starts_with("读取文件…") || self.task_state.starts_with("计算 Blame…")
         {
             self.set_task("空闲", cx);
         }
@@ -536,7 +530,7 @@ impl Workbench {
         if announce {
             self.set_task("计算 Blame…", cx);
         } else {
-            self.clear_task_if_superseded(&["计算 Blame"], cx);
+            self.clear_task_if_superseded(&["计算 Blame…"], cx);
         }
         tracing::info!(
             target: "workbench",

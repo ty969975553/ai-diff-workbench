@@ -295,9 +295,11 @@ impl RepoState {
     fn apply_snapshot(&mut self, snapshot: RepoSnapshot) {
         self.head = snapshot.head;
         self.groups = group_status(&snapshot.status);
-        let previous_changed_dirs: BTreeSet<String> = if self.changed_only {
-            crate::repo_model::changed_dir_paths(&self.file_entries)
-                .into_iter()
+        let previous_changed_paths: BTreeSet<String> = if self.changed_only {
+            self.file_entries
+                .iter()
+                .filter(|entry| entry.badge.is_some())
+                .map(|entry| entry.path.clone())
                 .collect()
         } else {
             BTreeSet::new()
@@ -310,10 +312,12 @@ impl RepoState {
             .count();
         self.file_tree = build_file_tree(&self.file_entries);
         if self.changed_only {
-            // 只展开新出现变更的目录；用户手动折叠过、变更集合未变化的目录保持折叠。
-            for dir in crate::repo_model::changed_dir_paths(&self.file_entries) {
-                if !previous_changed_dirs.contains(&dir) {
-                    self.expanded_dirs.insert(dir);
+            // 只为「新出现变更的文件」展开祖先目录；用户手动折叠、变更集合未变化的目录保持折叠。
+            for entry in &self.file_entries {
+                if entry.badge.is_some() && !previous_changed_paths.contains(&entry.path) {
+                    for dir in crate::repo_model::ancestor_dirs(&entry.path) {
+                        self.expanded_dirs.insert(dir);
+                    }
                 }
             }
         }
@@ -529,8 +533,8 @@ pub(crate) struct Workbench {
     pub(crate) file_filter_input: Entity<InputState>,
     /// Files 标签页文件树列表的滚动句柄（虚拟化列表跨重绘保持位置）。
     pub(crate) file_tree_scroll: UniformListScrollHandle,
-    /// 阅读视图打开期间执行过仓库刷新：当前 Diff 视图落后于工作区，切回「更改」时自动重载。
-    pub(crate) repo_diff_stale: bool,
+    /// 阅读视图打开期间执行过仓库刷新：记录需要延后重载的仓库 Diff 目标，离开阅读视图时重载。
+    pub(crate) stale_repo_target: Option<DiffTarget>,
     /// 文件阅读内容加载代次与取消标志。
     pub(crate) file_generation: u64,
     pub(crate) file_cancel: Option<Arc<AtomicBool>>,
@@ -785,7 +789,7 @@ impl Workbench {
             file_view,
             file_filter_input,
             file_tree_scroll: UniformListScrollHandle::new(),
-            repo_diff_stale: false,
+            stale_repo_target: None,
             file_generation: 0,
             file_cancel: None,
             blame_generation: 0,
@@ -1573,7 +1577,7 @@ impl Workbench {
                 let head_label = head_label(&repo_state.head);
                 self.workspace = Workspace::Repo(Box::new(repo_state));
                 self.cancel_diff_job();
-                self.repo_diff_stale = false;
+                self.stale_repo_target = None;
                 self.file_filter_reset_pending = true;
                 self.reader_scroll_lines.clear();
                 self.next_file_generation();
@@ -1751,7 +1755,7 @@ impl Workbench {
             _ => None,
         };
         if let Some((a, b)) = compare_pair {
-            self.ensure_compare_changes(a, b, true, cx);
+            self.ensure_compare_changes(a, b, true, announce, cx);
         }
         let history_path = match &self.workspace {
             Workspace::Repo(state) => state.file_history.as_ref().map(|view| view.path.clone()),
@@ -1780,13 +1784,17 @@ impl Workbench {
         if let Some(open) = open_file {
             self.reload_open_file_silent(open.path, open.mode, cx);
             if reader_visible {
-                // 阅读视图可见时当前 Diff 暂时落后于工作区，离开「文件」标签页时再重载。
-                self.repo_diff_stale = current_repo_target.is_some();
+                // 阅读视图可见时当前 Diff 暂时落后于工作区：记录目标并在离开「文件」标签页时再重载。
+                // 若当时还有在途 Diff 任务，立即取消，避免旧结果晚到后覆盖「已刷新仓库」提示。
+                self.stale_repo_target = current_repo_target;
+                if self.in_flight_repo_target.is_some() {
+                    self.cancel_diff_job();
+                }
                 return;
             }
         }
         if let Some(target) = current_repo_target {
-            self.repo_diff_stale = false;
+            self.stale_repo_target = None;
             self.open_repo_target(target, cx);
         }
     }
@@ -1802,7 +1810,7 @@ impl Workbench {
         let mut options = self.diff_view.read(cx).model().options().clone();
         options.ignore_eol = false;
         // 新加载的 Diff 基于最新工作区，不再需要「离开阅读视图时重载」。
-        self.repo_diff_stale = false;
+        self.stale_repo_target = None;
         let generation = self.next_diff_generation();
         let cancel = Arc::new(AtomicBool::new(false));
         self.diff_cancel = Some(cancel.clone());
@@ -1944,7 +1952,7 @@ impl Workbench {
                     self.reload_stale_repo_diff(cx);
                 }
                 if let Some((a, b)) = pair {
-                    self.ensure_compare_changes(a, b, false, cx);
+                    self.ensure_compare_changes(a, b, false, true, cx);
                     self.set_status("正在比较提交 A ↔ 提交 B", false, cx);
                 }
             }
@@ -1993,7 +2001,7 @@ impl Workbench {
             }
             self.set_task("读取提交变更…", cx);
         } else {
-            self.clear_task_if_superseded(&["读取提交变更"], cx);
+            self.clear_task_if_superseded(&["读取提交变更…"], cx);
         }
         tracing::info!(
             target: "workbench",
@@ -2132,12 +2140,13 @@ impl Workbench {
         self.open_repo_target(target, cx);
     }
 
-    /// 加载两个提交之间的文件变更（`force` 为真时即使已加载也重新读取）。
+    /// 加载两个提交之间的文件变更（`force` 为真时即使已加载也重新读取）；`announce` 为假时静默刷新。
     fn ensure_compare_changes(
         &mut self,
         a: CommitRef,
         b: CommitRef,
         force: bool,
+        announce: bool,
         cx: &mut Context<Self>,
     ) {
         let pair_key = (a.id.clone(), b.id.clone());
@@ -2160,10 +2169,14 @@ impl Workbench {
         let (a_id, b_id) = pair_key;
         let a_for_job = a_id.clone();
         let b_for_job = b_id.clone();
-        self.set_task("比较提交…", cx);
+        if announce {
+            self.set_task("比较提交…", cx);
+        } else {
+            self.clear_task_if_superseded(&["比较提交…"], cx);
+        }
         tracing::info!(
             target: "workbench",
-            "compare commits started: a={} b={}",
+            "compare commits started: a={} b={} announce={announce}",
             a_id,
             b_id
         );
@@ -2174,7 +2187,7 @@ impl Workbench {
                 })
                 .await;
             let _ = this.update(cx, |this, cx| {
-                this.on_compare_changes_loaded(generation, &a_id, &b_id, result, cx);
+                this.on_compare_changes_loaded(generation, &a_id, &b_id, announce, result, cx);
             });
         })
         .detach();
@@ -2186,6 +2199,7 @@ impl Workbench {
         generation: u64,
         a_id: &str,
         b_id: &str,
+        announce: bool,
         result: Result<Vec<TreeChange>, JobError>,
         cx: &mut Context<Self>,
     ) {
@@ -2205,27 +2219,31 @@ impl Workbench {
                         state.compare_changes.len()
                     }
                     Err(error) => {
-                        self.set_task("空闲", cx);
-                        let message = job_error_message(error);
-                        self.set_status(format!("比较提交失败：{message}"), true, cx);
+                        if announce {
+                            self.set_task("空闲", cx);
+                            let message = job_error_message(error);
+                            self.set_status(format!("比较提交失败：{message}"), true, cx);
+                        }
+                        cx.notify();
                         return;
                     }
                 }
             }
             _ => return,
         };
-        self.set_task("空闲", cx);
-        let _ = count;
-        self.set_status(
-            format!(
-                "提交 {} ↔ 提交 {}：{} 个文件变更",
-                short7(a_id),
-                short7(b_id),
-                count
-            ),
-            false,
-            cx,
-        );
+        if announce {
+            self.set_task("空闲", cx);
+            self.set_status(
+                format!(
+                    "提交 {} ↔ 提交 {}：{} 个文件变更",
+                    short7(a_id),
+                    short7(b_id),
+                    count
+                ),
+                false,
+                cx,
+            );
+        }
         cx.notify();
     }
 
@@ -2267,7 +2285,7 @@ impl Workbench {
         if scope == CompareScope::CommitPair
             && let Some((a, b)) = pair
         {
-            self.ensure_compare_changes(a, b, false, cx);
+            self.ensure_compare_changes(a, b, false, true, cx);
         }
         let message = match picked {
             Some(commit_ref) => {
@@ -2337,7 +2355,7 @@ impl Workbench {
             }
             self.set_task("读取文件历史…", cx);
         } else {
-            self.clear_task_if_superseded(&["读取文件历史"], cx);
+            self.clear_task_if_superseded(&["读取文件历史…"], cx);
         }
         tracing::info!(
             target: "workbench",
@@ -2424,6 +2442,8 @@ impl Workbench {
         // 切换标签页不清空阅读视图状态：回到「文件」标签页时恢复上次打开的文件。
         let leaving_files = matches!(&self.workspace, Workspace::Repo(state) if state.tab == LeftTab::Files)
             && tab != LeftTab::Files;
+        let entering_files = matches!(&self.workspace, Workspace::Repo(state) if state.tab != LeftTab::Files)
+            && tab == LeftTab::Files;
         if let Workspace::Repo(state) = &mut self.workspace {
             state.tab = tab;
             cx.notify();
@@ -2432,7 +2452,7 @@ impl Workbench {
         if leaving_files {
             self.reload_stale_repo_diff(cx);
         }
-        if tab == LeftTab::Files {
+        if entering_files {
             self.sync_tree_cursor_to_open_file(cx);
         }
     }
@@ -2460,21 +2480,10 @@ impl Workbench {
 
     /// 阅读期间刷新过仓库导致当前 Diff 过期时，重新加载当前仓库 Diff 目标。
     pub(crate) fn reload_stale_repo_diff(&mut self, cx: &mut Context<Self>) {
-        if !self.repo_diff_stale {
+        let Some(target) = self.stale_repo_target.take() else {
             return;
-        }
-        self.repo_diff_stale = false;
-        let target = self
-            .current
-            .as_ref()
-            .and_then(|current| match &current.origin {
-                DiffOrigin::Repo(target) => Some(target.clone()),
-                _ => None,
-            })
-            .or_else(|| self.in_flight_repo_target.clone());
-        if let Some(target) = target {
-            self.open_repo_target(target, cx);
-        }
+        };
+        self.open_repo_target(target, cx);
     }
 
     // ---- 输入栏 / 对话框 / 动作 -------------------------------------------

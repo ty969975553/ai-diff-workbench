@@ -715,6 +715,21 @@ pub(crate) fn build_repo_file_entries(
         .collect()
 }
 
+/// 路径的所有祖先目录（不含文件名自身），按从外层到内层顺序。
+pub(crate) fn ancestor_dirs(path: &str) -> Vec<String> {
+    let parts: Vec<&str> = path.split('/').collect();
+    let mut dirs = Vec::new();
+    let mut prefix = String::new();
+    for part in &parts[..parts.len().saturating_sub(1)] {
+        if !prefix.is_empty() {
+            prefix.push('/');
+        }
+        prefix.push_str(part);
+        dirs.push(prefix.clone());
+    }
+    dirs
+}
+
 /// 收集所有包含有变更徽标文件的目录路径（用于开启「仅改动」时自动展开）。
 pub(crate) fn changed_dir_paths(entries: &[RepoFileEntry]) -> Vec<String> {
     let mut dirs = BTreeSet::new();
@@ -722,14 +737,8 @@ pub(crate) fn changed_dir_paths(entries: &[RepoFileEntry]) -> Vec<String> {
         if entry.badge.is_none() {
             continue;
         }
-        let parts: Vec<&str> = entry.path.split('/').collect();
-        let mut prefix = String::new();
-        for part in &parts[..parts.len().saturating_sub(1)] {
-            if !prefix.is_empty() {
-                prefix.push('/');
-            }
-            prefix.push_str(part);
-            dirs.insert(prefix.clone());
+        for dir in ancestor_dirs(&entry.path) {
+            dirs.insert(dir);
         }
     }
     dirs.into_iter().collect()
@@ -1681,6 +1690,16 @@ mod tests {
             paths,
             vec!["docs", "docs/note.md", "src", "src/deep", "src/lib.rs"]
         );
+    }
+
+    #[test]
+    fn ancestor_dirs_returns_outer_to_inner_and_handles_root_files() {
+        assert_eq!(
+            ancestor_dirs("crates/app/src/main.rs"),
+            vec!["crates", "crates/app", "crates/app/src"]
+        );
+        assert!(ancestor_dirs("README.md").is_empty());
+        assert!(ancestor_dirs("").is_empty());
     }
 
     #[test]

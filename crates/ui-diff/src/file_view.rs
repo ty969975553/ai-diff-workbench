@@ -906,8 +906,10 @@ impl FileView {
         let thumb_height = (track_height * (track_height / content_height).clamp(0.03, 1.0))
             .max(24.0)
             .min(track_height);
-        let max_top_line = (total as f32 - track_height / row_height).max(1.0);
-        let ratio = (self.top_line() as f32 / max_top_line).clamp(0.0, 1.0);
+        // 直接用实际像素偏移计算比例，非整数行高视口滚到底部时滑块也能贴底。
+        let offset_y = self.scroll.0.borrow().base_handle.offset().y.as_f32();
+        let max_offset = (content_height - track_height).max(1.0);
+        let ratio = (-offset_y / max_offset).clamp(0.0, 1.0);
         let thumb_top = ratio * (track_height - thumb_height).max(0.0);
         Some(
             div()

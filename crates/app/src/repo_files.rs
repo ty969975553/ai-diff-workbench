@@ -340,6 +340,79 @@ impl Workbench {
         }
     }
 
+    // ---- 快速打开与命令入口 ----------------------------------------------------
+
+    /// `Ctrl+P`：仓库模式切到文件标签页并聚焦筛选框。
+    pub(crate) fn on_quick_open(
+        &mut self,
+        _: &crate::workbench::QuickOpen,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_quick_file_picker(window, cx);
+    }
+
+    /// 快速打开文件：切到文件标签页、清空并聚焦筛选框。
+    pub(crate) fn open_quick_file_picker(
+        &mut self,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !matches!(self.workspace, Workspace::Repo(_)) {
+            self.set_status("快速打开文件仅在仓库模式可用", true, cx);
+            return;
+        }
+        self.switch_tab(LeftTab::Files, cx);
+        let input = self.file_filter_input.clone();
+        input.update(cx, |state, cx| {
+            state.set_value("", window, cx);
+            state.focus(window, cx);
+        });
+        tracing::info!(target: "workbench", "quick open focused");
+        self.set_status("快速打开：输入文件路径或名称，回车打开首个匹配", false, cx);
+    }
+
+    /// 以阅读视图打开当前仓库文件（当前 Diff 对应的文件，或当前已打开的阅读文件）。
+    pub(crate) fn open_reader_for_current(&mut self, cx: &mut Context<Self>) {
+        if !matches!(self.workspace, Workspace::Repo(_)) {
+            self.set_status("阅读视图仅在仓库模式可用", true, cx);
+            return;
+        }
+        let path = match &self.workspace {
+            Workspace::Repo(state) => state
+                .open_file
+                .as_ref()
+                .map(|open| open.path.clone())
+                .or_else(|| self.current.as_ref().map(|current| current.path.clone())),
+            _ => None,
+        };
+        match path {
+            Some(path) => self.open_repo_file(path, FileViewMode::Read, cx),
+            None => self.set_status("当前没有可查看的文件（先打开一个文件或差异）", true, cx),
+        }
+    }
+
+    /// 切换当前阅读文件的 Blame 显示。
+    pub(crate) fn toggle_blame_view(&mut self, cx: &mut Context<Self>) {
+        let mode = match &self.workspace {
+            Workspace::Repo(state) => state.open_file.as_ref().map(|open| open.mode),
+            _ => None,
+        };
+        let Some(mode) = mode else {
+            self.set_status(
+                "请先在「文件」标签页打开一个文件，再切换 Blame 显示",
+                true,
+                cx,
+            );
+            return;
+        };
+        let next = match mode {
+            FileViewMode::Read => FileViewMode::Blame,
+            FileViewMode::Blame => FileViewMode::Read,
+        };
+        self.set_open_file_mode(next, cx);
+    }
+
     // ---- 筛选输入 -----------------------------------------------------------
 
     /// 文件筛选输入框内容变化：更新筛选文本并重绘树。

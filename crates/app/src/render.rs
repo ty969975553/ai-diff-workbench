@@ -1187,34 +1187,56 @@ impl Workbench {
 
     fn render_status_bar(&self, scale: f32, cx: &mut Context<Self>) -> StatusBar {
         let gpu_name = self.gpu_name.lock().ok().and_then(|guard| guard.clone());
-        let (file, stats, left_meta, right_meta) = match &self.current {
-            Some(current) => {
-                let stats = self
-                    .diff_view
-                    .read(cx)
-                    .model()
-                    .diff()
-                    .map(|diff| status::stats_text(&diff.stats))
-                    .unwrap_or_else(|| "—".to_string());
+        let reader_info = if self.reader_active() {
+            let view = self.file_view.read(cx);
+            view.document().map(|doc| {
+                let meta = status::side_meta_text(false, doc);
                 (
-                    current.path.clone(),
-                    stats,
-                    status::side_meta_text(current.binary, &current.left),
-                    status::side_meta_text(current.binary, &current.right),
+                    view.path().to_string(),
+                    format!("{} 行", doc.line_count()),
+                    meta,
+                    if view.show_blame() { "Blame" } else { "阅读" }.to_string(),
                 )
-            }
-            None => (
-                "—".to_string(),
-                "—".to_string(),
-                "—".to_string(),
-                "—".to_string(),
-            ),
+            })
+        } else {
+            None
         };
-        let eol_note = self
-            .current
-            .as_ref()
-            .and_then(|current| current.eol_note.as_ref())
-            .map(|_| "EOL: 已忽略");
+        let (file, stats, left_meta, right_meta) =
+            if let Some((path, lines, meta, mode)) = reader_info {
+                (path, lines, meta, mode)
+            } else {
+                match &self.current {
+                    Some(current) => {
+                        let stats = self
+                            .diff_view
+                            .read(cx)
+                            .model()
+                            .diff()
+                            .map(|diff| status::stats_text(&diff.stats))
+                            .unwrap_or_else(|| "—".to_string());
+                        (
+                            current.path.clone(),
+                            stats,
+                            status::side_meta_text(current.binary, &current.left),
+                            status::side_meta_text(current.binary, &current.right),
+                        )
+                    }
+                    None => (
+                        "—".to_string(),
+                        "—".to_string(),
+                        "—".to_string(),
+                        "—".to_string(),
+                    ),
+                }
+            };
+        let eol_note = if self.reader_active() {
+            None
+        } else {
+            self.current
+                .as_ref()
+                .and_then(|current| current.eol_note.as_ref())
+                .map(|_| "EOL: 已忽略")
+        };
         let data = StatusBarData {
             file: &file,
             stats: &stats,
@@ -1425,6 +1447,7 @@ impl Render for Workbench {
             .on_action(cx.listener(Self::on_open_palette_shortcut))
             .on_action(cx.listener(Self::on_open_help_shortcut))
             .on_action(cx.listener(Self::on_open_settings))
+            .on_action(cx.listener(Self::on_quick_open))
             .capture_key_down(
                 move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
                     let _ = weak.update(cx, |this, cx| this.on_root_key_down(event, window, cx));

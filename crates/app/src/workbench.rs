@@ -76,6 +76,7 @@ gpui_kit::actions!(
         OpenPalette,
         OpenHelp,
         OpenSettings,
+        QuickOpen,
     ]
 );
 
@@ -102,6 +103,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-shift-p", OpenPalette, Some("Workbench")),
         KeyBinding::new("f1", OpenHelp, Some("Workbench")),
         KeyBinding::new("ctrl-,", OpenSettings, Some("Workbench")),
+        KeyBinding::new("ctrl-p", QuickOpen, Some("Workbench")),
     ]);
 }
 

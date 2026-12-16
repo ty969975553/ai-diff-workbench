@@ -159,6 +159,13 @@ pub(crate) fn read_repo_file(
     cancel: &AtomicBool,
 ) -> Result<RepoFileContent, JobError> {
     check_cancel(cancel)?;
+    if let Some(workdir) = repo.workdir()
+        && workdir.join(path).is_dir()
+    {
+        return Err(JobError::Message(format!(
+            "`{path}` 是目录 / 子模块条目，无法以文本方式阅读"
+        )));
+    }
     let (bytes, from_head) = match repo.read_worktree_file(path).map_err(map_service_error)? {
         Some(bytes) => (bytes, false),
         None => match repo.read_head_file(path).map_err(map_service_error)? {
@@ -355,6 +362,15 @@ pub(crate) fn run_repo_diff(
     cancel: &AtomicBool,
 ) -> Result<RepoPrepared, JobError> {
     check_cancel(cancel)?;
+    if let Some(workdir) = repo.workdir() {
+        let full = workdir.join(target.path());
+        if full.is_dir() {
+            return Err(JobError::Message(format!(
+                "`{}` 是目录 / 子模块条目，暂不支持在此查看差异",
+                target.path()
+            )));
+        }
+    }
     let bytes = read_target_bytes(repo, target)?;
     check_cancel(cancel)?;
     let prepared = prepare_from_bytes(

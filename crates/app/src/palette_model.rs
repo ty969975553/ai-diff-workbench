@@ -116,6 +116,14 @@ pub(crate) enum PaletteCommand {
     OpenPalette,
     /// 打开设置（Ctrl+,）。
     OpenSettings,
+    /// 切换到仓库「文件」标签页（文件树）。
+    OpenFilesTab,
+    /// 快速打开文件（Ctrl+P；仓库模式切到文件标签页并聚焦筛选框）。
+    QuickOpenFiles,
+    /// 以阅读视图打开当前仓库文件（Diff 对应的文件）。
+    OpenReaderForCurrent,
+    /// 切换当前阅读文件的 Blame 显示。
+    ToggleBlameView,
     /// 打开帮助（F1）。
     OpenHelp,
 }
@@ -180,8 +188,42 @@ fn static_entries() -> Vec<PaletteEntry> {
     entries.extend(font_entries());
     entries.extend(navigation_entries());
     entries.extend(workflow_entries());
+    entries.extend(files_entries());
     entries.extend(help_entries());
     entries
+}
+
+fn files_entries() -> Vec<PaletteEntry> {
+    vec![
+        entry(
+            "文件 / 阅读",
+            "文件树（文件标签页）",
+            "",
+            "files tree explorer repo 文件 树 标签页 列表 浏览",
+            PaletteCommand::OpenFilesTab,
+        ),
+        entry(
+            "文件 / 阅读",
+            "快速打开文件",
+            "Ctrl+P",
+            "quick open file goto 快速 打开 文件 筛选 搜索 自动补齐",
+            PaletteCommand::QuickOpenFiles,
+        ),
+        entry(
+            "文件 / 阅读",
+            "以阅读视图查看当前文件",
+            "",
+            "read view file current reader 阅读 查看 当前 文件",
+            PaletteCommand::OpenReaderForCurrent,
+        ),
+        entry(
+            "文件 / 阅读",
+            "切换 Blame 显示（阅读视图）",
+            "",
+            "blame annotate author commit 责任 作者 提交 归属 行",
+            PaletteCommand::ToggleBlameView,
+        ),
+    ]
 }
 
 fn repo_entries() -> Vec<PaletteEntry> {
@@ -668,6 +710,10 @@ pub(crate) const HELP_SECTIONS: &[HelpSection] = &[
         title: "工作台（上下文 Workbench）",
         rows: &[
             ("Ctrl+Shift+P", "打开命令面板（搜索全部应用动作）"),
+            (
+                "Ctrl+P",
+                "快速打开文件（仓库模式：切到文件标签页并聚焦筛选框）",
+            ),
             ("Ctrl+,", "打开设置（主题 / 强调色 / 代码字体 / 字号）"),
             ("F1", "打开帮助（键位与工作流程）"),
             ("Ctrl+Q", "退出应用"),
@@ -775,6 +821,7 @@ mod tests {
             ("上一个查找匹配", "Shift+F3"),
             ("跳转到行", "Ctrl+G"),
             ("命令面板", "Ctrl+Shift+P"),
+            ("快速打开文件", "Ctrl+P"),
             ("打开设置（主题 / 字体 / 颜色）", "Ctrl+,"),
             ("帮助：键位与工作流程", "F1"),
         ];

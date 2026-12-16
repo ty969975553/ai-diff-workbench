@@ -11,6 +11,7 @@ use crate::input_bar::InputMode;
 use crate::palette_model::{
     PaletteCommand, PaletteContext, PaletteEntry, build_palette_entries, filter_palette,
 };
+use crate::repo_model::LeftTab;
 use crate::session_model::ComparisonChoice;
 use crate::workbench::{FontOp, OpenHelp, OpenPalette, Workbench, Workspace};
 
@@ -157,6 +158,16 @@ impl Workbench {
             }
             PaletteCommand::OpenPalette => self.open_palette(window, cx),
             PaletteCommand::OpenSettings => self.open_settings(cx),
+            PaletteCommand::OpenFilesTab => {
+                if matches!(self.workspace, Workspace::Repo(_)) {
+                    self.switch_tab(LeftTab::Files, cx);
+                } else {
+                    self.set_status("文件标签页仅在仓库模式可用", true, cx);
+                }
+            }
+            PaletteCommand::QuickOpenFiles => self.open_quick_file_picker(window, cx),
+            PaletteCommand::OpenReaderForCurrent => self.open_reader_for_current(cx),
+            PaletteCommand::ToggleBlameView => self.toggle_blame_view(cx),
             PaletteCommand::OpenHelp => self.open_help(cx),
             PaletteCommand::ExportPackage => self.open_export_dialog(cx),
             PaletteCommand::ImportResult => self.start_import_result(cx),

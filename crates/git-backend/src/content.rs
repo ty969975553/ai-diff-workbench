@@ -59,6 +59,12 @@ impl GitRepo {
             if entry.stage_raw() != 0 || entry.path(&index).as_bytes() != rel.as_bytes() {
                 continue;
             }
+            // 子模块（gitlink）与目录条目没有本仓库内的 blob，视为不可读（与 HEAD 树读取一致）。
+            if entry.mode == gix::index::entry::Mode::COMMIT
+                || entry.mode == gix::index::entry::Mode::DIR
+            {
+                return Ok(None);
+            }
             let blob = repo
                 .find_blob(entry.id)
                 .map_err(|e| GitError::git(format!("读取 index blob `{rel}`"), e))?;

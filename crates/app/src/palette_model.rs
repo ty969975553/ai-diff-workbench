@@ -742,6 +742,32 @@ pub(crate) const HELP_SECTIONS: &[HelpSection] = &[
         ],
     },
     HelpSection {
+        title: "文件树与阅读视图（仓库模式「文件」标签页）",
+        rows: &[
+            (
+                "Ctrl+P",
+                "快速打开：文件名优先 + 路径模糊匹配，Enter 打开首个匹配并回到文件树，Esc 清空",
+            ),
+            ("↑ / ↓", "文件树或阅读视图：移动游标 / 滚动一行"),
+            ("Home / End", "跳到首尾（文件树或阅读视图）"),
+            (
+                "PageUp / PageDown",
+                "文件树翻 10 行；阅读视图翻一页（Space / Shift+Space 同效）",
+            ),
+            ("→ / ←", "文件树：展开 / 折叠目录"),
+            (
+                "Enter",
+                "文件树：展开目录或打开文件；快速打开：打开首个匹配",
+            ),
+            ("Ctrl+C", "阅读视图：复制选中的行"),
+            ("Esc", "阅读视图：关闭回到 Diff；筛选框聚焦时清空筛选"),
+            (
+                "Ctrl+F / F3",
+                "阅读视图：实时查找 / 下一个命中（输入即高亮并跳到首个命中）",
+            ),
+        ],
+    },
+    HelpSection {
         title: "Diff 视图（上下文 DiffView，Ctrl+2 或点击代码行聚焦）",
         rows: &[
             ("Alt+Down / F7", "下一个 Hunk"),

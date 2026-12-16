@@ -598,8 +598,15 @@ impl FileView {
         if total == 0 {
             return;
         }
-        let target =
-            (self.top_line() as isize + delta).clamp(0, total.saturating_sub(1) as isize) as usize;
+        // 若上一帧的滚动请求尚未渲染，则以该目标行作为基准，避免连续按键在帧间丢失。
+        let base = match self.pending_scroll {
+            Some((row, ScrollStrategy::Top)) => row.min(total - 1),
+            Some((row, ScrollStrategy::Bottom)) => row
+                .min(total - 1)
+                .saturating_sub(self.visible_rows().saturating_sub(1)),
+            _ => self.top_line(),
+        };
+        let target = (base as isize + delta).clamp(0, total.saturating_sub(1) as isize) as usize;
         self.pending_scroll = Some((target, ScrollStrategy::Top));
         cx.notify();
     }

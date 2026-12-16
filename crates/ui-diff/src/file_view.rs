@@ -282,6 +282,11 @@ impl FileView {
         self.show_blame
     }
 
+    /// 当前文件是否已加载 Blame 数据。
+    pub fn has_blame(&self) -> bool {
+        matches!(self.blame_state, BlameState::Ready(_))
+    }
+
     /// 聚焦本视图。
     pub fn focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.focus_handle.focus(window, cx);

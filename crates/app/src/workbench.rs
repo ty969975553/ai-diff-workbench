@@ -1687,14 +1687,15 @@ impl Workbench {
                 DiffOrigin::Repo(target) => Some(target.clone()),
                 DiffOrigin::Compare | DiffOrigin::Session => None,
             });
-        if let Some(target) = current_repo_target {
+        if self.reader_active() {
+            // 阅读视图打开时只重载当前文件（保持在「文件」标签页，不抢占状态栏）。
+            if let Workspace::Repo(state) = &self.workspace
+                && let Some(open) = state.open_file.clone()
+            {
+                self.open_repo_file(open.path, open.mode, cx);
+            }
+        } else if let Some(target) = current_repo_target {
             self.open_repo_target(target, cx);
-        }
-        if self.reader_active()
-            && let Workspace::Repo(state) = &self.workspace
-            && let Some(open) = state.open_file.clone()
-        {
-            self.open_repo_file(open.path, open.mode, cx);
         }
     }
 
@@ -2171,7 +2172,7 @@ impl Workbench {
     }
 
     /// 为指定路径加载文件历史。
-    fn request_file_history_for(&mut self, path: String, cx: &mut Context<Self>) {
+    pub(crate) fn request_file_history_for(&mut self, path: String, cx: &mut Context<Self>) {
         let repo = match &mut self.workspace {
             Workspace::Repo(state) => {
                 state.tab = LeftTab::History;

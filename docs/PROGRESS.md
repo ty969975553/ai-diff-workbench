@@ -3,6 +3,15 @@
 > 按时间倒序记录：完成内容、测试记录、证据位置、已知问题。阶段计划见 `docs/ROADMAP.md`，决策见 `docs/DECISIONS.md`。
 > 开发节奏（D-020）：先完成全部框架功能，开发期间只做必要测试，详细测试统一放到最后。
 
+## 2026-12-16
+
+### 阶段一体验迭代（无 AI 对比工具：文件列表 / 阅读 / Blame / 设置 / 懒语法）
+
+- **无框窗口与设置**（`d5ee0cf`、`b1150a8`）：GPUI Kit `TitleBar` 自绘标题栏（拖动 / 双击最大化 / 最小化 / 最大化 / 关闭）；标题栏「设置」按钮需 `occlude()` 才能在 Windows 命中测试中得到 `HTCLIENT`（否则整个标题栏拖动区把按钮点击吃掉）。设置覆盖层（`Ctrl+,` / 标题栏「设置」/ 命令面板）：深色浅色主题（浅色切换语法主题为 InspiredGitHub）、强调色（蓝绿紫橙）、代码字体（Cascadia Mono / Consolas / JetBrains Mono / Fira Code）、字号 9..=32（与 `Ctrl+=` / `Ctrl+-` / `Ctrl+0` 同步）；持久化到 `<data-dir>/settings.json`，启动时读取、非法值回退并提示。比较 / 仓库模式不再保留 440px Review 占位（仅会话模式显示右栏）。
+- **打开文件提速**（`afab9db`）：打开文件只做读取 / 解码 / 行级 Diff；语法高亮改为视口懒加载（`IncrementalHighlighter` + `SyntaxRangeRequested` → `set_syntax_spans`，错误的任务按代次丢弃）。release 下 8k+18k 行 C++ 文件约 210 ms 显示 Diff（改前 1–2.5 s），首屏语法颜色 40–140 ms 内在后台补齐。
+- **文件标签页、阅读视图与 Blame**（`f861bd9`、`b5a60c6`、`3c1f17c`）：仓库模式新增「文件」标签页（`rw-git-backend::head_tree_paths` 轻量列出 HEAD 树 + 状态合并为 `A/M/D/R/U/?` 徽标，目录聚合徽标，默认折叠，虚拟化列表）；筛选框（`Ctrl+P` 快速打开，回车打开首个匹配）；只读阅读视图（`rw-ui-diff::FileView`：行号、懒加载语法、查找 `Ctrl+F`、跳转行 `Ctrl+G`、横向滚动、行选择与 `Ctrl+C` 复制、工作区缺失回退 HEAD 版本、二进制 / 过大的明确提示）；`Blame` 模式（`rw-git-backend::blame_file` 只读 `git blame -M --porcelain`，未提交行显示红色「未提交」，分组交替底色）；`查看差异` / `历史` / `关闭` 按钮；命令面板「文件 / 阅读」4 个入口；阅读模式状态栏显示文件、行数、编码与模式。
+- **测试记录**：`tools/check.ps1` 全部通过（fmt、clippy `-D warnings`、全部测试、release 构建、禁用依赖、架构规则）；`rw-git-backend` 新增 `tests/blame.rs`（blame 归属 / 未提交 / 删除回退 / 未跟踪错误 / 取消 / HEAD 路径列表列表），`readonly` 测试覆盖 `head_tree_paths` 与 `blame_file` 不修改用户仓库；`rw-ui-diff` 新增 `FileView` 纯函数测试（blame 分组、UTC 日期、选行文本、查找上下导航）；`rw-app` 新增文件树 / 条目合并测试。
+
 ## 2026-12-15
 
 ### 统一测试第 1 轮（3a）：测试与找缺陷

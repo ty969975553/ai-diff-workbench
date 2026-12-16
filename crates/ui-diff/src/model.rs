@@ -1334,4 +1334,25 @@ mod tests {
         assert_eq!(model.find().total(), 0);
         assert_eq!(model.find().current(), None);
     }
+
+    #[test]
+    fn find_state_select_next_and_previous_wrap() {
+        let document = TextDocument::from_text("alpha beta\nbeta gamma\nbeta\n");
+        let mut find = FindState::default();
+        find.set_query("beta", Some(&document));
+        assert_eq!(find.total(), 3);
+        assert_eq!(find.select_next().map(|hit| hit.line), Some(0));
+        assert_eq!(find.select_next().map(|hit| hit.line), Some(1));
+        assert_eq!(find.select_next().map(|hit| hit.line), Some(2));
+        // 末尾回绕到第一个。
+        assert_eq!(find.select_next().map(|hit| hit.line), Some(0));
+        // 往前回绕到最后一个。
+        assert_eq!(find.select_previous().map(|hit| hit.line), Some(2));
+        assert_eq!(find.select_previous().map(|hit| hit.line), Some(1));
+
+        let mut empty = FindState::default();
+        empty.set_query("missing", Some(&document));
+        assert!(empty.select_next().is_none());
+        assert!(empty.select_previous().is_none());
+    }
 }

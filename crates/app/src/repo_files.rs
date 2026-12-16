@@ -208,7 +208,7 @@ impl Workbench {
             "file view mode changed: path={path} mode={}",
             mode.label()
         );
-        if mode == FileViewMode::Blame {
+        if mode == FileViewMode::Blame && !self.file_view.read(cx).has_blame() {
             self.start_blame_load(path, cx);
         }
         cx.notify();
@@ -338,6 +338,18 @@ impl Workbench {
                 tracing::warn!(target: "workbench", "blame failed: path={path} error={message}");
             }
         }
+    }
+
+    /// 为当前阅读文件打开「历史」标签页的文件历史。
+    pub(crate) fn open_file_history_for_reader(&mut self, cx: &mut Context<Self>) {
+        let Some(path) = (match &self.workspace {
+            Workspace::Repo(state) => state.open_file.as_ref().map(|open| open.path.clone()),
+            _ => None,
+        }) else {
+            self.set_status("文件历史：请先在「文件」标签页打开一个文件", true, cx);
+            return;
+        };
+        self.request_file_history_for(path, cx);
     }
 
     /// `FileView` 事件：复制选区成功时在状态栏给出反馈。

@@ -1759,6 +1759,15 @@ impl Workbench {
             ));
         }
         header = header.child(toolbar_button(
+            "file-open-history",
+            "历史",
+            false,
+            true,
+            palette,
+            cx,
+            |this, cx| this.open_file_history_for_reader(cx),
+        ));
+        header = header.child(toolbar_button(
             "file-close",
             "关闭",
             false,

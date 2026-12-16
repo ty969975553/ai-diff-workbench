@@ -426,11 +426,10 @@ impl Workbench {
                     .text_color(palette.foreground)
                     .child(APP_NAME),
             );
-        let settings = toolbar_button(
+        let settings = Self::titlebar_button(
             "titlebar-settings",
             "设置",
             self.settings_open,
-            true,
             palette,
             cx,
             |this, cx| this.toggle_settings(cx),
@@ -444,6 +443,61 @@ impl Workbench {
                     .gap(px(6.0))
                     .child(settings),
             )
+            .into_any_element()
+    }
+
+    /// 标题栏内的可点击按钮。
+    ///
+    /// 标题栏整体是 `WindowControlArea::Drag`（Windows 命中测试返回 `HTCAPTION`，真实鼠标
+    /// 点击会被系统当成拖动标题栏）；按钮**必须** `occlude()` 让命中测试在按钮处截断，平台
+    /// 才会把点击当作普通客户区点击交给按钮。悬停时保留可见底色与前景色。
+    fn titlebar_button<F>(
+        id: impl Into<ElementId>,
+        label: impl Into<SharedString>,
+        active: bool,
+        palette: UiPalette,
+        cx: &mut Context<Self>,
+        handler: F,
+    ) -> AnyElement
+    where
+        F: Fn(&mut Workbench, &mut Context<Workbench>) + 'static,
+    {
+        let bg = if active {
+            palette.blue.opacity(0.35)
+        } else {
+            palette.secondary
+        };
+        let hover_bg = if active {
+            palette.blue.opacity(0.5)
+        } else {
+            palette.list_hover
+        };
+        let weak = cx.weak_entity();
+        let label: SharedString = label.into();
+        div()
+            .id(id)
+            .occlude()
+            .flex_none()
+            .h(px(22.0))
+            .px(px(7.0))
+            .rounded(px(4.0))
+            .flex()
+            .items_center()
+            .text_size(px(11.0))
+            .line_height(px(22.0))
+            .text_color(palette.foreground)
+            .bg(bg)
+            .border_1()
+            .border_color(palette.border)
+            .cursor_pointer()
+            .hover(move |style| style.bg(hover_bg).text_color(palette.foreground))
+            .on_click(
+                move |_event: &ClickEvent, _window: &mut Window, cx: &mut App| {
+                    cx.stop_propagation();
+                    let _ = weak.update(cx, |this, cx| handler(this, cx));
+                },
+            )
+            .child(label)
             .into_any_element()
     }
 

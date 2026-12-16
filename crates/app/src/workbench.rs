@@ -519,6 +519,8 @@ pub(crate) struct Workbench {
     pub(crate) file_syntax_cancel: Arc<AtomicBool>,
     /// 打开新仓库后需要清空文件筛选输入框（渲染时拿到 window 再重置）。
     pub(crate) file_filter_reset_pending: bool,
+    /// 每个阅读文件上次离开时的视口顶部行（0 起始），切回该文件时恢复阅读位置。
+    pub(crate) reader_scroll_lines: BTreeMap<String, usize>,
     pub(crate) input_bar: InputBar,
     pub(crate) gpu_name: Arc<Mutex<Option<String>>>,
     pub(crate) last_scale_factor: f32,
@@ -706,7 +708,7 @@ impl Workbench {
         });
         let file_filter_input = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("筛选 / 快速打开文件（回车打开首个）")
+                .placeholder("筛选 / 快速打开文件")
                 .clean_on_escape()
         });
         let input_state =
@@ -765,6 +767,7 @@ impl Workbench {
             file_syntax_cache: Arc::new(Mutex::new(crate::syntax_job::SyntaxCache::default())),
             file_syntax_cancel: Arc::new(AtomicBool::new(false)),
             file_filter_reset_pending: false,
+            reader_scroll_lines: BTreeMap::new(),
             input_bar: InputBar::new(input_state),
             gpu_name,
             last_scale_factor: scale,
@@ -1534,6 +1537,7 @@ impl Workbench {
                 self.cancel_diff_job();
                 self.repo_diff_stale = false;
                 self.file_filter_reset_pending = true;
+                self.reader_scroll_lines.clear();
                 self.next_file_generation();
                 self.next_blame_generation();
                 self.file_cancel = None;

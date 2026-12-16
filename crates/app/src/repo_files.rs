@@ -204,13 +204,39 @@ impl Workbench {
     }
 
     /// 打开仓库文件：切到文件标签页并在后台读取内容（优先工作区，缺失回退 HEAD）。
+    ///
+    /// 若该文件之前打开过，会恢复上次离开时的视口顶部行。
     pub(crate) fn open_repo_file(
         &mut self,
         path: String,
         mode: FileViewMode,
         cx: &mut Context<Self>,
     ) {
-        self.start_open_repo_file(path, mode, true, false, None, cx);
+        self.remember_reader_scroll(cx);
+        let restore_line = self.reader_scroll_lines.get(&path).copied();
+        self.start_open_repo_file(path, mode, true, false, restore_line, cx);
+    }
+
+    /// 记录当前阅读文件离开时的视口顶部行（供切回该文件时恢复）。
+    fn remember_reader_scroll(&mut self, cx: &mut Context<Self>) {
+        let current_path = match &self.workspace {
+            Workspace::Repo(state) => state.open_file.as_ref().map(|open| open.path.clone()),
+            _ => None,
+        };
+        let Some(current_path) = current_path else {
+            return;
+        };
+        let line = {
+            let view = self.file_view.read(cx);
+            if view.is_ready() && view.path() == current_path {
+                Some(view.top_line())
+            } else {
+                None
+            }
+        };
+        if let Some(line) = line {
+            self.reader_scroll_lines.insert(current_path, line);
+        }
     }
 
     /// 静默重载当前阅读文件（保持所在标签页与状态栏提示不变，并恢复视口位置）。
@@ -431,6 +457,7 @@ impl Workbench {
 
     /// 关闭当前打开的阅读文件（连同取消在途读取 / Blame）。
     pub(crate) fn close_open_file(&mut self, cx: &mut Context<Self>) {
+        self.remember_reader_scroll(cx);
         if let Workspace::Repo(state) = &mut self.workspace {
             state.open_file = None;
         }
@@ -729,18 +756,33 @@ impl Workbench {
         }
     }
 
-    /// 文件筛选输入框内容变化：更新筛选文本并重绘树。
+    /// 文件筛选输入框内容变化：更新筛选文本并重绘树，同时在状态栏提示匹配数量。
     pub(crate) fn on_file_filter_changed(&mut self, cx: &mut Context<Self>) {
         if !matches!(self.workspace, Workspace::Repo(_)) {
             return;
         }
         let text = self.file_filter_input.read(cx).value().to_string();
-        if let Workspace::Repo(state) = &mut self.workspace
+        let changed = if let Workspace::Repo(state) = &mut self.workspace
             && state.file_filter != text
         {
-            state.file_filter = text;
+            state.file_filter = text.clone();
             state.tree_cursor = None;
             cx.notify();
+            true
+        } else {
+            false
+        };
+        if changed {
+            if !text.trim().is_empty() {
+                let count = self.visible_file_rows().len();
+                self.set_status(
+                    format!("快速打开：{count} 个匹配 · Enter 打开首个 · Esc 清空"),
+                    false,
+                    cx,
+                );
+            } else {
+                self.set_status("文件树：显示全部文件", false, cx);
+            }
         }
     }
 

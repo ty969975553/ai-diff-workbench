@@ -779,6 +779,37 @@ impl FileView {
         }
     }
 
+    /// 右侧细滚动指示条：长文件滚动时提示当前位置与可见比例（内容未超出视口时不显示）。
+    fn render_scroll_indicator(&self, theme: &DiffTheme) -> Option<AnyElement> {
+        let total = self.line_count();
+        if total == 0 || self.measured_height <= 0.0 {
+            return None;
+        }
+        let row_height = row_height_px(self.font_size);
+        let content_height = total as f32 * row_height;
+        if content_height <= self.measured_height + 1.0 {
+            return None;
+        }
+        let track_height = self.measured_height;
+        let thumb_height = (track_height * (track_height / content_height).clamp(0.03, 1.0))
+            .max(24.0)
+            .min(track_height);
+        let max_top_line = (total as f32 - track_height / row_height).max(1.0);
+        let ratio = (self.top_line() as f32 / max_top_line).clamp(0.0, 1.0);
+        let thumb_top = ratio * (track_height - thumb_height).max(0.0);
+        Some(
+            div()
+                .absolute()
+                .top(px(thumb_top))
+                .right(px(6.0))
+                .w(px(4.0))
+                .h(px(thumb_height))
+                .rounded(px(2.0))
+                .bg(theme.muted_text.opacity(0.35))
+                .into_any_element(),
+        )
+    }
+
     fn render_body(&mut self, theme: &DiffTheme, cx: &mut Context<Self>) -> AnyElement {
         let Some(document) = self.document.clone() else {
             let message = self
@@ -1143,6 +1174,7 @@ impl Render for FileView {
         .top_0()
         .size_full();
         let body = self.render_body(&theme, cx);
+        let scroll_indicator = self.render_scroll_indicator(&theme);
         div()
             .id("file-view-root")
             .size_full()
@@ -1165,7 +1197,8 @@ impl Render for FileView {
                     .w_full()
                     .overflow_hidden()
                     .child(measure)
-                    .child(body),
+                    .child(body)
+                    .children(scroll_indicator),
             )
     }
 }

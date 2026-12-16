@@ -578,6 +578,20 @@ impl Workbench {
         }
     }
 
+    /// 复制当前阅读文件的仓库相对路径到剪贴板。
+    pub(crate) fn copy_open_file_path(&mut self, cx: &mut Context<Self>) {
+        let Some(path) = (match &self.workspace {
+            Workspace::Repo(state) => state.open_file.as_ref().map(|open| open.path.clone()),
+            _ => None,
+        }) else {
+            self.set_status("当前没有打开的文件", true, cx);
+            return;
+        };
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(path.clone()));
+        tracing::info!(target: "workbench", "reader path copied: path={path}");
+        self.set_status(format!("已复制文件路径：{path}"), false, cx);
+    }
+
     /// 为当前阅读文件打开「历史」标签页的文件历史。
     pub(crate) fn open_file_history_for_reader(&mut self, cx: &mut Context<Self>) {
         let Some(path) = (match &self.workspace {
@@ -765,7 +779,21 @@ impl Workbench {
                         .map_or(FileViewMode::Read, |open| open.mode),
                     _ => FileViewMode::Read,
                 };
-                self.open_repo_file(path, mode, cx);
+                self.open_repo_file(path.clone(), mode, cx);
+                // 快速打开确认后清空筛选并回到目录树（祖先目录已展开），把游标定位到该文件。
+                if let Workspace::Repo(state) = &mut self.workspace {
+                    state.file_filter.clear();
+                    state.tree_cursor = None;
+                }
+                let input = self.file_filter_input.clone();
+                input.update(cx, |state, cx| state.set_value("", window, cx));
+                let index = self.visible_file_rows().iter().position(|row| {
+                    matches!(row, FileTreeRow::File { path: row_path, .. } if *row_path == path)
+                });
+                if let Some(index) = index {
+                    self.set_tree_cursor(Some(index), cx);
+                }
+                cx.notify();
                 // 把焦点交给阅读视图，避免 Ctrl+C 等快捷键继续被筛选框截获。
                 self.file_view.update(cx, |view, cx| view.focus(window, cx));
             }

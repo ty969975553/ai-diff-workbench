@@ -1898,6 +1898,15 @@ impl Workbench {
             |this, cx| this.open_file_history_for_reader(cx),
         ));
         header = header.child(toolbar_button(
+            "file-copy-path",
+            "复制路径",
+            false,
+            true,
+            palette,
+            cx,
+            |this, cx| this.copy_open_file_path(cx),
+        ));
+        header = header.child(toolbar_button(
             "file-close",
             "关闭",
             false,

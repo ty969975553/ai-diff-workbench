@@ -168,6 +168,7 @@ impl Workbench {
             PaletteCommand::QuickOpenFiles => self.open_quick_file_picker(window, cx),
             PaletteCommand::OpenReaderForCurrent => self.open_reader_for_current(cx),
             PaletteCommand::ToggleBlameView => self.toggle_blame_view(cx),
+            PaletteCommand::CopyReaderPath => self.copy_open_file_path(cx),
             PaletteCommand::OpenHelp => self.open_help(cx),
             PaletteCommand::ExportPackage => self.open_export_dialog(cx),
             PaletteCommand::ImportResult => self.start_import_result(cx),

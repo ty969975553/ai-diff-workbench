@@ -124,6 +124,8 @@ pub(crate) enum PaletteCommand {
     OpenReaderForCurrent,
     /// 切换当前阅读文件的 Blame 显示。
     ToggleBlameView,
+    /// 复制当前阅读文件的仓库相对路径。
+    CopyReaderPath,
     /// 打开帮助（F1）。
     OpenHelp,
 }
@@ -222,6 +224,13 @@ fn files_entries() -> Vec<PaletteEntry> {
             "",
             "blame annotate author commit 责任 作者 提交 归属 行",
             PaletteCommand::ToggleBlameView,
+        ),
+        entry(
+            "文件 / 阅读",
+            "复制当前阅读文件路径",
+            "",
+            "copy path clipboard reader 复制 路径 剪贴板 文件",
+            PaletteCommand::CopyReaderPath,
         ),
     ]
 }

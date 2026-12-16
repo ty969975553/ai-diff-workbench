@@ -37,6 +37,18 @@ gpui_kit::actions!(
         CopyFileSelection,
         /// 关闭阅读视图（Esc）。
         CloseFileView,
+        /// 向上滚动一行（↑）。
+        ScrollLineUp,
+        /// 向下滚动一行（↓）。
+        ScrollLineDown,
+        /// 向上翻页（PageUp / Shift+Space）。
+        ScrollPageUp,
+        /// 向下翻页（PageDown / Space）。
+        ScrollPageDown,
+        /// 跳到文件顶部（Home）。
+        ScrollToTop,
+        /// 跳到文件底部（End）。
+        ScrollToBottom,
     ]
 );
 /// Blame 列宽度（逻辑像素）。
@@ -572,6 +584,84 @@ impl FileView {
         let base = self.scroll.0.borrow().base_handle.clone();
         let top = crate::model::top_row_for_offset(base.offset().y.as_f32(), row_height);
         top.min(self.line_count().saturating_sub(1))
+    }
+
+    /// 当前视口可容纳的完整行数（至少 1）。
+    fn visible_rows(&self) -> usize {
+        let row_height = row_height_px(self.font_size).max(1.0);
+        ((self.measured_height / row_height).floor() as usize).max(1)
+    }
+
+    /// 以当前视口顶部为基准滚动 `delta` 行（负数向上）。
+    fn scroll_by_lines(&mut self, delta: isize, cx: &mut Context<Self>) {
+        let total = self.line_count();
+        if total == 0 {
+            return;
+        }
+        let target =
+            (self.top_line() as isize + delta).clamp(0, total.saturating_sub(1) as isize) as usize;
+        self.pending_scroll = Some((target, ScrollStrategy::Top));
+        cx.notify();
+    }
+
+    fn on_scroll_line_up(
+        &mut self,
+        _: &ScrollLineUp,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.scroll_by_lines(-1, cx);
+    }
+
+    fn on_scroll_line_down(
+        &mut self,
+        _: &ScrollLineDown,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.scroll_by_lines(1, cx);
+    }
+
+    fn on_scroll_page_up(
+        &mut self,
+        _: &ScrollPageUp,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let step = self.visible_rows().saturating_sub(1).max(1) as isize;
+        self.scroll_by_lines(-step, cx);
+    }
+
+    fn on_scroll_page_down(
+        &mut self,
+        _: &ScrollPageDown,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let step = self.visible_rows().saturating_sub(1).max(1) as isize;
+        self.scroll_by_lines(step, cx);
+    }
+
+    fn on_scroll_to_top(&mut self, _: &ScrollToTop, _window: &mut Window, cx: &mut Context<Self>) {
+        if self.line_count() == 0 {
+            return;
+        }
+        self.pending_scroll = Some((0, ScrollStrategy::Top));
+        cx.notify();
+    }
+
+    fn on_scroll_to_bottom(
+        &mut self,
+        _: &ScrollToBottom,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let total = self.line_count();
+        if total == 0 {
+            return;
+        }
+        self.pending_scroll = Some((total - 1, ScrollStrategy::Bottom));
+        cx.notify();
     }
 
     // ---- 行选区与复制 -------------------------------------------------------
@@ -1188,6 +1278,12 @@ impl Render for FileView {
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::on_copy_selection))
             .on_action(cx.listener(Self::on_close_request))
+            .on_action(cx.listener(Self::on_scroll_line_up))
+            .on_action(cx.listener(Self::on_scroll_line_down))
+            .on_action(cx.listener(Self::on_scroll_page_up))
+            .on_action(cx.listener(Self::on_scroll_page_down))
+            .on_action(cx.listener(Self::on_scroll_to_top))
+            .on_action(cx.listener(Self::on_scroll_to_bottom))
             .child(
                 div()
                     .relative()

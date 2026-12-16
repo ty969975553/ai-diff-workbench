@@ -87,6 +87,46 @@ pub fn bind_keys(cx: &mut App) {
             crate::file_view::CloseFileView,
             Some(crate::file_view::KEY_CONTEXT),
         ),
+        KeyBinding::new(
+            "up",
+            crate::file_view::ScrollLineUp,
+            Some(crate::file_view::KEY_CONTEXT),
+        ),
+        KeyBinding::new(
+            "down",
+            crate::file_view::ScrollLineDown,
+            Some(crate::file_view::KEY_CONTEXT),
+        ),
+        KeyBinding::new(
+            "pageup",
+            crate::file_view::ScrollPageUp,
+            Some(crate::file_view::KEY_CONTEXT),
+        ),
+        KeyBinding::new(
+            "pagedown",
+            crate::file_view::ScrollPageDown,
+            Some(crate::file_view::KEY_CONTEXT),
+        ),
+        KeyBinding::new(
+            "shift-space",
+            crate::file_view::ScrollPageUp,
+            Some(crate::file_view::KEY_CONTEXT),
+        ),
+        KeyBinding::new(
+            "space",
+            crate::file_view::ScrollPageDown,
+            Some(crate::file_view::KEY_CONTEXT),
+        ),
+        KeyBinding::new(
+            "home",
+            crate::file_view::ScrollToTop,
+            Some(crate::file_view::KEY_CONTEXT),
+        ),
+        KeyBinding::new(
+            "end",
+            crate::file_view::ScrollToBottom,
+            Some(crate::file_view::KEY_CONTEXT),
+        ),
     ]);
 }
 

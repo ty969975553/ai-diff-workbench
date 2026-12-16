@@ -2402,8 +2402,80 @@ impl Workbench {
     // ---- 输入栏 / 对话框 / 动作 -------------------------------------------
 
     fn on_input_event(&mut self, event: &InputEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if let InputEvent::PressEnter { .. } = event {
-            self.handle_input_enter(window, cx);
+        match event {
+            InputEvent::Change => self.preview_find_input(cx),
+            InputEvent::PressEnter { .. } => self.handle_input_enter(window, cx),
+            _ => {}
+        }
+    }
+
+    /// 查找输入栏内容变化：即时更新命中高亮并跳到首个命中（查找栏关闭或跳转行模式时忽略）。
+    fn preview_find_input(&mut self, cx: &mut Context<Self>) {
+        if self.input_bar.mode() != Some(InputMode::Find) {
+            return;
+        }
+        let query = self.input_bar.value(cx);
+        if self.reader_active() {
+            if !self.file_view.read(cx).is_ready() {
+                return;
+            }
+            let view = self.file_view.clone();
+            if view.read(cx).find_query() == query {
+                return;
+            }
+            view.update(cx, |view, cx| {
+                view.set_query(&query, cx);
+                if !query.is_empty() {
+                    let _ = view.find_next(cx);
+                }
+            });
+            let (current, total) = {
+                let find = view.read(cx).find();
+                (find.current_index(), find.total())
+            };
+            self.report_find_status(&query, current, total, cx);
+        } else {
+            let view = self.diff_view.clone();
+            if !view.read(cx).model().is_ready() {
+                return;
+            }
+            if view.read(cx).model().find_query() == query {
+                return;
+            }
+            view.update(cx, |view, cx| {
+                view.set_query(&query, cx);
+                if !query.is_empty() {
+                    view.find_next(cx);
+                }
+            });
+            let (current, total) = {
+                let model = view.read(cx).model();
+                (model.find_current_index(), model.find_total())
+            };
+            self.report_find_status(&query, current, total, cx);
+        }
+    }
+
+    /// 在状态栏汇报查找进度 / 无命中 / 清空提示。
+    fn report_find_status(
+        &mut self,
+        query: &str,
+        current: Option<usize>,
+        total: usize,
+        cx: &mut Context<Self>,
+    ) {
+        if query.is_empty() {
+            self.set_status("查找已清空", false, cx);
+        } else if let Some(index) = current
+            && total > 0
+        {
+            self.set_status(
+                status::find_progress_text(query, index + 1, total),
+                false,
+                cx,
+            );
+        } else {
+            self.set_status(status::find_missing_text(query), true, cx);
         }
     }
 

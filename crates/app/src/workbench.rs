@@ -2432,6 +2432,30 @@ impl Workbench {
         if leaving_files {
             self.reload_stale_repo_diff(cx);
         }
+        if tab == LeftTab::Files {
+            self.sync_tree_cursor_to_open_file(cx);
+        }
+    }
+
+    /// 回到「文件」标签页时把树游标定位到当前打开的文件（该文件在可见行中时）。
+    fn sync_tree_cursor_to_open_file(&mut self, cx: &mut Context<Self>) {
+        let open_path = match &self.workspace {
+            Workspace::Repo(state) => state.open_file.as_ref().map(|open| open.path.clone()),
+            _ => None,
+        };
+        let Some(path) = open_path else {
+            return;
+        };
+        let index = self.visible_file_rows().iter().position(|row| match row {
+            crate::repo_model::FileTreeRow::File { path: row_path, .. }
+            | crate::repo_model::FileTreeRow::SearchFile { path: row_path, .. } => {
+                *row_path == path
+            }
+            crate::repo_model::FileTreeRow::Dir { .. } => false,
+        });
+        if let Some(index) = index {
+            self.set_tree_cursor(Some(index), cx);
+        }
     }
 
     /// 阅读期间刷新过仓库导致当前 Diff 过期时，重新加载当前仓库 Diff 目标。
@@ -2440,14 +2464,15 @@ impl Workbench {
             return;
         }
         self.repo_diff_stale = false;
-        if let Some(target) = self
+        let target = self
             .current
             .as_ref()
             .and_then(|current| match &current.origin {
                 DiffOrigin::Repo(target) => Some(target.clone()),
                 _ => None,
             })
-        {
+            .or_else(|| self.in_flight_repo_target.clone());
+        if let Some(target) = target {
             self.open_repo_target(target, cx);
         }
     }

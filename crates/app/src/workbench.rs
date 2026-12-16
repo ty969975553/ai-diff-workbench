@@ -295,6 +295,13 @@ impl RepoState {
     fn apply_snapshot(&mut self, snapshot: RepoSnapshot) {
         self.head = snapshot.head;
         self.groups = group_status(&snapshot.status);
+        let previous_changed_dirs: BTreeSet<String> = if self.changed_only {
+            crate::repo_model::changed_dir_paths(&self.file_entries)
+                .into_iter()
+                .collect()
+        } else {
+            BTreeSet::new()
+        };
         self.file_entries = build_repo_file_entries(&snapshot.head_paths, &snapshot.status);
         self.changed_file_count = self
             .file_entries
@@ -303,8 +310,11 @@ impl RepoState {
             .count();
         self.file_tree = build_file_tree(&self.file_entries);
         if self.changed_only {
+            // 只展开新出现变更的目录；用户手动折叠过、变更集合未变化的目录保持折叠。
             for dir in crate::repo_model::changed_dir_paths(&self.file_entries) {
-                self.expanded_dirs.insert(dir);
+                if !previous_changed_dirs.contains(&dir) {
+                    self.expanded_dirs.insert(dir);
+                }
             }
         }
         self.log = snapshot.log;
@@ -544,6 +554,8 @@ pub(crate) struct Workbench {
     pub(crate) status_is_error: bool,
     pub(crate) task_state: String,
     pub(crate) current: Option<CurrentDiff>,
+    /// 正在后台加载的仓库 Diff 目标（`current` 在加载完成前为空，刷新时需要据此取消 / 重载）。
+    pub(crate) in_flight_repo_target: Option<DiffTarget>,
     pub(crate) diff_generation: u64,
     pub(crate) diff_cancel: Option<Arc<AtomicBool>>,
     pub(crate) repo_generation: u64,
@@ -791,6 +803,7 @@ impl Workbench {
             status_is_error: false,
             task_state: "空闲".to_string(),
             current: None,
+            in_flight_repo_target: None,
             diff_generation: 0,
             diff_cancel: None,
             repo_generation: 0,
@@ -885,6 +898,17 @@ impl Workbench {
             flag.store(true, Ordering::Relaxed);
         }
         self.diff_generation = self.diff_generation.wrapping_add(1);
+        self.in_flight_repo_target = None;
+    }
+
+    /// 静默替换在途任务时，复位被取代任务的任务栏标签。
+    pub(crate) fn clear_task_if_superseded(&mut self, prefixes: &[&str], cx: &mut Context<Self>) {
+        if prefixes
+            .iter()
+            .any(|prefix| self.task_state.starts_with(prefix))
+        {
+            self.set_task("空闲", cx);
+        }
     }
 
     pub(crate) fn next_diff_generation(&mut self) -> u64 {
@@ -1746,7 +1770,8 @@ impl Workbench {
             .and_then(|current| match &current.origin {
                 DiffOrigin::Repo(target) => Some(target.clone()),
                 DiffOrigin::Compare | DiffOrigin::Session => None,
-            });
+            })
+            .or_else(|| self.in_flight_repo_target.clone());
         let open_file = match &self.workspace {
             Workspace::Repo(state) => state.open_file.clone(),
             _ => None,
@@ -1790,6 +1815,7 @@ impl Workbench {
         });
         self.set_task("计算 Diff…", cx);
         self.set_status(format!("正在加载 {path}…"), false, cx);
+        self.in_flight_repo_target = Some(target.clone());
         tracing::info!(
             target: "workbench",
             "repo diff started: gen={} target={}",
@@ -1830,6 +1856,7 @@ impl Workbench {
             return;
         }
         self.diff_cancel = None;
+        self.in_flight_repo_target = None;
         match result {
             Ok(ready) => {
                 self.apply_prepared(
@@ -1903,11 +1930,18 @@ impl Workbench {
             "compare scope changed: scope={}",
             scope.picker_label()
         );
+        let leaving_files = matches!(
+            &self.workspace,
+            Workspace::Repo(state) if state.tab == LeftTab::Files
+        );
         match scope {
             CompareScope::CommitPair => {
                 if let Workspace::Repo(state) = &mut self.workspace {
                     state.tab = LeftTab::History;
                     state.comparison.clear_selected_change();
+                }
+                if leaving_files {
+                    self.reload_stale_repo_diff(cx);
                 }
                 if let Some((a, b)) = pair {
                     self.ensure_compare_changes(a, b, false, cx);
@@ -1933,6 +1967,10 @@ impl Workbench {
 
     /// 选中提交并加载变更列表；`announce` 为假时静默刷新（不切标签页、不抢状态栏）。
     fn select_commit_inner(&mut self, commit: CommitInfo, announce: bool, cx: &mut Context<Self>) {
+        let leaving_files = matches!(
+            &self.workspace,
+            Workspace::Repo(state) if state.tab == LeftTab::Files
+        );
         let repo = match &mut self.workspace {
             Workspace::Repo(state) => {
                 if announce {
@@ -1950,7 +1988,12 @@ impl Workbench {
         let commit_id = commit.id.clone();
         let commit_for_job = commit_id.clone();
         if announce {
+            if leaving_files {
+                self.reload_stale_repo_diff(cx);
+            }
             self.set_task("读取提交变更…", cx);
+        } else {
+            self.clear_task_if_superseded(&["读取提交变更"], cx);
         }
         tracing::info!(
             target: "workbench",
@@ -2006,6 +2049,7 @@ impl Workbench {
                             let message = job_error_message(error);
                             self.set_status(format!("读取提交变更失败：{message}"), true, cx);
                         }
+                        cx.notify();
                         return;
                     }
                 }
@@ -2268,6 +2312,10 @@ impl Workbench {
         announce: bool,
         cx: &mut Context<Self>,
     ) {
+        let leaving_files = matches!(
+            &self.workspace,
+            Workspace::Repo(state) if state.tab == LeftTab::Files
+        );
         let repo = match &mut self.workspace {
             Workspace::Repo(state) => {
                 if announce {
@@ -2284,7 +2332,12 @@ impl Workbench {
         };
         let generation = self.next_history_generation();
         if announce {
+            if leaving_files {
+                self.reload_stale_repo_diff(cx);
+            }
             self.set_task("读取文件历史…", cx);
+        } else {
+            self.clear_task_if_superseded(&["读取文件历史"], cx);
         }
         tracing::info!(
             target: "workbench",

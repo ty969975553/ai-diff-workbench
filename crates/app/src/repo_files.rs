@@ -297,6 +297,10 @@ impl Workbench {
         // 取消上一份文件的读取、Blame 与语法高亮任务。
         self.next_blame_generation();
         let generation = self.next_file_generation();
+        if silent {
+            // 静默重载取代了在途的读取 / Blame 任务：其完成回调会按代次被丢弃，这里复位任务标签。
+            self.clear_task_if_superseded(&["读取文件", "计算 Blame"], cx);
+        }
         let cancel = Arc::new(AtomicBool::new(false));
         self.file_cancel = Some(cancel.clone());
         self.file_view.update(cx, |view, cx| {
@@ -531,6 +535,8 @@ impl Workbench {
             .update(cx, |view, cx| view.set_blame_loading(cx));
         if announce {
             self.set_task("计算 Blame…", cx);
+        } else {
+            self.clear_task_if_superseded(&["计算 Blame"], cx);
         }
         tracing::info!(
             target: "workbench",
@@ -690,6 +696,7 @@ impl Workbench {
             state.tree_cursor = None;
             cx.notify();
         }
+        self.reset_file_tree_scroll();
         let input = self.file_filter_input.clone();
         input.update(cx, |state, cx| {
             state.set_value("", window, cx);
@@ -761,6 +768,12 @@ impl Workbench {
         }
     }
 
+    /// 把文件树列表滚回顶部（筛选内容变化 / 快速打开时避免沿用旧滚动位置）。
+    pub(crate) fn reset_file_tree_scroll(&mut self) {
+        let handle = self.file_tree_scroll.clone();
+        handle.scroll_to_item_strict(0, gpui::ScrollStrategy::Top);
+    }
+
     /// 文件筛选输入框内容变化：更新筛选文本并重绘树，同时在状态栏提示匹配数量。
     pub(crate) fn on_file_filter_changed(&mut self, cx: &mut Context<Self>) {
         if !matches!(self.workspace, Workspace::Repo(_)) {
@@ -778,6 +791,7 @@ impl Workbench {
             false
         };
         if changed {
+            self.reset_file_tree_scroll();
             if !text.trim().is_empty() {
                 let count = self.visible_file_rows().len();
                 self.set_status(

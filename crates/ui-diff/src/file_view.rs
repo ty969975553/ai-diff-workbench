@@ -592,21 +592,34 @@ impl FileView {
         ((self.measured_height / row_height).floor() as usize).max(1)
     }
 
+    /// 最大可用顶部行号：底部对齐时视口第一行的最大索引（考虑非整数行高视口）。
+    fn max_top_line(&self, total: usize) -> usize {
+        if total == 0 {
+            return 0;
+        }
+        let row_height = row_height_px(self.font_size).max(1.0);
+        let viewport_rows = ((self.measured_height / row_height).ceil() as usize).max(1);
+        total.saturating_sub(viewport_rows)
+    }
+
     /// 以当前视口顶部为基准滚动 `delta` 行（负数向上）。
+    ///
+    /// 若上一帧的滚动请求尚未渲染，则以该目标行作为基准，避免连续按键在帧间丢失。
     fn scroll_by_lines(&mut self, delta: isize, cx: &mut Context<Self>) {
         let total = self.line_count();
         if total == 0 {
             return;
         }
-        // 若上一帧的滚动请求尚未渲染，则以该目标行作为基准，避免连续按键在帧间丢失。
+        let max_top = self.max_top_line(total);
         let base = match self.pending_scroll {
-            Some((row, ScrollStrategy::Top)) => row.min(total - 1),
-            Some((row, ScrollStrategy::Bottom)) => row
-                .min(total - 1)
-                .saturating_sub(self.visible_rows().saturating_sub(1)),
-            _ => self.top_line(),
+            Some((row, ScrollStrategy::Top)) => row.min(max_top),
+            Some((_, ScrollStrategy::Bottom)) => max_top,
+            Some((row, ScrollStrategy::Center)) => {
+                row.saturating_sub(self.visible_rows() / 2).min(max_top)
+            }
+            _ => self.top_line().min(max_top),
         };
-        let target = (base as isize + delta).clamp(0, total.saturating_sub(1) as isize) as usize;
+        let target = (base as isize + delta).clamp(0, max_top as isize) as usize;
         self.pending_scroll = Some((target, ScrollStrategy::Top));
         cx.notify();
     }
@@ -782,15 +795,17 @@ impl FileView {
 
     // ---- 滚动与几何 -------------------------------------------------------
 
-    fn apply_pending_scroll(&mut self) {
+    /// 应用延迟滚动请求；返回是否向列表提交了新目标（偏移要等列表布局后才更新）。
+    fn apply_pending_scroll(&mut self) -> bool {
         let Some((line, strategy)) = self.pending_scroll.take() else {
-            return;
+            return false;
         };
         if self.line_count() == 0 {
-            return;
+            return false;
         }
         let line = line.min(self.line_count() - 1);
         self.scroll.scroll_to_item_strict(line, strategy);
+        true
     }
 
     /// 把 `uniform_list` 写入的水平偏移清零（水平位移由行内负 margin 完成）。
@@ -1254,7 +1269,10 @@ impl Focusable for FileView {
 
 impl Render for FileView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.apply_pending_scroll();
+        if self.apply_pending_scroll() {
+            // 列表在布局后才会更新偏移；再排一帧让滚动指示条读取新位置。
+            cx.notify();
+        }
         self.reset_list_x_offset();
         let theme = DiffTheme::from_theme(cx.theme());
         let weak = cx.weak_entity();

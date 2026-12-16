@@ -2284,18 +2284,26 @@ impl Workbench {
             cx.notify();
         }
         // 阅读期间刷新过仓库：首次切回其他标签页时重载当前 Diff，避免展示过期内容。
-        if leaving_files && self.repo_diff_stale {
-            self.repo_diff_stale = false;
-            if let Some(target) = self
-                .current
-                .as_ref()
-                .and_then(|current| match &current.origin {
-                    DiffOrigin::Repo(target) => Some(target.clone()),
-                    _ => None,
-                })
-            {
-                self.open_repo_target(target, cx);
-            }
+        if leaving_files {
+            self.reload_stale_repo_diff(cx);
+        }
+    }
+
+    /// 阅读期间刷新过仓库导致当前 Diff 过期时，重新加载当前仓库 Diff 目标。
+    pub(crate) fn reload_stale_repo_diff(&mut self, cx: &mut Context<Self>) {
+        if !self.repo_diff_stale {
+            return;
+        }
+        self.repo_diff_stale = false;
+        if let Some(target) = self
+            .current
+            .as_ref()
+            .and_then(|current| match &current.origin {
+                DiffOrigin::Repo(target) => Some(target.clone()),
+                _ => None,
+            })
+        {
+            self.open_repo_target(target, cx);
         }
     }
 

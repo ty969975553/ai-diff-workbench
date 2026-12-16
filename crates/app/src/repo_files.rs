@@ -320,6 +320,8 @@ impl Workbench {
         self.blame_cancel = None;
         self.file_view.update(cx, |view, cx| view.clear(cx));
         tracing::info!(target: "workbench", "file view closed");
+        // 阅读期间刷新过仓库时，关闭后展示的 Diff 需要重载为最新内容。
+        self.reload_stale_repo_diff(cx);
         cx.notify();
     }
 

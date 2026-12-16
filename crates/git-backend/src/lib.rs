@@ -19,6 +19,7 @@
 
 #![forbid(unsafe_code)]
 
+mod blame;
 mod content;
 mod error;
 mod history;
@@ -31,6 +32,6 @@ mod util;
 pub use error::GitError;
 pub use repo::GitRepo;
 pub use types::{
-    ChangeKind, CommitInfo, HeadInfo, StatusEntry, TreeChange, TreeFile, WorktreeFile,
-    WorktreeListing,
+    BlameLine, ChangeKind, CommitInfo, FileBlame, HeadInfo, StatusEntry, TreeChange, TreeFile,
+    WorktreeFile, WorktreeListing,
 };

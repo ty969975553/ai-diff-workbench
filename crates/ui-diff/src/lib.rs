@@ -18,6 +18,7 @@ pub mod decisions;
 pub mod diff_model;
 mod diff_render;
 pub mod diff_view;
+mod file_view;
 pub mod model;
 pub mod whitespace;
 
@@ -33,6 +34,7 @@ pub use diff_view::{
     RedoHunkDecision, SyntaxRangeRequested, ToggleIgnoreWhitespace, ToggleSyncMode, ToggleUnified,
     ToggleWhitespaceDisplay, UndoHunkDecision, bind_keys,
 };
+pub use file_view::{BlameRow, FileSyntaxRangeRequested, FileView};
 pub use model::{
     DEFAULT_FONT_FAMILY, DEFAULT_FONT_SIZE_PX, FindMatch, FindState, GoToLineError,
     MAX_FONT_SIZE_PX, MIN_FONT_SIZE_PX, PaneModel, PaneStatus, ScrollPolicy, ScrollRequest,

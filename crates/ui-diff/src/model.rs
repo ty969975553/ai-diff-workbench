@@ -247,6 +247,36 @@ impl FindState {
         };
         self.current = None;
     }
+
+    /// 选中下一个命中（末尾回绕；当前未选中任何命中时选第一个），返回新选中的命中。
+    pub fn select_next(&mut self) -> Option<FindMatch> {
+        let total = self.matches.len();
+        if total == 0 {
+            self.current = None;
+            return None;
+        }
+        let index = match self.current {
+            Some(current) => (current + 1) % total,
+            None => 0,
+        };
+        self.current = Some(index);
+        self.matches.get(index).copied()
+    }
+
+    /// 选中上一个命中（头部回绕；当前未选中任何命中时选最后一个），返回新选中的命中。
+    pub fn select_previous(&mut self) -> Option<FindMatch> {
+        let total = self.matches.len();
+        if total == 0 {
+            self.current = None;
+            return None;
+        }
+        let index = match self.current {
+            Some(current) => (current + total - 1) % total,
+            None => total - 1,
+        };
+        self.current = Some(index);
+        self.matches.get(index).copied()
+    }
 }
 
 /// 在文档中执行大小写不敏感的纯文本查找。

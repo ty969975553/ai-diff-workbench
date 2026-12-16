@@ -66,6 +66,14 @@ pub enum GitError {
     /// 长扫描被取消标志中止。
     #[error("Git 操作已取消")]
     Cancelled,
+    /// 执行 `git blame` 失败（git 不可用、文件未被跟踪或命令返回非零）。
+    #[error("git blame `{path}` 失败：{message}")]
+    Blame {
+        /// 被 blame 的仓库相对路径。
+        path: String,
+        /// git 的错误输出或失败原因说明。
+        message: String,
+    },
 }
 
 impl GitError {

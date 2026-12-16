@@ -8,7 +8,8 @@ use rw_git_backend::GitRepo;
 use crate::error::Result;
 
 pub use rw_git_backend::{
-    ChangeKind as GitChangeKind, CommitInfo, HeadInfo as GitHeadInfo, StatusEntry, TreeChange,
+    BlameLine, ChangeKind as GitChangeKind, CommitInfo, FileBlame, HeadInfo as GitHeadInfo,
+    StatusEntry, TreeChange,
 };
 
 /// 用户仓库的只读浏览句柄：提供状态、历史、提交差异与内容读取，不写入用户仓库。
@@ -68,6 +69,16 @@ impl RepoHandle {
     /// 读取任意提交（修订版本语法）中指定路径的 blob 原始字节。
     pub fn read_file_at(&self, commit: &str, path: &str) -> Result<Option<Vec<u8>>> {
         Ok(self.repo.read_file_at(commit, path)?)
+    }
+
+    /// 列出 HEAD 提交树中的全部文件路径（不含目录与子模块），按路径排序（轻量：不读取 blob）。
+    pub fn head_tree_paths(&self, cancel: &AtomicBool) -> Result<Vec<String>> {
+        Ok(self.repo.head_tree_paths(cancel)?)
+    }
+
+    /// 计算文件的逐行 blame（工作区内容，含未提交改动；工作区文件缺失时回退 HEAD 版本）。
+    pub fn blame_file(&self, path: &str, cancel: &AtomicBool) -> Result<FileBlame> {
+        Ok(self.repo.blame_file(path, cancel)?)
     }
 
     /// 列出从 `start`（`None` 表示 HEAD）开始、按时间从新到旧的提交。

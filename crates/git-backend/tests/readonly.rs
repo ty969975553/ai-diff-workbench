@@ -166,6 +166,12 @@ fn every_api_is_read_only_towards_user_repo() {
             repo.compare_commits(&c1, &c2).unwrap(),
             repo.commit_changes(&c2).unwrap()
         );
+        let tree_paths = repo.head_tree_paths(&AtomicBool::new(false)).unwrap();
+        assert!(tree_paths.contains(&"a.txt".to_string()));
+        assert!(!tree_paths.contains(&"new.txt".to_string()));
+        let blame = repo.blame_file("a.txt", &AtomicBool::new(false)).unwrap();
+        assert_eq!(blame.lines.len(), 1);
+        assert_eq!(blame.lines[0].commit, None);
     }
 
     let git_after = fingerprint(&dir.join(".git"), false);

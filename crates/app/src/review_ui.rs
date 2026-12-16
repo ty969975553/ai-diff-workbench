@@ -18,35 +18,6 @@ use crate::workbench::{SessionState, Workbench};
 const MAX_NOTICE_CHARS: usize = 220;
 
 impl Workbench {
-    /// 非会话模式下右侧面板的占位提示（保持三栏宽度状态在应用会话内稳定）。
-    pub(crate) fn render_review_placeholder(&self, palette: UiPalette) -> AnyElement {
-        div()
-            .size_full()
-            .min_w(px(0.0))
-            .min_h(px(0.0))
-            .flex()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .gap(px(6.0))
-            .bg(palette.background)
-            .border_l_1()
-            .border_color(palette.border)
-            .child(
-                div()
-                    .text_size(px(13.0))
-                    .text_color(palette.foreground)
-                    .child("Review 面板"),
-            )
-            .child(
-                div()
-                    .text_size(px(11.0))
-                    .text_color(palette.muted_foreground)
-                    .child("打开或创建 Review 会话后在此显示批注、AI 技术评估与审批"),
-            )
-            .into_any_element()
-    }
-
     /// 渲染右侧 Review 面板列（会话模式下显示）。
     pub(crate) fn render_review_column(
         &self,

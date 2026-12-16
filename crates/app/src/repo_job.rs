@@ -7,8 +7,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use rw_diff_engine::{DiffOptions, FileStatus};
-use rw_service::{CommitInfo, GitHeadInfo, RepoHandle, ReviewService, StatusEntry, TreeChange};
+use rw_diff_engine::{DiffOptions, FileStatus, LoadError, MAX_FILE_BYTES, TextDocument};
+use rw_service::{
+    CommitInfo, FileBlame, GitHeadInfo, RepoHandle, ReviewService, StatusEntry, TreeChange,
+};
 
 use crate::diff_job::{JobError, PreparedDiff, prepare_from_bytes};
 use crate::repo_model::DiffTarget;
@@ -27,6 +29,8 @@ pub(crate) struct RepoSnapshot {
     pub status: Vec<StatusEntry>,
     /// 提交日志（最新在前）。
     pub log: Vec<CommitInfo>,
+    /// HEAD 树中的全部文件路径（排序，Files 标签页文件树用）。
+    pub head_paths: Vec<String>,
 }
 
 /// 成功打开的仓库及其初始快照。
@@ -130,7 +134,69 @@ pub(crate) fn scan_repo(repo: &RepoHandle, cancel: &AtomicBool) -> Result<RepoSn
     let status = repo.status(cancel).map_err(map_service_error)?;
     check_cancel(cancel)?;
     let log = repo.log(None, LOG_LIMIT).map_err(map_service_error)?;
-    Ok(RepoSnapshot { head, status, log })
+    check_cancel(cancel)?;
+    let head_paths = repo.head_tree_paths(cancel).map_err(map_service_error)?;
+    Ok(RepoSnapshot {
+        head,
+        status,
+        log,
+        head_paths,
+    })
+}
+
+/// Files 标签页：读取到的文件内容。
+pub(crate) struct RepoFileContent {
+    /// 解码后的文本文档。
+    pub document: TextDocument,
+    /// 工作区文件不存在（已删除），内容来自 HEAD。
+    pub from_head: bool,
+}
+
+/// 读取文件用于阅读视图：优先工作区内容（原始字节），工作区缺失（已删除）时回退 HEAD 版本。
+pub(crate) fn read_repo_file(
+    repo: &RepoHandle,
+    path: &str,
+    cancel: &AtomicBool,
+) -> Result<RepoFileContent, JobError> {
+    check_cancel(cancel)?;
+    let (bytes, from_head) = match repo.read_worktree_file(path).map_err(map_service_error)? {
+        Some(bytes) => (bytes, false),
+        None => match repo.read_head_file(path).map_err(map_service_error)? {
+            Some(bytes) => (bytes, true),
+            None => {
+                return Err(JobError::Message(format!(
+                    "无法读取文件：{path}（工作区与 HEAD 均不存在）"
+                )));
+            }
+        },
+    };
+    check_cancel(cancel)?;
+    if bytes.len() as u64 > MAX_FILE_BYTES {
+        return Err(JobError::Message(format!(
+            "文件过大（{} 字节，超过上限 {MAX_FILE_BYTES} 字节）",
+            bytes.len()
+        )));
+    }
+    match TextDocument::from_bytes(&bytes) {
+        Ok(document) => Ok(RepoFileContent {
+            document,
+            from_head,
+        }),
+        Err(LoadError::Binary { .. }) => Err(JobError::Message(format!(
+            "二进制文件：{path}（不显示文本内容）"
+        ))),
+        Err(error) => Err(JobError::Message(format!("解码失败：{error}"))),
+    }
+}
+
+/// 读取文件的逐行 blame（工作区内容，含未提交改动；工作区文件缺失时回退 HEAD 版本）。
+pub(crate) fn load_blame(
+    repo: &RepoHandle,
+    path: &str,
+    cancel: &AtomicBool,
+) -> Result<FileBlame, JobError> {
+    check_cancel(cancel)?;
+    repo.blame_file(path, cancel).map_err(map_service_error)
 }
 
 /// 读取某个提交相对其父提交的文件变更列表。

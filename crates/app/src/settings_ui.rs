@@ -137,6 +137,8 @@ impl Workbench {
         let applied = self
             .diff_view
             .update(cx, |view, cx| view.set_font_family(family, cx));
+        self.file_view
+            .update(cx, |view, cx| view.set_font_family(&applied, cx));
         if self.settings.editor_font_family == applied {
             return;
         }
@@ -153,6 +155,9 @@ impl Workbench {
     pub(crate) fn adjust_editor_font_size(&mut self, delta: f32, cx: &mut Context<Self>) {
         let size = self.settings.adjust_font_size(delta);
         self.diff_view.update(cx, |view, cx| {
+            view.set_font_size(size, cx);
+        });
+        self.file_view.update(cx, |view, cx| {
             view.set_font_size(size, cx);
         });
         self.persist_settings(cx);
@@ -175,6 +180,10 @@ impl Workbench {
         apply_theme_preferences(&self.settings, Some(window), cx);
         let family = self.settings.editor_font_family.clone();
         self.diff_view.update(cx, |view, cx| {
+            view.set_font_family(&family, cx);
+            view.set_font_size(DEFAULT_FONT_SIZE_PX, cx);
+        });
+        self.file_view.update(cx, |view, cx| {
             view.set_font_family(&family, cx);
             view.set_font_size(DEFAULT_FONT_SIZE_PX, cx);
         });

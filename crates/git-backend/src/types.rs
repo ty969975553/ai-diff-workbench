@@ -111,3 +111,29 @@ pub struct TreeChange {
     /// 新版本 blob 对象 ID（十六进制）；删除时 `None`。
     pub new_blob: Option<String>,
 }
+
+/// 单行 blame 归属（逐行）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BlameLine {
+    /// 行号（1 开始，对应被 blame 的内容）。
+    pub line: u32,
+    /// 引入该行的提交完整十六进制 ID；未提交的本地改动为 `None`。
+    pub commit: Option<String>,
+    /// 缩写提交 ID（未提交为空字符串）。
+    pub short_commit: String,
+    /// 作者名。
+    pub author: String,
+    /// 作者时间（Unix 秒）。
+    pub author_time: i64,
+    /// 提交摘要（未提交时由界面忽略）。
+    pub summary: String,
+}
+
+/// 一个文件的逐行 blame 结果。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileBlame {
+    /// 仓库相对路径（`/` 分隔）。
+    pub path: String,
+    /// 逐行归属，按行号升序（1 开始）。
+    pub lines: Vec<BlameLine>,
+}

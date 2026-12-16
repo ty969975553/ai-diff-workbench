@@ -6,18 +6,19 @@
 use gpui::{
     AnyElement, App, ClickEvent, Context, ElementId, FontWeight, Hsla, InteractiveElement as _,
     IntoElement, KeyDownEvent, ParentElement as _, Render, SharedString,
-    StatefulInteractiveElement as _, Styled as _, WeakEntity, Window, div, px,
+    StatefulInteractiveElement as _, Styled as _, WeakEntity, Window, div, px, uniform_list,
 };
+use gpui_kit::component::input::Input;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel};
 use gpui_kit::component::status_bar::StatusBar;
 use gpui_kit::component::{ActiveTheme as _, StyledExt as _, Theme, TitleBar, h_flex};
 
 use crate::cli::APP_NAME;
 use crate::repo_model::{
-    CompareScope, LeftSelection, LeftTab, StatusFile, StatusGroup, badge_for_kind,
+    CompareScope, FileTreeRow, LeftSelection, LeftTab, StatusFile, StatusGroup, badge_for_kind,
 };
 use crate::status::{self, StatusBarData};
-use crate::workbench::{PickSlot, RepoState, Workbench, Workspace};
+use crate::workbench::{FileViewMode, PickSlot, RepoState, Workbench, Workspace};
 use rw_service::{CommitInfo, TreeChange};
 
 /// 从 GPUI Kit 深色主题派生的界面颜色（`Copy`，便于渲染闭包捕获）。
@@ -647,6 +648,7 @@ impl Workbench {
                 let tabs = self.render_repo_tabs(state, palette, cx);
                 let body = match state.tab {
                     LeftTab::Changes => self.render_changes_tab(state, palette, cx),
+                    LeftTab::Files => self.render_files_tab(state, palette, cx),
                     LeftTab::History => self.render_history_tab(state, palette, cx),
                 };
                 panel.child(tabs).child(body)
@@ -706,6 +708,15 @@ impl Workbench {
                 palette,
                 cx,
                 |this, cx| this.switch_tab(LeftTab::Changes, cx),
+            ))
+            .child(toolbar_button(
+                "repo-tab-files",
+                format!("{} {}", LeftTab::Files.label(), state.file_entries.len()),
+                state.tab == LeftTab::Files,
+                true,
+                palette,
+                cx,
+                |this, cx| this.switch_tab(LeftTab::Files, cx),
             ))
             .child(toolbar_button(
                 "repo-tab-history",
@@ -1223,6 +1234,9 @@ impl Workbench {
     fn render_center(&self, palette: UiPalette, cx: &mut Context<Self>) -> AnyElement {
         match &self.workspace {
             Workspace::Welcome => self.render_welcome(palette, cx),
+            Workspace::Repo(state) if state.tab == LeftTab::Files && state.open_file.is_some() => {
+                self.render_file_reader(state, palette, cx)
+            }
             Workspace::Compare(_) | Workspace::Repo(_) | Workspace::Session(_) => {
                 if self.current.is_some() {
                     crate::frame_stats::note_diff_rendered();
@@ -1338,37 +1352,44 @@ impl Render for Workbench {
                 .child(center)
         } else {
             let left_panel = self.render_left_panel(cx);
-            let right_panel = match &self.workspace {
-                Workspace::Session(state) => self.render_review_column(state, palette, cx),
-                _ => self.render_review_placeholder(palette),
-            };
             let left_visible = !self.left_collapsed;
             let right_visible = self.review_panel_visible;
-            div().flex_1().min_h(px(0.0)).min_w(px(0.0)).w_full().child(
-                h_resizable("workbench-main-split")
-                    .with_state(&self.split_state)
-                    .child(
-                        resizable_panel()
-                            .size(px(300.0))
-                            .size_range(px(220.0)..px(640.0))
-                            .fixed()
-                            .visible(left_visible)
-                            .child(left_panel),
-                    )
-                    .child(
-                        resizable_panel()
-                            .size_range(px(320.0)..px(2000.0))
-                            .child(center),
-                    )
-                    .child(
+            // 右侧 Review 面板只在会话模式存在；比较 / 仓库模式让 Diff / 阅读区占满宽度。
+            let split = h_resizable("workbench-main-split")
+                .with_state(&self.split_state)
+                .child(
+                    resizable_panel()
+                        .size(px(300.0))
+                        .size_range(px(220.0)..px(640.0))
+                        .fixed()
+                        .visible(left_visible)
+                        .child(left_panel),
+                )
+                .child(
+                    resizable_panel()
+                        .size_range(px(320.0)..px(2000.0))
+                        .child(center),
+                );
+            let split = match &self.workspace {
+                Workspace::Session(state) => {
+                    let right_panel = self.render_review_column(state, palette, cx);
+                    split.child(
                         resizable_panel()
                             .size(px(440.0))
                             .size_range(px(360.0)..px(760.0))
                             .fixed()
                             .visible(right_visible)
                             .child(right_panel),
-                    ),
-            )
+                    )
+                }
+                _ => split,
+            };
+            div()
+                .flex_1()
+                .min_h(px(0.0))
+                .min_w(px(0.0))
+                .w_full()
+                .child(split)
         };
         let input_bar = self.input_bar.render(cx);
         let status_bar = self.render_status_bar(scale, cx);
@@ -1446,4 +1467,319 @@ impl Workbench {
         }
         self.render_import_result_dialog(palette, cx)
     }
+}
+
+impl Workbench {
+    // ---- Files 标签页（仓库文件树 + 阅读 / Blame） ----------------------------
+
+    fn render_files_tab(
+        &self,
+        state: &RepoState,
+        palette: UiPalette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let rows = self.visible_file_rows();
+        let mut column = div()
+            .id("files-tab")
+            .flex_1()
+            .min_h(px(0.0))
+            .flex()
+            .flex_col();
+        column = column.child(
+            div()
+                .flex_none()
+                .px(px(8.0))
+                .py(px(6.0))
+                .child(Input::new(&self.file_filter_input).w_full().h(px(26.0))),
+        );
+        if state.file_entries.is_empty() {
+            return column
+                .child(note_text("仓库中没有可列出的文件", palette))
+                .into_any_element();
+        }
+        if rows.is_empty() {
+            return column
+                .child(note_text("没有匹配的文件", palette))
+                .into_any_element();
+        }
+        let row_count = rows.len();
+        let processor = cx.processor(
+            move |this: &mut Self,
+                  range: std::ops::Range<usize>,
+                  _window: &mut Window,
+                  cx: &mut Context<Self>| {
+                let open_path = match &this.workspace {
+                    Workspace::Repo(state) => {
+                        state.open_file.as_ref().map(|open| open.path.clone())
+                    }
+                    _ => None,
+                };
+                range
+                    .map(|index| {
+                        let row = &rows[index];
+                        this.render_file_tree_row(row, index, open_path.as_deref(), palette, cx)
+                    })
+                    .collect::<Vec<_>>()
+            },
+        );
+        column
+            .child(
+                uniform_list("file-tree-list", row_count, processor)
+                    .track_scroll(&self.file_tree_scroll)
+                    .flex_1()
+                    .min_h(px(0.0)),
+            )
+            .into_any_element()
+    }
+
+    #[allow(clippy::too_many_lines)]
+    fn render_file_tree_row(
+        &self,
+        row: &FileTreeRow,
+        row_index: usize,
+        open_path: Option<&str>,
+        palette: UiPalette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        match row {
+            FileTreeRow::Dir {
+                path,
+                name,
+                depth,
+                collapsed,
+                badge,
+            } => {
+                let path_for_click = path.clone();
+                let chevron = if *collapsed { "▸" } else { "▾" };
+                let mut el = div()
+                    .id(("file-tree-dir", row_index))
+                    .w_full()
+                    .h(px(24.0))
+                    .flex()
+                    .items_center()
+                    .gap(px(4.0))
+                    .pl(px(8.0 + *depth as f32 * 12.0))
+                    .pr(px(10.0))
+                    .cursor_pointer()
+                    .hover(move |style| style.bg(palette.list_hover))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                        cx.stop_propagation();
+                        this.on_file_tree_dir_clicked(path_for_click.clone(), cx);
+                    }))
+                    .child(
+                        div()
+                            .flex_none()
+                            .w(px(10.0))
+                            .text_size(px(10.0))
+                            .text_color(palette.muted_foreground)
+                            .child(chevron),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .truncate()
+                            .text_size(px(12.0))
+                            .text_color(palette.foreground)
+                            .child(name.clone()),
+                    );
+                if let Some(badge) = badge {
+                    el = el.child(tree_badge(badge, palette));
+                }
+                el.into_any_element()
+            }
+            FileTreeRow::File {
+                path,
+                name,
+                depth,
+                badge,
+            } => {
+                let path_for_click = path.clone();
+                let selected = open_path == Some(path.as_str());
+                let bg = if selected {
+                    palette.blue.opacity(0.22)
+                } else {
+                    palette.sidebar
+                };
+                let hover_bg = if selected {
+                    palette.blue.opacity(0.34)
+                } else {
+                    palette.list_hover
+                };
+                let name_color = palette.foreground.opacity(0.86);
+                let mut el = div()
+                    .id(("file-tree-file", row_index))
+                    .w_full()
+                    .h(px(24.0))
+                    .flex()
+                    .items_center()
+                    .gap(px(4.0))
+                    .pl(px(8.0 + *depth as f32 * 12.0 + 14.0))
+                    .pr(px(10.0))
+                    .bg(bg)
+                    .cursor_pointer()
+                    .hover(move |style| style.bg(hover_bg))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                        cx.stop_propagation();
+                        this.on_file_tree_file_clicked(path_for_click.clone(), cx);
+                    }))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .truncate()
+                            .text_size(px(12.0))
+                            .text_color(name_color)
+                            .child(name.clone()),
+                    );
+                if let Some(badge) = badge {
+                    el = el.child(tree_badge(badge, palette));
+                }
+                el.into_any_element()
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_lines)]
+    fn render_file_reader(
+        &self,
+        state: &RepoState,
+        palette: UiPalette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let Some(open) = state.open_file.as_ref() else {
+            return div().size_full().into_any_element();
+        };
+        let doc_meta = self
+            .file_view
+            .read(cx)
+            .document()
+            .map(|doc| {
+                format!(
+                    "{} · {} 行",
+                    status::side_meta_text(false, doc),
+                    doc.line_count()
+                )
+            })
+            .unwrap_or_default();
+        let badge = state.file_badge(&open.path);
+        let mut header = h_flex()
+            .h(px(36.0))
+            .w_full()
+            .flex_none()
+            .px(px(12.0))
+            .gap(px(8.0))
+            .items_center()
+            .bg(palette.title_bar)
+            .border_b_1()
+            .border_color(palette.border)
+            .child(
+                div()
+                    .flex_none()
+                    .max_w(px(430.0))
+                    .truncate()
+                    .text_size(px(12.5))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(palette.foreground)
+                    .child(open.path.clone()),
+            );
+        if let Some(badge) = badge {
+            header = header.child(tree_badge(badge, palette));
+        }
+        if !doc_meta.is_empty() {
+            header = header.child(
+                div()
+                    .flex_none()
+                    .text_size(px(10.5))
+                    .text_color(palette.muted_foreground)
+                    .child(doc_meta),
+            );
+        }
+        if open.from_head {
+            header = header.child(
+                div()
+                    .flex_none()
+                    .text_size(px(10.5))
+                    .text_color(palette.yellow)
+                    .child("工作区已删除，显示 HEAD 版本"),
+            );
+        }
+        header = header
+            .child(div().flex_1())
+            .child(toolbar_button(
+                "file-mode-read",
+                FileViewMode::Read.label(),
+                open.mode == FileViewMode::Read,
+                true,
+                palette,
+                cx,
+                |this, cx| this.set_open_file_mode(FileViewMode::Read, cx),
+            ))
+            .child(toolbar_button(
+                "file-mode-blame",
+                FileViewMode::Blame.label(),
+                open.mode == FileViewMode::Blame,
+                true,
+                palette,
+                cx,
+                |this, cx| this.set_open_file_mode(FileViewMode::Blame, cx),
+            ));
+        if badge.is_some() {
+            header = header.child(toolbar_button(
+                "file-open-diff",
+                "查看差异",
+                false,
+                true,
+                palette,
+                cx,
+                |this, cx| this.open_diff_for_open_file(cx),
+            ));
+        }
+        header = header.child(toolbar_button(
+            "file-close",
+            "关闭",
+            false,
+            true,
+            palette,
+            cx,
+            |this, cx| this.close_open_file(cx),
+        ));
+        div()
+            .size_full()
+            .min_w(px(0.0))
+            .min_h(px(0.0))
+            .flex()
+            .flex_col()
+            .child(header.into_any_element())
+            .child(
+                div()
+                    .flex_1()
+                    .min_h(px(0.0))
+                    .min_w(px(0.0))
+                    .child(self.file_view.clone()),
+            )
+            .into_any_element()
+    }
+}
+
+/// 文件树变更徽标（`A` 绿 / `M` 黄 / `D` 红 / `R` 蓝 / `U` 红 / `?` 蓝）。
+fn tree_badge(badge: &'static str, palette: UiPalette) -> AnyElement {
+    let color = match badge {
+        "A" => palette.green,
+        "M" => palette.yellow,
+        "D" | "U" => palette.red,
+        "R" | "?" => palette.blue,
+        _ => palette.muted_foreground,
+    };
+    div()
+        .flex_none()
+        .w(px(14.0))
+        .flex()
+        .justify_end()
+        .text_size(px(10.0))
+        .line_height(px(16.0))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(color)
+        .child(badge.to_string())
+        .into_any_element()
 }

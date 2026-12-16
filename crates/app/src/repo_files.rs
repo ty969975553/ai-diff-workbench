@@ -1,0 +1,603 @@
+//! Files 标签页与单文件阅读 / Blame 的交互逻辑：
+//! 文件树点击（目录折叠 / 打开文件）、阅读内容后台装载、Blame 后台装载、筛选输入与视口语法请求。
+
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+
+use gpui::{AppContext as _, Context};
+use rw_service::FileBlame;
+use rw_ui_diff::{BlameRow, DiffSide, FileSyntaxRangeRequested};
+
+use crate::diff_job::JobError;
+use crate::repo_job::{self, RepoFileContent};
+use crate::repo_model::{FileTreeRow, LeftTab, StatusFile, StatusGroup};
+use crate::settings::{SYNTAX_THEME_DARK, SYNTAX_THEME_LIGHT, ThemePreference};
+use crate::workbench::{FileViewMode, OpenFileState, Workbench, Workspace};
+
+impl Workbench {
+    /// 当前是否处于「文件」标签页的单文件阅读视图。
+    pub(crate) fn reader_active(&self) -> bool {
+        match &self.workspace {
+            Workspace::Repo(state) => state.tab == LeftTab::Files && state.open_file.is_some(),
+            _ => false,
+        }
+    }
+
+    /// 当前可见的文件树行（折叠 / 筛选后）；渲染与「筛选回车打开首个文件」共用。
+    pub(crate) fn visible_file_rows(&self) -> Vec<FileTreeRow> {
+        match &self.workspace {
+            Workspace::Repo(state) => crate::repo_model::flatten_file_tree(
+                &state.file_tree,
+                &state.expanded_dirs,
+                &state.file_filter,
+            ),
+            _ => Vec::new(),
+        }
+    }
+
+    /// 切换文件树中目录的展开状态（默认全部折叠）。
+    pub(crate) fn on_file_tree_dir_clicked(&mut self, path: String, cx: &mut Context<Self>) {
+        let expanded = if let Workspace::Repo(state) = &mut self.workspace {
+            if state.expanded_dirs.remove(&path) {
+                false
+            } else {
+                state.expanded_dirs.insert(path.clone());
+                true
+            }
+        } else {
+            return;
+        };
+        tracing::info!(target: "workbench", "file tree dir toggled: path={path} expanded={expanded}");
+        cx.notify();
+    }
+
+    /// 点击文件树中的文件：打开阅读视图（沿用当前阅读 / Blame 模式）。
+    pub(crate) fn on_file_tree_file_clicked(&mut self, path: String, cx: &mut Context<Self>) {
+        let mode = match &self.workspace {
+            Workspace::Repo(state) => state
+                .open_file
+                .as_ref()
+                .map_or(FileViewMode::Read, |open| open.mode),
+            _ => return,
+        };
+        self.open_repo_file(path, mode, cx);
+    }
+
+    /// 打开仓库文件：切到文件标签页并在后台读取内容（优先工作区，缺失回退 HEAD）。
+    pub(crate) fn open_repo_file(
+        &mut self,
+        path: String,
+        mode: FileViewMode,
+        cx: &mut Context<Self>,
+    ) {
+        let repo = match &mut self.workspace {
+            Workspace::Repo(state) => {
+                state.tab = LeftTab::Files;
+                state.open_file = Some(OpenFileState {
+                    path: path.clone(),
+                    mode,
+                    from_head: false,
+                    error: None,
+                });
+                state.repo.clone()
+            }
+            _ => return,
+        };
+        // 取消上一份文件的读取与 Blame。
+        self.next_blame_generation();
+        let generation = self.next_file_generation();
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.file_cancel = Some(cancel.clone());
+        self.file_view.update(cx, |view, cx| {
+            view.set_show_blame(mode == FileViewMode::Blame, cx);
+            view.set_error(format!("正在加载 {path}…"), cx);
+        });
+        self.set_task("读取文件…", cx);
+        self.set_status(format!("正在打开文件 {path}…"), false, cx);
+        tracing::info!(
+            target: "workbench",
+            "file open started: gen={generation} path={path} mode={}",
+            mode.label()
+        );
+        let path_for_job = path.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(
+                    async move { repo_job::read_repo_file(&repo, &path_for_job, &cancel) },
+                )
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.on_repo_file_loaded(generation, path, result, cx);
+            });
+        })
+        .detach();
+    }
+
+    /// 文件读取完成：注入阅读视图；Blame 模式下随即开始加载 Blame。
+    fn on_repo_file_loaded(
+        &mut self,
+        generation: u64,
+        path: String,
+        result: Result<RepoFileContent, JobError>,
+        cx: &mut Context<Self>,
+    ) {
+        if generation != self.file_generation {
+            tracing::info!(
+                target: "workbench",
+                "file open result dropped (stale generation): gen={generation} current={}",
+                self.file_generation
+            );
+            return;
+        }
+        self.file_cancel = None;
+        let still_open = matches!(
+            &self.workspace,
+            Workspace::Repo(state)
+                if state.open_file.as_ref().is_some_and(|open| open.path == path)
+        );
+        if !still_open {
+            return;
+        }
+        match result {
+            Ok(content) => {
+                let from_head = content.from_head;
+                self.file_view.update(cx, |view, cx| {
+                    view.set_file(Arc::new(content.document), path.clone(), path.clone(), cx);
+                });
+                if let Workspace::Repo(state) = &mut self.workspace
+                    && let Some(open) = state.open_file.as_mut()
+                {
+                    open.from_head = from_head;
+                    open.error = None;
+                }
+                self.set_task("空闲", cx);
+                if from_head {
+                    self.set_status(
+                        format!("已打开 {path}（工作区文件不存在，显示 HEAD 版本）"),
+                        false,
+                        cx,
+                    );
+                } else {
+                    self.set_status(format!("已打开 {path}"), false, cx);
+                }
+                tracing::info!(target: "workbench", "file opened: path={path} from_head={from_head}");
+                self.ensure_blame_if_needed(cx);
+            }
+            Err(JobError::Cancelled) => {}
+            Err(JobError::Message(message)) => {
+                if let Workspace::Repo(state) = &mut self.workspace
+                    && let Some(open) = state.open_file.as_mut()
+                {
+                    open.error = Some(message.clone());
+                    open.from_head = false;
+                }
+                self.file_view.update(cx, |view, cx| {
+                    view.set_error(message.clone(), cx);
+                });
+                self.set_task("空闲", cx);
+                self.set_status(format!("打开文件失败：{message}"), true, cx);
+                tracing::warn!(target: "workbench", "file open failed: path={path} error={message}");
+            }
+        }
+    }
+
+    /// 切换阅读视图模式（阅读 / Blame）；进入 Blame 时按需加载 Blame。
+    pub(crate) fn set_open_file_mode(&mut self, mode: FileViewMode, cx: &mut Context<Self>) {
+        let Some((path, current)) = (match &self.workspace {
+            Workspace::Repo(state) => state
+                .open_file
+                .as_ref()
+                .map(|open| (open.path.clone(), open.mode)),
+            _ => None,
+        }) else {
+            return;
+        };
+        if current == mode {
+            return;
+        }
+        if let Workspace::Repo(state) = &mut self.workspace
+            && let Some(open) = state.open_file.as_mut()
+        {
+            open.mode = mode;
+        }
+        self.file_view.update(cx, |view, cx| {
+            view.set_show_blame(mode == FileViewMode::Blame, cx);
+        });
+        tracing::info!(
+            target: "workbench",
+            "file view mode changed: path={path} mode={}",
+            mode.label()
+        );
+        if mode == FileViewMode::Blame {
+            self.start_blame_load(path, cx);
+        }
+        cx.notify();
+    }
+
+    /// 关闭当前打开的阅读文件（连同取消在途读取 / Blame）。
+    pub(crate) fn close_open_file(&mut self, cx: &mut Context<Self>) {
+        if let Workspace::Repo(state) = &mut self.workspace {
+            state.open_file = None;
+        }
+        self.next_file_generation();
+        self.next_blame_generation();
+        self.file_cancel = None;
+        self.blame_cancel = None;
+        self.file_view.update(cx, |view, cx| view.clear(cx));
+        tracing::info!(target: "workbench", "file view closed");
+        cx.notify();
+    }
+
+    /// 为当前阅读文件打开对应差异（切到「更改」标签页并打开差异）。
+    pub(crate) fn open_diff_for_open_file(&mut self, cx: &mut Context<Self>) {
+        let Some(path) = (match &self.workspace {
+            Workspace::Repo(state) => state.open_file.as_ref().map(|open| open.path.clone()),
+            _ => None,
+        }) else {
+            return;
+        };
+        let file = match &self.workspace {
+            Workspace::Repo(state) => find_status_file(&state.groups, &path),
+            _ => None,
+        };
+        match file {
+            Some(file) => self.on_change_file_clicked(file, cx),
+            None => {
+                self.set_status(format!("{path} 没有已记录的变更，无法打开差异"), true, cx);
+            }
+        }
+    }
+
+    // ---- Blame -------------------------------------------------------------
+
+    /// 文件读取完成后：若当前为 Blame 模式且尚未加载 Blame，则开始加载。
+    fn ensure_blame_if_needed(&mut self, cx: &mut Context<Self>) {
+        let Some((path, mode)) = (match &self.workspace {
+            Workspace::Repo(state) => state
+                .open_file
+                .as_ref()
+                .map(|open| (open.path.clone(), open.mode)),
+            _ => None,
+        }) else {
+            return;
+        };
+        if mode == FileViewMode::Blame && self.file_view.read(cx).is_ready() {
+            self.start_blame_load(path, cx);
+        }
+    }
+
+    fn start_blame_load(&mut self, path: String, cx: &mut Context<Self>) {
+        let repo = match &self.workspace {
+            Workspace::Repo(state) => state.repo.clone(),
+            _ => return,
+        };
+        if !self.file_view.read(cx).is_ready() {
+            return;
+        }
+        let generation = self.next_blame_generation();
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.blame_cancel = Some(cancel.clone());
+        self.file_view
+            .update(cx, |view, cx| view.set_blame_loading(cx));
+        self.set_task("计算 Blame…", cx);
+        tracing::info!(target: "workbench", "blame load started: gen={generation} path={path}");
+        let path_for_job = path.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(
+                    async move { repo_job::load_blame(&repo, &path_for_job, &cancel) },
+                )
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.on_blame_loaded(generation, path, result, cx);
+            });
+        })
+        .detach();
+    }
+
+    fn on_blame_loaded(
+        &mut self,
+        generation: u64,
+        path: String,
+        result: Result<FileBlame, JobError>,
+        cx: &mut Context<Self>,
+    ) {
+        if generation != self.blame_generation {
+            tracing::info!(
+                target: "workbench",
+                "blame result dropped (stale generation): gen={generation} current={}",
+                self.blame_generation
+            );
+            return;
+        }
+        self.blame_cancel = None;
+        let still_blame = matches!(
+            &self.workspace,
+            Workspace::Repo(state)
+                if state.open_file.as_ref().is_some_and(|open| open.path == path && open.mode == FileViewMode::Blame)
+        );
+        if !still_blame {
+            return;
+        }
+        self.set_task("空闲", cx);
+        match result {
+            Ok(blame) => {
+                let count = blame.lines.len();
+                let rows = blame_rows_from_service(&blame);
+                self.file_view
+                    .update(cx, |view, cx| view.set_blame(rows, cx));
+                self.set_status(format!("已加载 Blame：{path}（{count} 行）"), false, cx);
+                tracing::info!(target: "workbench", "blame loaded: path={path} lines={count}");
+            }
+            Err(JobError::Cancelled) => {}
+            Err(JobError::Message(message)) => {
+                self.file_view.update(cx, |view, cx| {
+                    view.set_blame_error(message.clone(), cx);
+                });
+                self.set_status(format!("Blame 失败：{message}"), true, cx);
+                tracing::warn!(target: "workbench", "blame failed: path={path} error={message}");
+            }
+        }
+    }
+
+    // ---- 筛选输入 -----------------------------------------------------------
+
+    /// 文件筛选输入框内容变化：更新筛选文本并重绘树。
+    pub(crate) fn on_file_filter_changed(&mut self, cx: &mut Context<Self>) {
+        if !matches!(self.workspace, Workspace::Repo(_)) {
+            return;
+        }
+        let text = self.file_filter_input.read(cx).value().to_string();
+        if let Workspace::Repo(state) = &mut self.workspace
+            && state.file_filter != text
+        {
+            state.file_filter = text;
+            cx.notify();
+        }
+    }
+
+    /// 筛选输入框按 Enter：打开筛选结果中的第一个文件（快速打开）。
+    pub(crate) fn on_file_filter_enter(&mut self, cx: &mut Context<Self>) {
+        let first = self
+            .visible_file_rows()
+            .into_iter()
+            .find_map(|row| match row {
+                FileTreeRow::File { path, .. } => Some(path),
+                FileTreeRow::Dir { .. } => None,
+            });
+        match first {
+            Some(path) => {
+                let mode = match &self.workspace {
+                    Workspace::Repo(state) => state
+                        .open_file
+                        .as_ref()
+                        .map_or(FileViewMode::Read, |open| open.mode),
+                    _ => FileViewMode::Read,
+                };
+                self.open_repo_file(path, mode, cx);
+            }
+            None => self.set_status("筛选条件下没有匹配的文件", true, cx),
+        }
+    }
+
+    // ---- 阅读视图查找 ---------------------------------------------------------
+
+    /// 在当前阅读视图中执行查找（`forward` 为真取下一个，否则上一个）。
+    pub(crate) fn run_file_find(&mut self, query: &str, forward: bool, cx: &mut Context<Self>) {
+        if !self.file_view.read(cx).is_ready() {
+            self.set_status("当前没有打开的文件", true, cx);
+            return;
+        }
+        let same_query = self.file_view.read(cx).find_query() == query;
+        if !same_query {
+            self.file_view
+                .update(cx, |view, cx| view.set_query(query, cx));
+        }
+        let hit = self.file_view.update(cx, |view, cx| {
+            if forward {
+                view.find_next(cx)
+            } else {
+                view.find_previous(cx)
+            }
+        });
+        let (current, total) = {
+            let find = self.file_view.read(cx).find();
+            (find.current_index(), find.total())
+        };
+        match (hit, current, total) {
+            (Some(_), Some(index), total) if total > 0 => {
+                let position = index + 1;
+                tracing::info!(
+                    target: "workbench",
+                    "file find match: query={query:?} position={position}/{total} forward={forward} query_changed={}",
+                    !same_query
+                );
+                self.set_status(
+                    crate::status::find_progress_text(query, position, total),
+                    false,
+                    cx,
+                );
+            }
+            _ => {
+                tracing::info!(
+                    target: "workbench",
+                    "file find no match: query={query:?} total={total} forward={forward}"
+                );
+                self.set_status(crate::status::find_missing_text(query), true, cx);
+            }
+        }
+    }
+
+    // ---- 视口懒语法高亮（阅读视图） ------------------------------------------
+
+    /// `FileView` 请求一段连续行的语法高亮：在后台用 `IncrementalHighlighter` 计算后回传。
+    pub(crate) fn on_file_syntax_range_requested(
+        &mut self,
+        event: &FileSyntaxRangeRequested,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(document) = self.file_view.read(cx).document().cloned() else {
+            return;
+        };
+        let path = self.file_view.read(cx).path().to_string();
+        if path.is_empty() {
+            return;
+        }
+        let theme = match self.settings.theme {
+            ThemePreference::Dark => SYNTAX_THEME_DARK,
+            ThemePreference::Light => SYNTAX_THEME_LIGHT,
+        };
+        let slot = self.active_syntax_slot();
+        let cache = self.file_syntax_cache.clone();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let epoch = self.file_generation;
+        let start = event.start_line;
+        let end = event.end_line;
+        tracing::debug!(
+            target: "workbench",
+            "file syntax range requested: lines={start}..{end} path={path}"
+        );
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move {
+                    crate::syntax_job::highlight_range(crate::syntax_job::RangeRequest {
+                        slot: &slot,
+                        cache: &cache,
+                        side: DiffSide::Right,
+                        theme,
+                        path: &path,
+                        document: &document,
+                        start_line: start,
+                        end_line: end,
+                        cancel: &cancel,
+                    })
+                })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                if this.file_generation != epoch {
+                    return;
+                }
+                match result {
+                    Ok(spans) => {
+                        this.file_view.update(cx, |view, cx| {
+                            view.set_syntax_spans(start, spans, cx);
+                        });
+                    }
+                    Err(rw_diff_engine::SyntaxError::Cancelled) => {}
+                    Err(error) => {
+                        tracing::warn!(
+                            target: "workbench",
+                            "file syntax range highlight failed: lines={start}..{end} {error}"
+                        );
+                    }
+                }
+            });
+        })
+        .detach();
+    }
+}
+
+/// 把 `rw-service` 的逐行 blame 转换为阅读视图的行数组（下标 = 行号 - 1）。
+fn blame_rows_from_service(blame: &FileBlame) -> Vec<BlameRow> {
+    let max_line = blame
+        .lines
+        .iter()
+        .map(|line| line.line as usize)
+        .max()
+        .unwrap_or(0);
+    let mut rows = vec![
+        BlameRow {
+            short_commit: "—".to_string(),
+            author: String::new(),
+            author_time: 0,
+            summary: String::new(),
+            uncommitted: false,
+        };
+        max_line
+    ];
+    for line in &blame.lines {
+        let Some(index) = (line.line as usize).checked_sub(1) else {
+            continue;
+        };
+        if index >= rows.len() {
+            continue;
+        }
+        rows[index] = BlameRow {
+            short_commit: line.short_commit.clone(),
+            author: line.author.clone(),
+            author_time: line.author_time,
+            summary: line.summary.clone(),
+            uncommitted: line.commit.is_none(),
+        };
+    }
+    rows
+}
+
+/// 在更改分组中查找某路径对应的状态文件（优先 冲突 > 未跟踪 > 未暂存 > 已暂存）。
+fn find_status_file(groups: &[StatusGroup], path: &str) -> Option<StatusFile> {
+    let priority = |group: crate::repo_model::ChangeGroup| match group {
+        crate::repo_model::ChangeGroup::Conflicted => 0,
+        crate::repo_model::ChangeGroup::Untracked => 1,
+        crate::repo_model::ChangeGroup::Unstaged => 2,
+        crate::repo_model::ChangeGroup::Staged => 3,
+    };
+    groups
+        .iter()
+        .filter_map(|group| {
+            group
+                .files
+                .iter()
+                .find(|file| file.path == path)
+                .map(|file| (priority(group.group), file.clone()))
+        })
+        .min_by_key(|(priority, _)| *priority)
+        .map(|(_, file)| file)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rw_service::BlameLine;
+
+    #[test]
+    fn blame_rows_map_line_numbers_to_zero_based_indices() {
+        let blame = FileBlame {
+            path: "a.rs".to_string(),
+            lines: vec![
+                BlameLine {
+                    line: 1,
+                    commit: Some("1111111111111111111111111111111111111111".into()),
+                    short_commit: "1111111".into(),
+                    author: "A".into(),
+                    author_time: 100,
+                    summary: "one".into(),
+                },
+                BlameLine {
+                    line: 2,
+                    commit: None,
+                    short_commit: String::new(),
+                    author: "Not Committed Yet".into(),
+                    author_time: 200,
+                    summary: "local".into(),
+                },
+                BlameLine {
+                    line: 4,
+                    commit: Some("2222222222222222222222222222222222222222".into()),
+                    short_commit: "2222222".into(),
+                    author: "B".into(),
+                    author_time: 300,
+                    summary: "two".into(),
+                },
+            ],
+        };
+        let rows = blame_rows_from_service(&blame);
+        assert_eq!(rows.len(), 4);
+        assert_eq!(rows[0].short_commit, "1111111");
+        assert!(!rows[0].uncommitted);
+        assert!(rows[1].uncommitted);
+        assert_eq!(rows[1].author, "Not Committed Yet");
+        assert_eq!(rows[2].short_commit, "—");
+        assert_eq!(rows[3].short_commit, "2222222");
+        assert_eq!(rows[3].author_time, 300);
+    }
+}

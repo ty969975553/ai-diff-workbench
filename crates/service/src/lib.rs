@@ -52,7 +52,7 @@ pub use apply::{ApplyOutcome, ApplyPlanPreview, ApplyScope, UndoOutcome};
 pub use approval::ApprovalAction;
 pub use compare::{ChangedKind, ChangedPath, FilePair, Side};
 pub use error::{Result, ServiceError};
-pub use repo::{GitChangeKind, GitHeadInfo, RepoHandle};
+pub use repo::{BlameLine, FileBlame, GitChangeKind, GitHeadInfo, RepoHandle};
 pub use service::{
     HumanIdentity, ProgressCallback, ProgressEvent, RecoveredJournal, RecoveryAction,
     ReviewService, StartupRecoveryReport,

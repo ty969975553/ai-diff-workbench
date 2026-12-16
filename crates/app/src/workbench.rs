@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex};
 
 use gpui::{
     App, AppContext as _, Context, Entity, FocusHandle, KeyBinding, PathPromptOptions,
-    Subscription, Window,
+    Subscription, UniformListScrollHandle, Window,
 };
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::resizable::ResizableState;
@@ -26,7 +26,10 @@ use rw_service::{
     AnnotationId, ChangedPath, CommitInfo, GitHeadInfo, RepoHandle, ReviewService, ReviewSession,
     TreeChange, ValidationIssue, Version, VersionId, VersionParent,
 };
-use rw_ui_diff::{DiffSide, DiffView, DiffViewEvent, HunkDecision, SyntaxRangeRequested};
+use rw_ui_diff::{
+    DiffSide, DiffView, DiffViewEvent, FileSyntaxRangeRequested, FileView, HunkDecision,
+    SyntaxRangeRequested,
+};
 use rw_ui_review::{ReviewPanel, ReviewPanelEvent};
 
 use crate::agent_model::{ExportDialogState, ImportResultDialog};
@@ -40,9 +43,9 @@ use crate::diff_job::{
 use crate::input_bar::{InputBar, InputMode};
 use crate::repo_job::{self, RepoSnapshot};
 use crate::repo_model::{
-    CommitRef, CompareScope, ComparisonModel, DiffTarget, LeftSelection, LeftTab, StatusFile,
-    StatusGroup, group_status, target_for_commit_change, target_for_compare_change,
-    target_for_status_file,
+    CommitRef, CompareScope, ComparisonModel, DiffTarget, FileTreeNode, LeftSelection, LeftTab,
+    RepoFileEntry, StatusFile, StatusGroup, build_file_tree, build_repo_file_entries, group_status,
+    target_for_commit_change, target_for_compare_change, target_for_status_file,
 };
 use crate::review_model::ReviewState;
 use crate::samples::{DemoVariant, SampleKind};
@@ -216,9 +219,27 @@ pub(crate) struct RepoState {
     pub selection: Option<LeftSelection>,
     /// 从文件历史点击提交后，待打开的路径。
     pub pending_commit_file: Option<String>,
+    /// Files 标签页：全部文件条目（HEAD 树 + 状态 + 未跟踪）。
+    pub file_entries: Vec<RepoFileEntry>,
+    /// Files 标签页：文件树（目录 + 文件 + 变更徽标）。
+    pub file_tree: Vec<FileTreeNode>,
+    /// Files 标签页：已展开的目录路径（默认全部折叠，大仓库只显示顶层）。
+    pub expanded_dirs: BTreeSet<String>,
+    /// Files 标签页：筛选文本（空 = 不过滤）。
+    pub file_filter: String,
+    /// Files 标签页：当前打开的文件（阅读 / Blame）。
+    pub open_file: Option<OpenFileState>,
 }
 
 impl RepoState {
+    /// Files 标签页：某个路径的变更徽标（未变更 / 未知为 `None`）。
+    pub(crate) fn file_badge(&self, path: &str) -> Option<&'static str> {
+        self.file_entries
+            .binary_search_by(|entry| entry.path.as_str().cmp(path))
+            .ok()
+            .and_then(|index| self.file_entries[index].badge)
+    }
+
     /// 由打开的仓库与初始快照构造状态。
     fn from_snapshot(
         repo: RepoHandle,
@@ -230,6 +251,8 @@ impl RepoState {
             .first()
             .and_then(|group| group.files.first())
             .cloned();
+        let file_entries = build_repo_file_entries(&snapshot.head_paths, &snapshot.status);
+        let file_tree = build_file_tree(&file_entries);
         let state = Self {
             repo,
             project_name,
@@ -247,6 +270,11 @@ impl RepoState {
             file_history: None,
             selection: None,
             pending_commit_file: None,
+            file_entries,
+            file_tree,
+            expanded_dirs: BTreeSet::new(),
+            file_filter: String::new(),
+            open_file: None,
         };
         (state, first_change)
     }
@@ -255,8 +283,42 @@ impl RepoState {
     fn apply_snapshot(&mut self, snapshot: RepoSnapshot) {
         self.head = snapshot.head;
         self.groups = group_status(&snapshot.status);
+        self.file_entries = build_repo_file_entries(&snapshot.head_paths, &snapshot.status);
+        self.file_tree = build_file_tree(&self.file_entries);
         self.log = snapshot.log;
     }
+}
+
+/// 单文件阅读视图模式（Files 标签页）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum FileViewMode {
+    /// 阅读模式（仅代码与行号）。
+    Read,
+    /// Blame 模式（左侧显示逐行提交 / 作者 / 日期）。
+    Blame,
+}
+
+impl FileViewMode {
+    /// 界面按钮标签。
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            FileViewMode::Read => "阅读",
+            FileViewMode::Blame => "Blame",
+        }
+    }
+}
+
+/// Files 标签页当前打开的文件阅读状态。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct OpenFileState {
+    /// 仓库相对路径。
+    pub path: String,
+    /// 阅读 / Blame 模式。
+    pub mode: FileViewMode,
+    /// 文档内容来自 HEAD（工作区文件不存在，如已删除）。
+    pub from_head: bool,
+    /// 读取失败 / 二进制等错误说明。
+    pub error: Option<String>,
 }
 
 /// 历史提交 A / B 槽位。
@@ -425,6 +487,20 @@ pub(crate) struct Workbench {
     pub(crate) focus_handle: FocusHandle,
     pub(crate) panel_focus: FocusHandle,
     pub(crate) diff_view: Entity<DiffView>,
+    /// 单文件阅读视图（Files 标签页点击文件）。
+    pub(crate) file_view: Entity<FileView>,
+    /// Files 标签页筛选输入框。
+    pub(crate) file_filter_input: Entity<InputState>,
+    /// Files 标签页文件树列表的滚动句柄（虚拟化列表跨重绘保持位置）。
+    pub(crate) file_tree_scroll: UniformListScrollHandle,
+    /// 文件阅读内容加载代次与取消标志。
+    pub(crate) file_generation: u64,
+    pub(crate) file_cancel: Option<Arc<AtomicBool>>,
+    /// Blame 加载代次与取消标志。
+    pub(crate) blame_generation: u64,
+    pub(crate) blame_cancel: Option<Arc<AtomicBool>>,
+    /// 阅读视图的增量语法高亮缓存（与 DiffView 的分开，避免互相顶替缓存槽位）。
+    pub(crate) file_syntax_cache: Arc<Mutex<crate::syntax_job::SyntaxCache>>,
     pub(crate) input_bar: InputBar,
     pub(crate) gpu_name: Arc<Mutex<Option<String>>>,
     pub(crate) last_scale_factor: f32,
@@ -499,6 +575,8 @@ fn subscribe_events(
     window: &mut Window,
     cx: &mut Context<Workbench>,
     diff_view: &Entity<DiffView>,
+    file_view: &Entity<FileView>,
+    file_filter_input: &Entity<InputState>,
     review_panel: &Entity<ReviewPanel>,
     input_state: &Entity<InputState>,
     session_title_input: &Entity<InputState>,
@@ -518,6 +596,22 @@ fn subscribe_events(
         &*window,
         |this, _view, event: &SyntaxRangeRequested, _window, cx| {
             this.on_syntax_range_requested(event, cx);
+        },
+    ));
+    subscriptions.push(cx.subscribe_in(
+        file_view,
+        &*window,
+        |this, _view, event: &FileSyntaxRangeRequested, _window, cx| {
+            this.on_file_syntax_range_requested(event, cx);
+        },
+    ));
+    subscriptions.push(cx.subscribe_in(
+        file_filter_input,
+        &*window,
+        |this, _input, event: &InputEvent, _window, cx| match event {
+            InputEvent::Change => this.on_file_filter_changed(cx),
+            InputEvent::PressEnter { .. } => this.on_file_filter_enter(cx),
+            _ => {}
         },
     ));
     subscriptions.push(cx.subscribe_in(
@@ -582,6 +676,13 @@ impl Workbench {
             view.set_font_family(&settings.editor_font_family, cx);
             view.set_font_size(settings.editor_font_size_px, cx);
         });
+        let file_view = cx.new(|cx| FileView::new(window, cx));
+        file_view.update(cx, |view, cx| {
+            view.set_font_family(&settings.editor_font_family, cx);
+            view.set_font_size(settings.editor_font_size_px, cx);
+        });
+        let file_filter_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("筛选文件（回车打开首个）"));
         let input_state =
             cx.new(|cx| InputState::new(window, cx).placeholder(InputMode::Find.placeholder()));
         let session_title_input =
@@ -599,6 +700,8 @@ impl Workbench {
             window,
             cx,
             &diff_view,
+            &file_view,
+            &file_filter_input,
             &review_panel,
             &input_state,
             &session_title_input,
@@ -625,6 +728,14 @@ impl Workbench {
             focus_handle,
             panel_focus,
             diff_view,
+            file_view,
+            file_filter_input,
+            file_tree_scroll: UniformListScrollHandle::new(),
+            file_generation: 0,
+            file_cancel: None,
+            blame_generation: 0,
+            blame_cancel: None,
+            file_syntax_cache: Arc::new(Mutex::new(crate::syntax_job::SyntaxCache::default())),
             input_bar: InputBar::new(input_state),
             gpu_name,
             last_scale_factor: scale,
@@ -741,6 +852,24 @@ impl Workbench {
             ThemePreference::Dark => self.syntax_slot.clone(),
             ThemePreference::Light => self.syntax_slot_light.clone(),
         }
+    }
+
+    /// 取消在途的文件读取并推进代次；返回新代次。
+    pub(crate) fn next_file_generation(&mut self) -> u64 {
+        if let Some(flag) = self.file_cancel.take() {
+            flag.store(true, Ordering::Relaxed);
+        }
+        self.file_generation = self.file_generation.wrapping_add(1);
+        self.file_generation
+    }
+
+    /// 取消在途的 Blame 加载并推进代次；返回新代次。
+    pub(crate) fn next_blame_generation(&mut self) -> u64 {
+        if let Some(flag) = self.blame_cancel.take() {
+            flag.store(true, Ordering::Relaxed);
+        }
+        self.blame_generation = self.blame_generation.wrapping_add(1);
+        self.blame_generation
     }
 
     pub(crate) fn next_repo_generation(&mut self) -> u64 {
@@ -1371,9 +1500,14 @@ impl Workbench {
                 let head_label = head_label(&repo_state.head);
                 self.workspace = Workspace::Repo(Box::new(repo_state));
                 self.cancel_diff_job();
+                self.next_file_generation();
+                self.next_blame_generation();
+                self.file_cancel = None;
+                self.blame_cancel = None;
                 self.decision_memory.clear();
                 self.current = None;
                 self.diff_view.update(cx, |view, cx| view.clear(cx));
+                self.file_view.update(cx, |view, cx| view.clear(cx));
                 self.set_task("空闲", cx);
                 self.set_status(
                     format!(
@@ -1548,6 +1682,12 @@ impl Workbench {
             });
         if let Some(target) = current_repo_target {
             self.open_repo_target(target, cx);
+        }
+        if self.reader_active()
+            && let Workspace::Repo(state) = &self.workspace
+            && let Some(open) = state.open_file.clone()
+        {
+            self.open_repo_file(open.path, open.mode, cx);
         }
     }
 
@@ -2115,6 +2255,7 @@ impl Workbench {
 
     /// 切换左侧面板标签页。
     pub(crate) fn switch_tab(&mut self, tab: LeftTab, cx: &mut Context<Self>) {
+        // 切换标签页不清空阅读视图状态：回到「文件」标签页时恢复上次打开的文件。
         if let Workspace::Repo(state) = &mut self.workspace {
             state.tab = tab;
             cx.notify();
@@ -2150,6 +2291,10 @@ impl Workbench {
 
     /// 在 DiffView 中执行查找（`forward` 为真取下一个，否则上一个）。
     fn run_find(&mut self, query: &str, forward: bool, cx: &mut Context<Self>) {
+        if self.reader_active() {
+            self.run_file_find(query, forward, cx);
+            return;
+        }
         let view = self.diff_view.clone();
         if !view.read(cx).model().is_ready() {
             self.set_status("当前没有打开的 Diff", true, cx);
@@ -2209,6 +2354,9 @@ impl Workbench {
                 return typed;
             }
         }
+        if self.reader_active() {
+            return self.file_view.read(cx).find_query().to_string();
+        }
         self.diff_view.read(cx).model().find_query().to_string()
     }
 
@@ -2230,6 +2378,39 @@ impl Workbench {
             self.set_status("请输入有效的行号（正整数）", true, cx);
             return;
         };
+        if self.reader_active() {
+            let max_line = self.file_view.read(cx).line_count();
+            if max_line == 0 {
+                self.set_status("当前没有打开的文件", true, cx);
+                return;
+            }
+            if line > max_line {
+                tracing::info!(
+                    target: "workbench",
+                    "go-to-line rejected (file view): line={} max={}",
+                    line,
+                    max_line
+                );
+                self.set_status(format!("行号超出范围：当前文件共 {max_line} 行"), true, cx);
+                return;
+            }
+            let Ok(line_number) = u32::try_from(line) else {
+                self.set_status("行号超出范围", true, cx);
+                return;
+            };
+            let moved = self
+                .file_view
+                .update(cx, |view, cx| view.scroll_to_line(line_number, cx));
+            if !moved {
+                self.set_status("无法定位到该行", true, cx);
+                return;
+            }
+            self.input_bar.close();
+            self.file_view.update(cx, |view, cx| view.focus(window, cx));
+            tracing::info!(target: "workbench", "go-to-line (file view): line={line}");
+            self.set_status(status::go_to_line_text(line), false, cx);
+            return;
+        }
         let Some((max_line, side)) = self.current.as_ref().map(|current| {
             let right_lines = current.right.line_count();
             let max_line = if right_lines > 0 {
@@ -2481,8 +2662,13 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.diff_view.update(cx, |view, cx| view.focus(window, cx));
-        tracing::info!(target: "workbench", "focus: diff");
+        if self.reader_active() {
+            self.file_view.update(cx, |view, cx| view.focus(window, cx));
+            tracing::info!(target: "workbench", "focus: file view");
+        } else {
+            self.diff_view.update(cx, |view, cx| view.focus(window, cx));
+            tracing::info!(target: "workbench", "focus: diff");
+        }
         cx.notify();
     }
 
@@ -2572,6 +2758,9 @@ impl Workbench {
             FontOp::Increase => view.increase_font_size(cx),
             FontOp::Decrease => view.decrease_font_size(cx),
             FontOp::Reset => view.reset_font_size(cx),
+        });
+        self.file_view.update(cx, |view, cx| {
+            view.set_font_size(size, cx);
         });
         tracing::info!(
             target: "workbench",

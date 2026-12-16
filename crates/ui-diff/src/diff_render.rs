@@ -900,23 +900,23 @@ fn render_code_cell(
 
 // ---- 文本高亮合成 --------------------------------------------------------
 
-struct HighlightInput<'a> {
-    source: &'a str,
-    syntax: &'a [SyntaxSpan],
-    inline: &'a [InlineChange],
-    find: &'a [(usize, usize, bool)],
-    show_whitespace: bool,
-    rejected: bool,
-    default_color: Hsla,
-    glyph_color: Hsla,
-    inline_bg: Hsla,
-    find_bg: Hsla,
-    find_current_bg: Hsla,
-    find_current_fg: Hsla,
+pub(crate) struct HighlightInput<'a> {
+    pub(crate) source: &'a str,
+    pub(crate) syntax: &'a [SyntaxSpan],
+    pub(crate) inline: &'a [InlineChange],
+    pub(crate) find: &'a [(usize, usize, bool)],
+    pub(crate) show_whitespace: bool,
+    pub(crate) rejected: bool,
+    pub(crate) default_color: Hsla,
+    pub(crate) glyph_color: Hsla,
+    pub(crate) inline_bg: Hsla,
+    pub(crate) find_bg: Hsla,
+    pub(crate) find_current_bg: Hsla,
+    pub(crate) find_current_fg: Hsla,
 }
 
 /// 把源行文本转换为显示文本（可选空白字形），并合成语法前景、行内 / 查找背景。
-fn build_line_highlights(
+pub(crate) fn build_line_highlights(
     input: &HighlightInput<'_>,
 ) -> (String, Vec<(Range<usize>, HighlightStyle)>) {
     let display = WhitespaceDisplay::new(input.source, input.show_whitespace);

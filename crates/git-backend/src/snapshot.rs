@@ -53,6 +53,29 @@ impl GitRepo {
         Ok(out)
     }
 
+    /// 列出 HEAD 提交树中的全部文件路径（不含目录与子模块），按路径排序（轻量：不读取 blob）。
+    ///
+    /// HEAD 为 unborn 时返回空列表；`cancel` 置位时返回 [`GitError::Cancelled`]。
+    pub fn head_tree_paths(&self, cancel: &AtomicBool) -> Result<Vec<String>, GitError> {
+        check_cancel(cancel)?;
+        let repo = self.local();
+        let head = repo.head().map_err(|e| GitError::git("读取 HEAD", e))?;
+        if head.is_unborn() {
+            return Ok(Vec::new());
+        }
+        let commit = repo
+            .head_commit()
+            .map_err(|e| GitError::git("读取 HEAD 提交", e))?;
+        let tree = commit
+            .tree()
+            .map_err(|e| GitError::git("读取 HEAD 树", e))?;
+        let mut entries = Vec::new();
+        collect_tree_entries(&repo, tree.id().detach(), "", &mut entries, cancel)?;
+        let mut paths: Vec<String> = entries.into_iter().map(|(path, _, _)| path).collect();
+        paths.sort();
+        Ok(paths)
+    }
+
     /// 列出 Index 中 stage-0 的文件（冲突 stage 1/2/3 与子模块条目被跳过），按路径排序。
     pub fn index_files(&self, cancel: &AtomicBool) -> Result<Vec<TreeFile>, GitError> {
         check_cancel(cancel)?;

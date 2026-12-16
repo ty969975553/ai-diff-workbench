@@ -4,6 +4,8 @@
 //! 所有类型都可以在普通单元测试中验证；UI 层只负责把用户点击转发到这里，再根据
 //! [`DiffTarget`] 在后台读取数据并计算 Diff。
 
+use std::collections::BTreeSet;
+
 use rw_diff_engine::FileStatus;
 use rw_service::{CommitInfo, GitChangeKind as ChangeKind, StatusEntry, TreeChange};
 
@@ -12,6 +14,8 @@ use rw_service::{CommitInfo, GitChangeKind as ChangeKind, StatusEntry, TreeChang
 pub(crate) enum LeftTab {
     /// 更改（按 已暂存 / 未暂存 / 未跟踪 / 冲突 分组）。
     Changes,
+    /// 文件（仓库文件树：全部文件 + 变更标记，可阅读 / Blame）。
+    Files,
     /// 历史（提交日志、提交文件列表、文件历史）。
     History,
 }
@@ -21,6 +25,7 @@ impl LeftTab {
     pub(crate) fn label(self) -> &'static str {
         match self {
             LeftTab::Changes => "更改",
+            LeftTab::Files => "文件",
             LeftTab::History => "历史",
         }
     }
@@ -625,6 +630,306 @@ pub(crate) enum LeftSelection {
     },
 }
 
+// ---- Files 标签页：仓库文件树 ---------------------------------------------
+
+/// Files 标签页：单个文件条目（路径 + 变更徽标）。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct RepoFileEntry {
+    /// 仓库相对路径（`/` 分隔）。
+    pub path: String,
+    /// 变更徽标：`A` / `M` / `D` / `R` / `U`（冲突）/ `?`（未跟踪）；`None` 表示未变更。
+    pub badge: Option<&'static str>,
+}
+
+/// 由状态条目得出 Files 标签页的变更徽标（未跟踪显示 `?`，冲突显示 `U`）。
+fn badge_for_status(entry: &StatusEntry) -> &'static str {
+    if entry.conflicted {
+        return "U";
+    }
+    if entry.untracked {
+        return "?";
+    }
+    match entry.unstaged.or(entry.staged) {
+        Some(kind) => badge_for_kind(kind),
+        None => "M",
+    }
+}
+
+/// 合并两个聚合徽标（目录聚合用：冲突 > 未跟踪 > 删除 > 新增 > 重命名 > 修改）。
+fn merge_tree_badge(
+    current: Option<&'static str>,
+    next: Option<&'static str>,
+) -> Option<&'static str> {
+    let rank = |badge: &str| match badge {
+        "U" => 6,
+        "?" => 5,
+        "D" => 4,
+        "A" => 3,
+        "R" => 2,
+        "M" => 1,
+        _ => 0,
+    };
+    match (current, next) {
+        (None, next) => next,
+        (current, None) => current,
+        (Some(a), Some(b)) => Some(if rank(a) >= rank(b) { a } else { b }),
+    }
+}
+
+/// 合并 HEAD 树路径与工作区状态，得到 Files 标签页的全部文件条目（按路径排序）。
+///
+/// - HEAD 树中的全部文件（未变更的 `badge = None`）；
+/// - 状态条目中的新路径（暂存新增、未跟踪等）追加进来；
+/// - 重命名的旧路径（`renamed_from`）在工作区已不存在，标记为 `D`。
+pub(crate) fn build_repo_file_entries(
+    head_paths: &[String],
+    status: &[StatusEntry],
+) -> Vec<RepoFileEntry> {
+    let mut entries: std::collections::BTreeMap<String, Option<&'static str>> =
+        std::collections::BTreeMap::new();
+    for path in head_paths {
+        entries.insert(path.clone(), None);
+    }
+    for entry in status {
+        if let Some(old) = &entry.renamed_from {
+            entries
+                .entry(old.clone())
+                .and_modify(|badge| {
+                    if badge.is_none() {
+                        *badge = Some("D");
+                    }
+                })
+                .or_insert(Some("D"));
+        }
+        entries.insert(entry.path.clone(), Some(badge_for_status(entry)));
+    }
+    entries
+        .into_iter()
+        .map(|(path, badge)| RepoFileEntry { path, badge })
+        .collect()
+}
+
+/// 文件树节点。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum FileTreeNode {
+    /// 目录节点（子节点目录在前、文件在后）。
+    Dir {
+        /// 目录路径（`/` 分隔）。
+        path: String,
+        /// 目录名。
+        name: String,
+        /// 子节点。
+        children: Vec<FileTreeNode>,
+        /// 子树中有变更时的聚合徽标。
+        badge: Option<&'static str>,
+    },
+    /// 文件节点。
+    File {
+        /// 仓库相对路径。
+        path: String,
+        /// 文件名。
+        name: String,
+        /// 变更徽标（`None` 表示未变更）。
+        badge: Option<&'static str>,
+    },
+}
+
+/// 构建目录树时使用的中间累加结构。
+#[derive(Default)]
+struct DirAcc {
+    dirs: std::collections::BTreeMap<String, DirAcc>,
+    files: Vec<RepoFileEntry>,
+}
+
+/// 把文件条目构建为目录树（同级目录在前、文件在后，按名称不区分大小写排序）。
+pub(crate) fn build_file_tree(entries: &[RepoFileEntry]) -> Vec<FileTreeNode> {
+    let mut root = DirAcc::default();
+    for entry in entries {
+        let mut parts: Vec<&str> = entry.path.split('/').collect();
+        if parts.is_empty() || parts.iter().any(|part| part.is_empty()) {
+            continue;
+        }
+        let name = parts.pop().unwrap_or("");
+        let mut cursor = &mut root;
+        for part in parts {
+            cursor = cursor.dirs.entry(part.to_string()).or_default();
+        }
+        cursor.files.push(RepoFileEntry {
+            path: entry.path.clone(),
+            badge: entry.badge,
+        });
+        let _ = name;
+    }
+    build_nodes(&root, "")
+}
+
+fn build_nodes(acc: &DirAcc, prefix: &str) -> Vec<FileTreeNode> {
+    let mut dirs: Vec<(&String, &DirAcc)> = acc.dirs.iter().collect();
+    dirs.sort_by(|a, b| {
+        a.0.to_lowercase()
+            .cmp(&b.0.to_lowercase())
+            .then(a.0.cmp(b.0))
+    });
+    let mut files: Vec<&RepoFileEntry> = acc.files.iter().collect();
+    files.sort_by(|a, b| {
+        file_name(&a.path)
+            .to_lowercase()
+            .cmp(&file_name(&b.path).to_lowercase())
+            .then_with(|| a.path.cmp(&b.path))
+    });
+    let mut nodes = Vec::with_capacity(dirs.len() + files.len());
+    for (name, child) in dirs {
+        let path = if prefix.is_empty() {
+            name.clone()
+        } else {
+            format!("{prefix}/{name}")
+        };
+        let children = build_nodes(child, &path);
+        let badge = children
+            .iter()
+            .fold(None, |acc, node| merge_tree_badge(acc, node_badge(node)));
+        nodes.push(FileTreeNode::Dir {
+            path,
+            name: name.clone(),
+            children,
+            badge,
+        });
+    }
+    for file in files {
+        nodes.push(FileTreeNode::File {
+            path: file.path.clone(),
+            name: file_name(&file.path).to_string(),
+            badge: file.badge,
+        });
+    }
+    nodes
+}
+
+fn file_name(path: &str) -> &str {
+    path.rsplit('/').next().unwrap_or(path)
+}
+
+fn node_badge(node: &FileTreeNode) -> Option<&'static str> {
+    match node {
+        FileTreeNode::Dir { badge, .. } | FileTreeNode::File { badge, .. } => *badge,
+    }
+}
+
+/// 文件树展平后的渲染行。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum FileTreeRow {
+    /// 目录行（可折叠）。
+    Dir {
+        /// 目录路径。
+        path: String,
+        /// 目录名。
+        name: String,
+        /// 缩进层级（0 开始）。
+        depth: usize,
+        /// 是否已折叠。
+        collapsed: bool,
+        /// 聚合徽标。
+        badge: Option<&'static str>,
+    },
+    /// 文件行。
+    File {
+        /// 仓库相对路径。
+        path: String,
+        /// 文件名。
+        name: String,
+        /// 缩进层级（0 开始）。
+        depth: usize,
+        /// 变更徽标。
+        badge: Option<&'static str>,
+    },
+}
+
+/// 把目录树展平为可见行。
+///
+/// - 目录默认折叠；只有 `expanded` 中显式展开的目录才显示其子项（大仓库默认只显示顶层）；
+/// - `filter` 非空时只保留路径（不区分大小写）包含筛选文本的文件，并强制展开相关目录；
+/// - 筛选没有命中时返回空列表。
+pub(crate) fn flatten_file_tree(
+    nodes: &[FileTreeNode],
+    expanded: &BTreeSet<String>,
+    filter: &str,
+) -> Vec<FileTreeRow> {
+    let needle = filter.trim().to_lowercase();
+    let filtering = !needle.is_empty();
+    let mut rows = Vec::new();
+    collect_tree_rows(nodes, 0, expanded, &needle, filtering, &mut rows);
+    rows
+}
+
+fn collect_tree_rows(
+    nodes: &[FileTreeNode],
+    depth: usize,
+    expanded: &BTreeSet<String>,
+    needle: &str,
+    filtering: bool,
+    out: &mut Vec<FileTreeRow>,
+) -> bool {
+    let mut matched_any = false;
+    for node in nodes {
+        match node {
+            FileTreeNode::File { path, name, badge } => {
+                if filtering && !path.to_lowercase().contains(needle) {
+                    continue;
+                }
+                out.push(FileTreeRow::File {
+                    path: path.clone(),
+                    name: name.clone(),
+                    depth,
+                    badge: *badge,
+                });
+                matched_any = true;
+            }
+            FileTreeNode::Dir {
+                path,
+                name,
+                children,
+                badge,
+            } => {
+                if filtering {
+                    let mut child_rows = Vec::new();
+                    if collect_tree_rows(
+                        children,
+                        depth + 1,
+                        expanded,
+                        needle,
+                        true,
+                        &mut child_rows,
+                    ) {
+                        out.push(FileTreeRow::Dir {
+                            path: path.clone(),
+                            name: name.clone(),
+                            depth,
+                            collapsed: false,
+                            badge: *badge,
+                        });
+                        out.extend(child_rows);
+                        matched_any = true;
+                    }
+                } else {
+                    let is_expanded = expanded.contains(path);
+                    out.push(FileTreeRow::Dir {
+                        path: path.clone(),
+                        name: name.clone(),
+                        depth,
+                        collapsed: !is_expanded,
+                        badge: *badge,
+                    });
+                    if is_expanded {
+                        collect_tree_rows(children, depth + 1, expanded, needle, false, out);
+                    }
+                    matched_any = true;
+                }
+            }
+        }
+    }
+    matched_any
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -948,5 +1253,179 @@ mod tests {
         assert_eq!(commit_target.right_title(), "abcdef1");
         assert_eq!(commit_target.path(), "a.rs");
         assert!(commit_target.log_label().contains("commit-file"));
+    }
+
+    fn status_entry(
+        path: &str,
+        staged: Option<ChangeKind>,
+        unstaged: Option<ChangeKind>,
+        untracked: bool,
+        renamed_from: Option<&str>,
+    ) -> StatusEntry {
+        StatusEntry {
+            path: path.to_string(),
+            staged,
+            unstaged,
+            untracked,
+            conflicted: false,
+            renamed_from: renamed_from.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn repo_file_entries_merge_head_tree_and_status_badges() {
+        let head_paths = vec![
+            "README.md".to_string(),
+            "src/lib.rs".to_string(),
+            "src/old.rs".to_string(),
+            "gone.txt".to_string(),
+        ];
+        let status = vec![
+            status_entry("src/lib.rs", None, Some(ChangeKind::Modified), false, None),
+            status_entry("src/new.rs", Some(ChangeKind::Added), None, false, None),
+            status_entry("untracked.txt", None, None, true, None),
+            status_entry(
+                "src/renamed.rs",
+                Some(ChangeKind::Renamed),
+                None,
+                false,
+                Some("src/old.rs"),
+            ),
+            status_entry("gone.txt", None, Some(ChangeKind::Deleted), false, None),
+        ];
+        let entries = build_repo_file_entries(&head_paths, &status);
+        let find = |path: &str| {
+            entries
+                .iter()
+                .find(|entry| entry.path == path)
+                .unwrap_or_else(|| panic!("missing entry {path}"))
+                .badge
+        };
+        assert_eq!(find("README.md"), None);
+        assert_eq!(find("src/lib.rs"), Some("M"));
+        assert_eq!(find("src/new.rs"), Some("A"));
+        assert_eq!(find("untracked.txt"), Some("?"));
+        assert_eq!(find("src/renamed.rs"), Some("R"));
+        // 重命名的旧路径在工作区已不存在：标记为 D。
+        assert_eq!(find("src/old.rs"), Some("D"));
+        assert_eq!(find("gone.txt"), Some("D"));
+        assert_eq!(
+            entries
+                .iter()
+                .map(|entry| entry.path.as_str())
+                .collect::<Vec<_>>(),
+            vec![
+                "README.md",
+                "gone.txt",
+                "src/lib.rs",
+                "src/new.rs",
+                "src/old.rs",
+                "src/renamed.rs",
+                "untracked.txt"
+            ]
+        );
+    }
+
+    #[test]
+    fn file_tree_aggregates_badges_and_flattens_collapsed_by_default() {
+        let entries = vec![
+            RepoFileEntry {
+                path: "README.md".into(),
+                badge: None,
+            },
+            RepoFileEntry {
+                path: "src/lib.rs".into(),
+                badge: Some("M"),
+            },
+            RepoFileEntry {
+                path: "src/deep/new.rs".into(),
+                badge: Some("A"),
+            },
+            RepoFileEntry {
+                path: "docs/note.md".into(),
+                badge: Some("?"),
+            },
+            RepoFileEntry {
+                path: "alpha.txt".into(),
+                badge: None,
+            },
+        ];
+        let tree = build_file_tree(&entries);
+        // 目录在前（忽略大小写排序），文件在后。
+        let names: Vec<&str> = tree
+            .iter()
+            .map(|node| match node {
+                FileTreeNode::Dir { name, .. } | FileTreeNode::File { name, .. } => name.as_str(),
+            })
+            .collect();
+        assert_eq!(names, vec!["docs", "src", "alpha.txt", "README.md"]);
+
+        // 默认全部折叠：只有顶层目录与顶层文件。
+        let expanded = BTreeSet::new();
+        let rows = flatten_file_tree(&tree, &expanded, "");
+        let labels: Vec<(String, bool, Option<&'static str>)> = rows
+            .iter()
+            .map(|row| match row {
+                FileTreeRow::Dir {
+                    path,
+                    collapsed,
+                    badge,
+                    ..
+                } => (path.clone(), *collapsed, *badge),
+                FileTreeRow::File { path, badge, .. } => (path.clone(), false, *badge),
+            })
+            .collect();
+        assert_eq!(
+            labels,
+            vec![
+                ("docs".to_string(), true, Some("?")),
+                ("src".to_string(), true, Some("A")),
+                ("alpha.txt".to_string(), false, None),
+                ("README.md".to_string(), false, None),
+            ]
+        );
+
+        // 展开 src：只显示 src 的直接子项（deep 仍折叠）。
+        let mut expanded = BTreeSet::new();
+        expanded.insert("src".to_string());
+        let rows = flatten_file_tree(&tree, &expanded, "");
+        let paths: Vec<&str> = rows
+            .iter()
+            .map(|row| match row {
+                FileTreeRow::Dir { path, .. } | FileTreeRow::File { path, .. } => path.as_str(),
+            })
+            .collect();
+        assert_eq!(
+            paths,
+            vec![
+                "docs",
+                "src",
+                "src/deep",
+                "src/lib.rs",
+                "alpha.txt",
+                "README.md"
+            ]
+        );
+
+        // 筛选：强制展开相关目录，只保留匹配路径；不区分大小写。
+        let rows = flatten_file_tree(&tree, &BTreeSet::new(), "NEW.RS");
+        let paths: Vec<&str> = rows
+            .iter()
+            .map(|row| match row {
+                FileTreeRow::Dir { path, .. } | FileTreeRow::File { path, .. } => path.as_str(),
+            })
+            .collect();
+        assert_eq!(paths, vec!["src", "src/deep", "src/deep/new.rs"]);
+        assert!(flatten_file_tree(&tree, &BTreeSet::new(), "no-such-file").is_empty());
+    }
+
+    #[test]
+    fn tree_badge_merge_prefers_most_significant_change() {
+        assert_eq!(merge_tree_badge(None, None), None);
+        assert_eq!(merge_tree_badge(Some("M"), Some("A")), Some("A"));
+        assert_eq!(merge_tree_badge(Some("A"), Some("D")), Some("D"));
+        assert_eq!(merge_tree_badge(Some("D"), Some("?")), Some("?"));
+        assert_eq!(merge_tree_badge(Some("?"), Some("U")), Some("U"));
+        assert_eq!(merge_tree_badge(Some("M"), Some("M")), Some("M"));
     }
 }

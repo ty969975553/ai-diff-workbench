@@ -28,6 +28,7 @@ mod palette_actions;
 mod palette_model;
 mod palette_ui;
 mod render;
+mod repo_files;
 mod repo_job;
 mod repo_model;
 mod review_actions;

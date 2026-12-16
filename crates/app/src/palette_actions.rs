@@ -494,14 +494,18 @@ impl Workbench {
         }
     }
 
-    /// `F1`：打开帮助覆盖层。
+    /// `F1`：打开 / 关闭帮助覆盖层。
     pub(crate) fn on_open_help_shortcut(
         &mut self,
         _: &OpenHelp,
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.open_help(cx);
+        if self.help_open {
+            self.close_help(cx);
+        } else {
+            self.open_help(cx);
+        }
     }
 
     /// 根视图捕获阶段按键：命令面板内 ↑↓ 选择；覆盖层打开时 Esc 关闭、导出对话框 Enter 主操作。

@@ -458,6 +458,22 @@ impl Workbench {
                 tracing::info!(target: "workbench", "file view close requested (Esc)");
                 self.close_open_file(cx);
             }
+            FileViewEvent::BlameLineSelected {
+                short_commit,
+                author,
+                summary,
+                uncommitted,
+            } => {
+                let text = if *uncommitted {
+                    "未提交的本地改动".to_string()
+                } else {
+                    format!(
+                        "{short_commit} · {author} · {}",
+                        truncate_summary(summary, 72)
+                    )
+                };
+                self.set_status(text, false, cx);
+            }
         }
     }
 
@@ -703,6 +719,17 @@ impl Workbench {
         })
         .detach();
     }
+}
+
+/// 截断提交摘要（按字符数，超出加 `…`）。
+fn truncate_summary(summary: &str, max_chars: usize) -> String {
+    let count = summary.chars().count();
+    if count <= max_chars {
+        return summary.to_string();
+    }
+    let mut out: String = summary.chars().take(max_chars.saturating_sub(1)).collect();
+    out.push('…');
+    out
 }
 
 /// 把 `rw-service` 的逐行 blame 转换为阅读视图的行数组（下标 = 行号 - 1）。

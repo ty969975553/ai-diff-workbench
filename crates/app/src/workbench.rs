@@ -501,6 +501,8 @@ pub(crate) struct Workbench {
     pub(crate) file_filter_input: Entity<InputState>,
     /// Files 标签页文件树列表的滚动句柄（虚拟化列表跨重绘保持位置）。
     pub(crate) file_tree_scroll: UniformListScrollHandle,
+    /// 阅读视图打开期间执行过仓库刷新：当前 Diff 视图落后于工作区，切回「更改」时自动重载。
+    pub(crate) repo_diff_stale: bool,
     /// 文件阅读内容加载代次与取消标志。
     pub(crate) file_generation: u64,
     pub(crate) file_cancel: Option<Arc<AtomicBool>>,
@@ -744,6 +746,7 @@ impl Workbench {
             file_view,
             file_filter_input,
             file_tree_scroll: UniformListScrollHandle::new(),
+            repo_diff_stale: false,
             file_generation: 0,
             file_cancel: None,
             blame_generation: 0,
@@ -1513,6 +1516,7 @@ impl Workbench {
                 let head_label = head_label(&repo_state.head);
                 self.workspace = Workspace::Repo(Box::new(repo_state));
                 self.cancel_diff_job();
+                self.repo_diff_stale = false;
                 self.next_file_generation();
                 self.next_blame_generation();
                 self.file_cancel = None;
@@ -1694,13 +1698,16 @@ impl Workbench {
                 DiffOrigin::Compare | DiffOrigin::Session => None,
             });
         if self.reader_active() {
-            // 阅读视图打开时只重载当前文件（保持在「文件」标签页，不抢占状态栏）。
+            // 阅读视图打开时只重载当前文件（保持在「文件」标签页，不抢占状态栏）；
+            // 当前 Diff 暂时落后于工作区，切回「更改」标签页时再重载。
             if let Workspace::Repo(state) = &self.workspace
                 && let Some(open) = state.open_file.clone()
             {
+                self.repo_diff_stale = current_repo_target.is_some();
                 self.open_repo_file(open.path, open.mode, cx);
             }
         } else if let Some(target) = current_repo_target {
+            self.repo_diff_stale = false;
             self.open_repo_target(target, cx);
         }
     }
@@ -2270,9 +2277,25 @@ impl Workbench {
     /// 切换左侧面板标签页。
     pub(crate) fn switch_tab(&mut self, tab: LeftTab, cx: &mut Context<Self>) {
         // 切换标签页不清空阅读视图状态：回到「文件」标签页时恢复上次打开的文件。
+        let leaving_files = matches!(&self.workspace, Workspace::Repo(state) if state.tab == LeftTab::Files)
+            && tab != LeftTab::Files;
         if let Workspace::Repo(state) = &mut self.workspace {
             state.tab = tab;
             cx.notify();
+        }
+        // 阅读期间刷新过仓库：首次切回其他标签页时重载当前 Diff，避免展示过期内容。
+        if leaving_files && self.repo_diff_stale {
+            self.repo_diff_stale = false;
+            if let Some(target) = self
+                .current
+                .as_ref()
+                .and_then(|current| match &current.origin {
+                    DiffOrigin::Repo(target) => Some(target.clone()),
+                    _ => None,
+                })
+            {
+                self.open_repo_target(target, cx);
+            }
         }
     }
 

@@ -67,6 +67,17 @@ pub enum FileViewEvent {
     },
     /// 请求关闭阅读视图（Esc）。
     CloseRequested,
+    /// Blame 模式下点击某行：该行的提交归属信息（供宿主在状态栏显示）。
+    BlameLineSelected {
+        /// 缩写提交 ID。
+        short_commit: String,
+        /// 作者名。
+        author: String,
+        /// 提交摘要。
+        summary: String,
+        /// 是否为未提交的本地改动。
+        uncommitted: bool,
+    },
 }
 
 /// 单行 blame 的显示信息（数组下标即 0 起始行号）。
@@ -611,6 +622,17 @@ impl FileView {
     ) {
         self.focus_handle.focus(window, cx);
         self.select_line(line, event.modifiers.shift, cx);
+        if self.show_blame
+            && let BlameState::Ready(rows) = &self.blame_state
+            && let Some(row) = rows.get(line)
+        {
+            cx.emit(FileViewEvent::BlameLineSelected {
+                short_commit: row.short_commit.clone(),
+                author: row.author.clone(),
+                summary: row.summary.clone(),
+                uncommitted: row.uncommitted,
+            });
+        }
     }
 
     fn on_row_mouse_move(&mut self, line: usize, cx: &mut Context<Self>) {

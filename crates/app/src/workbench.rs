@@ -27,8 +27,8 @@ use rw_service::{
     TreeChange, ValidationIssue, Version, VersionId, VersionParent,
 };
 use rw_ui_diff::{
-    DiffSide, DiffView, DiffViewEvent, FileSyntaxRangeRequested, FileView, HunkDecision,
-    SyntaxRangeRequested,
+    DiffSide, DiffView, DiffViewEvent, FileSyntaxRangeRequested, FileView, FileViewEvent,
+    HunkDecision, SyntaxRangeRequested,
 };
 use rw_ui_review::{ReviewPanel, ReviewPanelEvent};
 
@@ -615,6 +615,11 @@ fn subscribe_events(
             InputEvent::PressEnter { .. } => this.on_file_filter_enter(cx),
             _ => {}
         },
+    ));
+    subscriptions.push(cx.subscribe_in(
+        file_view,
+        &*window,
+        |this, _view, event: &FileViewEvent, _window, cx| this.on_file_view_event(event, cx),
     ));
     subscriptions.push(cx.subscribe_in(
         review_panel,

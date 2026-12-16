@@ -34,7 +34,7 @@ pub use diff_view::{
     RedoHunkDecision, SyntaxRangeRequested, ToggleIgnoreWhitespace, ToggleSyncMode, ToggleUnified,
     ToggleWhitespaceDisplay, UndoHunkDecision, bind_keys,
 };
-pub use file_view::{BlameRow, FileSyntaxRangeRequested, FileView};
+pub use file_view::{BlameRow, FileSyntaxRangeRequested, FileView, FileViewEvent};
 pub use model::{
     DEFAULT_FONT_FAMILY, DEFAULT_FONT_SIZE_PX, FindMatch, FindState, GoToLineError,
     MAX_FONT_SIZE_PX, MIN_FONT_SIZE_PX, PaneModel, PaneStatus, ScrollPolicy, ScrollRequest,

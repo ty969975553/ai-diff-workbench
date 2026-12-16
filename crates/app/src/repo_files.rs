@@ -6,7 +6,7 @@ use std::sync::atomic::AtomicBool;
 
 use gpui::{AppContext as _, Context};
 use rw_service::FileBlame;
-use rw_ui_diff::{BlameRow, DiffSide, FileSyntaxRangeRequested};
+use rw_ui_diff::{BlameRow, DiffSide, FileSyntaxRangeRequested, FileViewEvent};
 
 use crate::diff_job::JobError;
 use crate::repo_job::{self, RepoFileContent};
@@ -336,6 +336,16 @@ impl Workbench {
                 });
                 self.set_status(format!("Blame 失败：{message}"), true, cx);
                 tracing::warn!(target: "workbench", "blame failed: path={path} error={message}");
+            }
+        }
+    }
+
+    /// `FileView` 事件：复制选区成功时在状态栏给出反馈。
+    pub(crate) fn on_file_view_event(&mut self, event: &FileViewEvent, cx: &mut Context<Self>) {
+        match event {
+            FileViewEvent::Copied { lines } => {
+                tracing::info!(target: "workbench", "file lines copied: lines={lines}");
+                self.set_status(format!("已复制 {lines} 行代码"), false, cx);
             }
         }
     }

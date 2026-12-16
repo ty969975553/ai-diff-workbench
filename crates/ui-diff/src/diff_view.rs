@@ -77,6 +77,11 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-z", UndoHunkDecision, Some(KEY_CONTEXT)),
         KeyBinding::new("ctrl-y", RedoHunkDecision, Some(KEY_CONTEXT)),
         KeyBinding::new("ctrl-c", CopySelection, Some(KEY_CONTEXT)),
+        KeyBinding::new(
+            "ctrl-c",
+            crate::file_view::CopyFileSelection,
+            Some(crate::file_view::KEY_CONTEXT),
+        ),
     ]);
 }
 

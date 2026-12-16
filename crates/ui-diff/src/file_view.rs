@@ -9,10 +9,10 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, Bounds, Context, EventEmitter, FocusHandle, Focusable,
-    InteractiveElement as _, IntoElement, Overflow, ParentElement as _, Pixels, Render,
-    ScrollEvent, ScrollStrategy, SharedString, Styled as _, StyledText, UniformListScrollHandle,
-    Window, canvas, div, px, uniform_list,
+    AnyElement, App, Bounds, ClipboardItem, Context, EventEmitter, FocusHandle, Focusable,
+    InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, Overflow,
+    ParentElement as _, Pixels, Render, ScrollEvent, ScrollStrategy, SharedString, Styled as _,
+    StyledText, UniformListScrollHandle, WeakEntity, Window, canvas, div, px, uniform_list,
 };
 use gpui_kit::component::ActiveTheme as _;
 use rw_diff_engine::{SyntaxSpan, TextDocument};
@@ -26,6 +26,16 @@ use crate::model::{
 
 /// 视口之外上下额外预取的语法行数。
 const SYNTAX_PREFETCH_LINES: usize = 128;
+/// 阅读视图的键盘上下文名称。
+pub const KEY_CONTEXT: &str = "FileView";
+
+gpui_kit::actions!(
+    file_view,
+    [
+        /// 复制当前选中的代码行（Ctrl+C）。
+        CopyFileSelection,
+    ]
+);
 /// Blame 列宽度（逻辑像素）。
 const BLAME_COLUMN_WIDTH: f32 = 268.0;
 /// Blame 列中提交短 ID 宽度。
@@ -42,6 +52,16 @@ pub struct FileSyntaxRangeRequested {
     pub start_line: usize,
     /// 结束行下标（0 开始，不包含）。
     pub end_line: usize,
+}
+
+/// `FileView` 向宿主发出的事件。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FileViewEvent {
+    /// 已复制选中的行到剪贴板。
+    Copied {
+        /// 复制的行数。
+        lines: usize,
+    },
 }
 
 /// 单行 blame 的显示信息（数组下标即 0 起始行号）。
@@ -156,6 +176,30 @@ pub struct FileView {
     measured_width: f32,
     measured_height: f32,
     pending_scroll: Option<(usize, ScrollStrategy)>,
+    /// 行选区（0 起始闭区间；拖动 / Shift+点击扩展）。
+    selection: Option<LineSelection>,
+}
+
+/// 阅读视图的行选区（0 起始、闭区间，方向无关）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct LineSelection {
+    anchor: usize,
+    focus: usize,
+}
+
+impl LineSelection {
+    fn range(self) -> Range<usize> {
+        let (start, end) = if self.anchor <= self.focus {
+            (self.anchor, self.focus)
+        } else {
+            (self.focus, self.anchor)
+        };
+        start..end + 1
+    }
+
+    fn contains(self, line: usize) -> bool {
+        self.range().contains(&line)
+    }
 }
 
 impl FileView {
@@ -182,6 +226,7 @@ impl FileView {
             measured_width: 0.0,
             measured_height: 0.0,
             pending_scroll: None,
+            selection: None,
         }
     }
 
@@ -265,6 +310,7 @@ impl FileView {
         self.blame_runs = None;
         self.h_offset_px = 0.0;
         self.pending_scroll = Some((0, ScrollStrategy::Top));
+        self.selection = None;
         cx.notify();
     }
 
@@ -295,6 +341,7 @@ impl FileView {
         self.show_blame = false;
         self.h_offset_px = 0.0;
         self.max_line_chars = 0;
+        self.selection = None;
         cx.notify();
     }
 
@@ -493,6 +540,86 @@ impl FileView {
         true
     }
 
+    // ---- 行选区与复制 -------------------------------------------------------
+
+    /// 当前选中的行范围（0 起始、闭区间），没有选区时为 `None`。
+    pub fn selected_range(&self) -> Option<Range<usize>> {
+        self.selection.map(LineSelection::range)
+    }
+
+    /// 选中某一行（`extend` 为真时从原选区锚点扩展）。
+    pub fn select_line(&mut self, line: usize, extend: bool, cx: &mut Context<Self>) {
+        let line = line.min(self.line_count().saturating_sub(1));
+        let anchor = if extend {
+            self.selection.map_or(line, |selection| selection.anchor)
+        } else {
+            line
+        };
+        let next = Some(LineSelection {
+            anchor,
+            focus: line,
+        });
+        if self.selection != next {
+            self.selection = next;
+            cx.notify();
+        }
+    }
+
+    /// 清除行选区。
+    pub fn clear_selection(&mut self, cx: &mut Context<Self>) {
+        if self.selection.take().is_some() {
+            cx.notify();
+        }
+    }
+
+    /// 选区文本（选中行以 `\n` 连接）；没有选区或文档未加载时为 `None`。
+    pub fn selection_text(&self) -> Option<String> {
+        let document = self.document.as_ref()?;
+        let range = self.selection?.range();
+        lines_text(document, range).map(|(text, _)| text)
+    }
+
+    fn on_row_mouse_down(
+        &mut self,
+        line: usize,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.focus_handle.focus(window, cx);
+        self.select_line(line, event.modifiers.shift, cx);
+    }
+
+    fn on_row_mouse_move(&mut self, line: usize, cx: &mut Context<Self>) {
+        let line = line.min(self.line_count().saturating_sub(1));
+        let Some(selection) = self.selection.as_mut() else {
+            return;
+        };
+        if selection.focus != line {
+            selection.focus = line;
+            cx.notify();
+        }
+    }
+
+    /// `Ctrl+C`：复制选中的行到剪贴板。
+    fn on_copy_selection(
+        &mut self,
+        _: &CopyFileSelection,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((text, lines)) = self
+            .document
+            .as_ref()
+            .zip(self.selection.map(LineSelection::range))
+            .and_then(|(document, range)| lines_text(document, range))
+        else {
+            return;
+        };
+        cx.write_to_clipboard(ClipboardItem::new_string(text));
+        cx.emit(FileViewEvent::Copied { lines });
+    }
+
     // ---- 滚动与几何 -------------------------------------------------------
 
     fn apply_pending_scroll(&mut self) {
@@ -614,8 +741,9 @@ impl FileView {
                 this.collect_syntax_requests(range.clone());
                 this.flush_syntax_requests(window, cx);
                 let env = this.row_env(&theme);
+                let weak = cx.weak_entity();
                 range
-                    .map(|idx| render_file_row(idx, this, &env))
+                    .map(|idx| render_file_row(idx, this, &env, weak.clone()))
                     .collect::<Vec<_>>()
             },
         );
@@ -639,10 +767,29 @@ struct RowEnv {
     show_blame: bool,
 }
 
-/// 渲染单行：行号栏 + 可选 Blame 列 + 代码文本（语法 / 查找高亮）。
-fn render_file_row(idx: usize, view: &FileView, env: &RowEnv) -> AnyElement {
+/// 渲染单行：行号栏 + 可选 Blame 列 + 代码文本（语法 / 查找高亮）+ 行选区。
+#[allow(clippy::too_many_lines)]
+fn render_file_row(
+    idx: usize,
+    view: &FileView,
+    env: &RowEnv,
+    weak: WeakEntity<FileView>,
+) -> AnyElement {
     let theme = &env.theme;
     let mono = mono_font(&view.font_family);
+    let selected = view
+        .selection
+        .is_some_and(|selection| selection.contains(idx));
+    let row_bg = if selected {
+        theme.selection_bg
+    } else {
+        theme.background
+    };
+    let gutter_bg = if selected {
+        theme.selection_gutter
+    } else {
+        theme.background
+    };
     let gutter = div()
         .flex_none()
         .h_full()
@@ -651,12 +798,17 @@ fn render_file_row(idx: usize, view: &FileView, env: &RowEnv) -> AnyElement {
         .items_center()
         .justify_end()
         .pr(px(8.0))
+        .bg(gutter_bg)
         .border_r_1()
         .border_color(theme.border)
         .font(mono.clone())
         .text_size(px((env.font_size * 0.9).max(8.0)))
         .line_height(px(env.row_height))
-        .text_color(theme.gutter_text)
+        .text_color(if selected {
+            theme.text
+        } else {
+            theme.gutter_text
+        })
         .child(format!("{}", idx + 1));
 
     let mut row = div()
@@ -667,7 +819,7 @@ fn render_file_row(idx: usize, view: &FileView, env: &RowEnv) -> AnyElement {
         .flex_row()
         .items_center()
         .overflow_hidden()
-        .bg(theme.background)
+        .bg(row_bg)
         .child(gutter);
 
     if env.show_blame {
@@ -740,7 +892,39 @@ fn render_file_row(idx: usize, view: &FileView, env: &RowEnv) -> AnyElement {
         .pl(px(CODE_PAD_LEFT))
         .child(inner);
 
-    row.child(code).into_any_element()
+    let down_weak = weak.clone();
+    let move_weak = weak;
+    row.child(code)
+        .on_mouse_down(
+            MouseButton::Left,
+            move |event: &MouseDownEvent, window: &mut Window, cx: &mut App| {
+                let _ = down_weak.update(cx, |view, cx| {
+                    view.on_row_mouse_down(idx, event, window, cx);
+                });
+            },
+        )
+        .on_mouse_move(
+            move |event: &MouseMoveEvent, _window: &mut Window, cx: &mut App| {
+                if event.pressed_button != Some(MouseButton::Left) {
+                    return;
+                }
+                let _ = move_weak.update(cx, |view, cx| view.on_row_mouse_move(idx, cx));
+            },
+        )
+        .into_any_element()
+}
+
+/// 选中行的文本（以 `\n` 连接）与行数；文档未加载 / 空范围为 `None`。
+fn lines_text(document: &TextDocument, range: Range<usize>) -> Option<(String, usize)> {
+    let start = range.start.min(document.line_count());
+    let end = range.end.min(document.line_count());
+    if start >= end {
+        return None;
+    }
+    let lines: Vec<&str> = (start..end)
+        .map(|line| document.line(line).unwrap_or(""))
+        .collect();
+    Some((lines.join("\n"), end - start))
 }
 
 /// 渲染单行的 Blame 列（提交短 ID / 作者 / 日期，连续同一提交只在首行显示并交替底色）。
@@ -851,6 +1035,8 @@ fn render_blame_cell(idx: usize, view: &FileView, env: &RowEnv) -> AnyElement {
 
 impl EventEmitter<FileSyntaxRangeRequested> for FileView {}
 
+impl EventEmitter<FileViewEvent> for FileView {}
+
 impl Focusable for FileView {
     fn focus_handle(&self, _cx: &App) -> FocusHandle {
         self.focus_handle.clone()
@@ -885,7 +1071,9 @@ impl Render for FileView {
             .flex_col()
             .bg(theme.background)
             .text_color(theme.text)
+            .key_context(KEY_CONTEXT)
             .track_focus(&self.focus_handle)
+            .on_action(cx.listener(Self::on_copy_selection))
             .child(
                 div()
                     .relative()
@@ -944,6 +1132,18 @@ mod tests {
         assert_eq!(format_blame_date(1_700_000_000), "2023-11-14");
         assert_eq!(format_blame_date(946_684_800), "2000-01-01");
         assert_eq!(format_blame_date(1_709_164_800), "2024-02-29");
+    }
+
+    #[test]
+    fn lines_text_joins_selected_lines_and_clamps_range() {
+        let document = TextDocument::from_text("alpha\nbeta\n\ngamma\n");
+        let (text, lines) = lines_text(&document, 1..3).expect("selection");
+        assert_eq!(text, "beta\n");
+        assert_eq!(lines, 2);
+        let (text, lines) = lines_text(&document, 0..4).expect("selection");
+        assert_eq!(text, "alpha\nbeta\n\ngamma");
+        assert_eq!(lines, 4);
+        assert!(lines_text(&document, 3..3).is_none());
     }
 
     #[test]

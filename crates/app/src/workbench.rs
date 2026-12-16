@@ -21,7 +21,6 @@ use gpui::{
 };
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::resizable::ResizableState;
-use gpui_kit::component::{Theme, ThemeMode};
 use rw_diff_engine::{DiffOptions, FileStatus, TextDocument};
 use rw_service::{
     AnnotationId, ChangedPath, CommitInfo, GitHeadInfo, RepoHandle, ReviewService, ReviewSession,
@@ -36,6 +35,7 @@ use crate::apply_model::ApplyOverlay;
 use crate::cli::{APP_NAME, LaunchMode};
 use crate::diff_job::{
     self, CompareInputs, JobError, PreparedDiff, SourceSpec, SyntaxSlot, new_syntax_slot,
+    new_syntax_slot_with_theme,
 };
 use crate::input_bar::{InputBar, InputMode};
 use crate::repo_job::{self, RepoSnapshot};
@@ -47,6 +47,7 @@ use crate::repo_model::{
 use crate::review_model::ReviewState;
 use crate::samples::{DemoVariant, SampleKind};
 use crate::session_model::{ComparisonChoice, SideSlot, VersionModel};
+use crate::settings::{SYNTAX_THEME_LIGHT, Settings, ThemePreference};
 use crate::status;
 
 gpui_kit::actions!(
@@ -71,6 +72,7 @@ gpui_kit::actions!(
         ToggleReviewPanel,
         OpenPalette,
         OpenHelp,
+        OpenSettings,
     ]
 );
 
@@ -96,6 +98,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-alt-r", ToggleReviewPanel, Some("Workbench")),
         KeyBinding::new("ctrl-shift-p", OpenPalette, Some("Workbench")),
         KeyBinding::new("f1", OpenHelp, Some("Workbench")),
+        KeyBinding::new("ctrl-,", OpenSettings, Some("Workbench")),
     ]);
 }
 
@@ -439,6 +442,8 @@ pub(crate) struct Workbench {
     pub(crate) compare_generation: u64,
     pub(crate) history_generation: u64,
     pub(crate) syntax_slot: SyntaxSlot,
+    /// 浅色主题使用的语法高亮器槽（与 [`Self::syntax_slot`] 分开缓存）。
+    pub(crate) syntax_slot_light: SyntaxSlot,
     /// 本轮内存中的逐文件 Hunk 决策（路径 → 已决定的 `(hunk_id, decision)` 列表）。
     pub(crate) decision_memory: BTreeMap<String, Vec<(String, HunkDecision)>>,
     /// 启动环境、应用服务与恢复摘要。
@@ -469,6 +474,10 @@ pub(crate) struct Workbench {
     pub(crate) palette: PaletteState,
     /// 帮助覆盖层是否展开。
     pub(crate) help_open: bool,
+    /// 设置覆盖层是否展开。
+    pub(crate) settings_open: bool,
+    /// 用户偏好设置（主题 / 强调色 / 代码字体与字号），保存在 `settings.json`。
+    pub(crate) settings: Settings,
     /// 导出 Review 包对话框状态。
     pub(crate) export_dialog: Option<ExportDialogState>,
     /// 导入 Agent 结果摘要 / 错误对话框。
@@ -549,11 +558,16 @@ impl Workbench {
         gpu_name: Arc<Mutex<Option<String>>>,
     ) -> Self {
         window.set_window_title(APP_NAME);
-        Theme::change(ThemeMode::Dark, Some(window), cx);
+        let (settings, settings_warning) = Settings::load(&config.data_dir);
+        crate::settings_ui::apply_theme_preferences(&settings, Some(window), cx);
 
         let focus_handle = cx.focus_handle();
         let panel_focus = cx.focus_handle();
         let diff_view = cx.new(|cx| DiffView::new(window, cx));
+        diff_view.update(cx, |view, cx| {
+            view.set_font_family(&settings.editor_font_family, cx);
+            view.set_font_size(settings.editor_font_size_px, cx);
+        });
         let input_state =
             cx.new(|cx| InputState::new(window, cx).placeholder(InputMode::Find.placeholder()));
         let session_title_input =
@@ -614,6 +628,7 @@ impl Workbench {
             compare_generation: 0,
             history_generation: 0,
             syntax_slot: new_syntax_slot(),
+            syntax_slot_light: new_syntax_slot_with_theme(SYNTAX_THEME_LIGHT),
             decision_memory: BTreeMap::new(),
             app: AppRuntime::new(&config, 1),
             session_jobs: SessionJobs::default(),
@@ -629,12 +644,18 @@ impl Workbench {
             palette_input,
             palette: PaletteState::default(),
             help_open: false,
+            settings_open: false,
+            settings,
             export_dialog: None,
             import_result: None,
             apply_overlay: None,
             _subscriptions: subscriptions,
         };
         workbench.start_launch(config.launch, cx);
+        if let Some(warning) = settings_warning {
+            tracing::warn!(target: "workbench", "settings warning: {warning}");
+            workbench.set_status(format!("设置告警：{warning}"), true, cx);
+        }
         workbench.start_service_task(cx);
         // 默认聚焦根视图（上下文 `Workbench`）：欢迎页无 DiffView 可聚焦；
         // 需要 DiffView 快捷键时按 Ctrl+2 或点击代码行聚焦 DiffView。
@@ -695,6 +716,14 @@ impl Workbench {
     pub(crate) fn next_diff_generation(&mut self) -> u64 {
         self.cancel_diff_job();
         self.diff_generation
+    }
+
+    /// 当前主题对应的语法高亮器槽：深色用 `base16-ocean.dark`，浅色用 `InspiredGitHub`。
+    pub(crate) fn active_syntax_slot(&self) -> SyntaxSlot {
+        match self.settings.theme {
+            ThemePreference::Dark => self.syntax_slot.clone(),
+            ThemePreference::Light => self.syntax_slot_light.clone(),
+        }
     }
 
     pub(crate) fn next_repo_generation(&mut self) -> u64 {
@@ -762,7 +791,7 @@ impl Workbench {
             left_log,
             right_log
         );
-        let syntax_slot = self.syntax_slot.clone();
+        let syntax_slot = self.active_syntax_slot();
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move {
@@ -1457,7 +1486,7 @@ impl Workbench {
         );
         let target_for_job = target.clone();
         let target_for_origin = target;
-        let syntax_slot = self.syntax_slot.clone();
+        let syntax_slot = self.active_syntax_slot();
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move {
@@ -2414,6 +2443,10 @@ impl Workbench {
             self.close_palette(window, cx);
             return;
         }
+        if self.settings_open {
+            self.close_settings(cx);
+            return;
+        }
         if self.help_open {
             self.close_help(cx);
             return;
@@ -2452,6 +2485,7 @@ impl Workbench {
             op.reason(),
             size
         );
+        self.sync_editor_font_size(size, cx);
         self.set_status(format!("Diff 字号：{size:.0} px"), false, cx);
     }
 

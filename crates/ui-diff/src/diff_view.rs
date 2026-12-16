@@ -348,6 +348,19 @@ impl DiffView {
         size
     }
 
+    /// 当前代码字体族名。
+    pub fn font_family(&self) -> &str {
+        self.model.font_family()
+    }
+
+    /// 设置代码字体族（空白回退默认），返回实际生效的字体族名。
+    pub fn set_font_family(&mut self, family: &str, cx: &mut Context<Self>) -> String {
+        let applied = self.model.set_font_family(family);
+        self.hovered = None;
+        cx.notify();
+        applied
+    }
+
     /// 滚动到指定一侧的指定文档行（行号 1 开始），成功返回 `true`。
     ///
     /// 滚动目标排队给当前显示模式的 `uniform_list`，在下一帧渲染前应用

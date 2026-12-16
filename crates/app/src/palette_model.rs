@@ -114,6 +114,8 @@ pub(crate) enum PaletteCommand {
     NewGlobalAnnotation,
     /// 打开命令面板（Ctrl+Shift+P）。
     OpenPalette,
+    /// 打开设置（Ctrl+,）。
+    OpenSettings,
     /// 打开帮助（F1）。
     OpenHelp,
 }
@@ -522,6 +524,13 @@ fn help_entries() -> Vec<PaletteEntry> {
     vec![
         entry(
             "帮助",
+            "打开设置（主题 / 字体 / 颜色）",
+            "Ctrl+,",
+            "settings preferences theme font color accent 设置 偏好 主题 字体 颜色 字号 强调色",
+            PaletteCommand::OpenSettings,
+        ),
+        entry(
+            "帮助",
             "命令面板",
             "Ctrl+Shift+P",
             "command palette 命令 面板 搜索",
@@ -659,6 +668,7 @@ pub(crate) const HELP_SECTIONS: &[HelpSection] = &[
         title: "工作台（上下文 Workbench）",
         rows: &[
             ("Ctrl+Shift+P", "打开命令面板（搜索全部应用动作）"),
+            ("Ctrl+,", "打开设置（主题 / 强调色 / 代码字体 / 字号）"),
             ("F1", "打开帮助（键位与工作流程）"),
             ("Ctrl+Q", "退出应用"),
             ("Ctrl+O", "选择两个文件进行比较"),
@@ -697,7 +707,7 @@ pub(crate) const HELP_SECTIONS: &[HelpSection] = &[
             ("Enter", "命令面板中执行选中命令；导出对话框中执行主操作"),
             (
                 "Esc",
-                "关闭命令面板 / 帮助 / 导出对话框 / 导入摘要 / Apply 预览或历史",
+                "关闭命令面板 / 设置 / 帮助 / 导出对话框 / 导入摘要 / Apply 预览或历史",
             ),
         ],
     },
@@ -765,6 +775,7 @@ mod tests {
             ("上一个查找匹配", "Shift+F3"),
             ("跳转到行", "Ctrl+G"),
             ("命令面板", "Ctrl+Shift+P"),
+            ("打开设置（主题 / 字体 / 颜色）", "Ctrl+,"),
             ("帮助：键位与工作流程", "F1"),
         ];
         for (label, key) in expected_keys {

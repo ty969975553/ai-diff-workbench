@@ -18,8 +18,8 @@ use rw_diff_engine::{
 
 use crate::decisions::{HunkDecision, HunkDecisionChange, HunkDecisionSet};
 use crate::model::{
-    DEFAULT_FONT_SIZE_PX, FONT_SIZE_STEP_PX, MAX_FONT_SIZE_PX, MIN_FONT_SIZE_PX, char_width_px,
-    find_matches,
+    DEFAULT_FONT_FAMILY, DEFAULT_FONT_SIZE_PX, FONT_SIZE_STEP_PX, MAX_FONT_SIZE_PX,
+    MIN_FONT_SIZE_PX, char_width_px, find_matches,
 };
 
 /// 水平滚动范围估算中额外的左右内边距（逻辑像素）。
@@ -338,6 +338,7 @@ pub struct DiffViewModel {
     viewport_width_px: f32,
     max_line_cols: usize,
     font_size_px: f32,
+    font_family: String,
 }
 
 impl Default for DiffViewModel {
@@ -392,6 +393,7 @@ impl DiffViewModel {
             viewport_width_px: 0.0,
             max_line_cols: 0,
             font_size_px: DEFAULT_FONT_SIZE_PX,
+            font_family: DEFAULT_FONT_FAMILY.to_string(),
         }
     }
 
@@ -405,6 +407,7 @@ impl DiffViewModel {
         let show_whitespace = self.show_whitespace;
         let viewport_width_px = self.viewport_width_px;
         let font_size_px = self.font_size_px;
+        let font_family = self.font_family.clone();
         *self = Self::new();
         self.options = options;
         self.display_mode = mode;
@@ -412,6 +415,7 @@ impl DiffViewModel {
         self.show_whitespace = show_whitespace;
         self.viewport_width_px = viewport_width_px;
         self.font_size_px = font_size_px;
+        self.font_family = font_family;
     }
 
     /// 进入加载状态（清空旧内容）。
@@ -767,6 +771,24 @@ impl DiffViewModel {
     /// 恢复默认字号，返回实际生效的字号。
     pub fn reset_font_size(&mut self) -> f32 {
         self.set_font_size(DEFAULT_FONT_SIZE_PX)
+    }
+
+    // ---- 字体族 -----------------------------------------------------------
+
+    /// 当前代码字体族（如 `Cascadia Mono`）。
+    pub fn font_family(&self) -> &str {
+        &self.font_family
+    }
+
+    /// 设置代码字体族；空白时回退 [`DEFAULT_FONT_FAMILY`]，返回实际生效的字体族名。
+    pub fn set_font_family(&mut self, family: &str) -> String {
+        let trimmed = family.trim();
+        self.font_family = if trimmed.is_empty() {
+            DEFAULT_FONT_FAMILY.to_string()
+        } else {
+            trimmed.chars().take(64).collect()
+        };
+        self.font_family.clone()
     }
 
     // ---- 显示模式与滚动 ---------------------------------------------------
@@ -2856,6 +2878,17 @@ mod tests {
         model.set_font_size(18.0);
         model.clear();
         assert_eq!(model.font_size(), 18.0);
+    }
+
+    #[test]
+    fn font_family_defaults_accepts_custom_and_persists_across_clear() {
+        let mut model = DiffViewModel::new();
+        assert_eq!(model.font_family(), DEFAULT_FONT_FAMILY);
+        assert_eq!(model.set_font_family("  Consolas  "), "Consolas");
+        assert_eq!(model.set_font_family("   "), DEFAULT_FONT_FAMILY);
+        model.set_font_family("JetBrains Mono");
+        model.clear();
+        assert_eq!(model.font_family(), "JetBrains Mono");
     }
 
     #[test]

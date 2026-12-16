@@ -39,6 +39,8 @@ mod session_actions;
 mod session_job;
 mod session_model;
 mod session_ui;
+mod settings;
+mod settings_ui;
 mod status;
 mod version_actions;
 mod workbench;
@@ -46,8 +48,9 @@ mod workbench;
 use std::io::{self, Write};
 use std::time::Instant;
 
-use gpui::{AppContext as _, QuitMode, TitlebarOptions, WindowBounds, WindowOptions, px, size};
+use gpui::{AppContext as _, QuitMode, WindowBounds, WindowOptions, px, size};
 use gpui_kit::TaskExt as _;
+use gpui_kit::component::TitleBar;
 
 fn main() {
     frame_stats::mark_launch();
@@ -105,17 +108,15 @@ fn run_app(options: cli::CliOptions) {
             gpui_kit::init(cx);
             workbench::bind_keys(cx);
             rw_ui_diff::bind_keys(cx);
+            // 无框窗口：隐藏系统标题栏，由工作台自绘标题栏（GPUI Kit 的 TitleBar，
+            // 提供拖动 / 双击最大化 / 最小化 / 最大化 / 关闭按钮与命中测试）。
             let window_options = WindowOptions {
                 window_bounds: Some(WindowBounds::centered(
                     None,
                     size(px(1400.0), px(900.0)),
                     cx,
                 )),
-                titlebar: Some(TitlebarOptions {
-                    title: Some(cli::APP_NAME.into()),
-                    ..Default::default()
-                }),
-                ..Default::default()
+                ..TitleBar::window_options()
             };
             let gpu_for_window = gpu_slot.clone();
             let startup = config.clone();

@@ -10,7 +10,7 @@ use gpui::{
 };
 use gpui_kit::component::resizable::{h_resizable, resizable_panel};
 use gpui_kit::component::status_bar::StatusBar;
-use gpui_kit::component::{ActiveTheme as _, StyledExt as _, Theme, h_flex};
+use gpui_kit::component::{ActiveTheme as _, StyledExt as _, Theme, TitleBar, h_flex};
 
 use crate::cli::APP_NAME;
 use crate::repo_model::{
@@ -319,7 +319,6 @@ impl Workbench {
             Workspace::Welcome => {
                 let mut bar = self.top_bar_shell(palette);
                 bar = bar
-                    .child(self.title_text(APP_NAME, palette))
                     .child(top_badge("欢迎", palette))
                     .child(div().flex_1())
                     .child(toolbar_button(
@@ -345,7 +344,6 @@ impl Workbench {
             Workspace::Compare(state) => {
                 let mut bar = self.top_bar_shell(palette);
                 bar = bar
-                    .child(self.title_text(APP_NAME, palette))
                     .child(top_badge("比较", palette))
                     .child(div().flex_1())
                     .child(
@@ -404,6 +402,49 @@ impl Workbench {
             .bg(palette.title_bar)
             .border_b_1()
             .border_color(palette.border)
+    }
+
+    /// 自绘标题栏（无框窗口）：应用名 + 设置按钮；拖动 / 双击 / 最小化 / 最大化 / 关闭由
+    /// GPUI Kit 的 [`TitleBar`] 提供（Windows 上经 `WindowControlArea` 命中测试）。
+    fn render_title_bar(&self, palette: UiPalette, cx: &mut Context<Self>) -> AnyElement {
+        let app_icon = div()
+            .flex_none()
+            .w(px(8.0))
+            .h(px(8.0))
+            .rounded(px(4.0))
+            .bg(palette.blue);
+        let title = h_flex()
+            .flex_none()
+            .items_center()
+            .gap(px(7.0))
+            .child(app_icon)
+            .child(
+                div()
+                    .flex_none()
+                    .text_size(px(12.5))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(palette.foreground)
+                    .child(APP_NAME),
+            );
+        let settings = toolbar_button(
+            "titlebar-settings",
+            "设置",
+            self.settings_open,
+            true,
+            palette,
+            cx,
+            |this, cx| this.toggle_settings(cx),
+        );
+        TitleBar::new()
+            .child(title)
+            .child(
+                h_flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(px(6.0))
+                    .child(settings),
+            )
+            .into_any_element()
     }
 
     pub(crate) fn title_text(&self, text: &str, palette: UiPalette) -> AnyElement {
@@ -1230,6 +1271,7 @@ impl Render for Workbench {
             self.last_scale_factor = scale;
         }
         let palette = UiPalette::from_theme(cx.theme());
+        let title_bar = self.render_title_bar(palette, cx);
         let top_bar = self.render_top_bar(cx);
         let picker_panel = self.render_session_picker_panel(palette, cx);
         let center = self.render_center(palette, cx);
@@ -1307,11 +1349,13 @@ impl Render for Workbench {
             .on_action(cx.listener(Self::on_toggle_review_panel))
             .on_action(cx.listener(Self::on_open_palette_shortcut))
             .on_action(cx.listener(Self::on_open_help_shortcut))
+            .on_action(cx.listener(Self::on_open_settings))
             .capture_key_down(
                 move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
                     let _ = weak.update(cx, |this, cx| this.on_root_key_down(event, window, cx));
                 },
             )
+            .child(title_bar)
             .child(top_bar);
         if let Some(picker_panel) = picker_panel {
             root = root.child(picker_panel);
@@ -1329,9 +1373,12 @@ impl Render for Workbench {
 }
 
 impl Workbench {
-    /// 当前最上层覆盖层（命令面板 > 帮助 > Apply > 导出 / 导入），仅渲染一个。
+    /// 当前最上层覆盖层（命令面板 > 设置 > 帮助 > Apply > 导出 / 导入），仅渲染一个。
     fn render_top_overlay(&self, palette: UiPalette, cx: &mut Context<Self>) -> Option<AnyElement> {
         if let Some(element) = self.render_palette_overlay(palette, cx) {
+            return Some(element);
+        }
+        if let Some(element) = self.render_settings_overlay(palette, cx) {
             return Some(element);
         }
         if let Some(element) = self.render_help_overlay(palette, cx) {

@@ -17,23 +17,44 @@ use rw_diff_engine::{
 use crate::samples::{DemoVariant, SampleKind, generate_demo_text};
 
 /// 共享的语法高亮器槽：首次在后台线程创建，之后所有任务复用。
-pub(crate) type SyntaxSlot = Arc<OnceLock<Option<Arc<SyntaxHighlighter>>>>;
+///
+/// 每个槽绑定一个内置高亮主题（深色 / 浅色主题各一个槽，见 `settings::SyntaxTheme`）。
+#[derive(Clone)]
+pub(crate) struct SyntaxSlot {
+    theme: &'static str,
+    highlighter: Arc<OnceLock<Option<Arc<SyntaxHighlighter>>>>,
+}
 
-/// 创建一个尚未初始化的语法高亮器槽。
+impl SyntaxSlot {
+    fn new(theme: &'static str) -> Self {
+        Self {
+            theme,
+            highlighter: Arc::new(OnceLock::new()),
+        }
+    }
+}
+
+/// 创建使用默认高亮主题（`base16-ocean.dark`）的语法高亮器槽。
 pub(crate) fn new_syntax_slot() -> SyntaxSlot {
-    Arc::new(OnceLock::new())
+    SyntaxSlot::new(crate::settings::SYNTAX_THEME_DARK)
+}
+
+/// 创建使用指定内置高亮主题的语法高亮器槽（浅色主题使用 `InspiredGitHub`）。
+pub(crate) fn new_syntax_slot_with_theme(theme: &'static str) -> SyntaxSlot {
+    SyntaxSlot::new(theme)
 }
 
 /// 取得（必要时初始化）共享语法高亮器；初始化失败时返回 `None`（Diff 仍然可用）。
 fn shared_highlighter(slot: &SyntaxSlot) -> Option<Arc<SyntaxHighlighter>> {
-    slot.get_or_init(|| match SyntaxHighlighter::new() {
-        Ok(highlighter) => Some(Arc::new(highlighter)),
-        Err(error) => {
-            tracing::warn!(target: "workbench", "syntax highlighter init failed: {error}");
-            None
-        }
-    })
-    .clone()
+    slot.highlighter
+        .get_or_init(|| match SyntaxHighlighter::with_theme(slot.theme) {
+            Ok(highlighter) => Some(Arc::new(highlighter)),
+            Err(error) => {
+                tracing::warn!(target: "workbench", "syntax highlighter init failed: {error}");
+                None
+            }
+        })
+        .clone()
 }
 
 /// 后台 Diff 任务的失败原因。

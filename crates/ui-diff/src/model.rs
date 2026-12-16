@@ -18,6 +18,8 @@ use rw_diff_engine::TextDocument;
 
 /// 默认字号（逻辑像素）。
 pub const DEFAULT_FONT_SIZE_PX: f32 = 13.0;
+/// 默认等宽字体族（渲染时回退 Consolas / 微软雅黑 UI）。
+pub const DEFAULT_FONT_FAMILY: &str = "Cascadia Mono";
 /// 允许的最小字号（逻辑像素）。
 pub const MIN_FONT_SIZE_PX: f32 = 9.0;
 /// 允许的最大字号（逻辑像素）。

@@ -1,0 +1,634 @@
+//! 设置覆盖层与偏好应用：主题 / 强调色 / 代码字体与字号。
+//!
+//! - [`apply_theme_preferences`] 把设置应用到 GPUI Kit 主题（`Theme::change` + 强调色覆盖）；
+//! - 设置改动立即生效、立即保存到 `<data-dir>/settings.json`；
+//! - 覆盖层由标题栏「设置」按钮、`Ctrl+,` 与命令面板打开，`Esc` / 「关闭」关闭。
+
+use gpui::{
+    AnyElement, App, ClickEvent, Context, InteractiveElement as _, IntoElement, ParentElement as _,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px, rgb,
+};
+use gpui_kit::component::{Theme, ThemeMode, h_flex};
+
+use crate::dialog_ui::{
+    dialog_button, dialog_footer, dialog_header, dialog_panel, dialog_section_title, modal_overlay,
+    text_line,
+};
+use crate::render::UiPalette;
+use crate::settings::{
+    AccentPreference, DEFAULT_FONT_SIZE_PX, FONT_FAMILY_OPTIONS, Settings, ThemePreference,
+};
+use crate::workbench::{OpenSettings, Workbench, Workspace};
+
+/// 把设置应用到 GPUI Kit 主题：切换深色 / 浅色，并按需覆盖强调色（`blue`）。
+pub(crate) fn apply_theme_preferences(
+    settings: &Settings,
+    window: Option<&mut Window>,
+    cx: &mut App,
+) {
+    let mode = match settings.theme {
+        ThemePreference::Dark => ThemeMode::Dark,
+        ThemePreference::Light => ThemeMode::Light,
+    };
+    Theme::change(mode, window, cx);
+    if let Some(hex) = settings.accent.rgb_hex() {
+        let accent: gpui::Hsla = rgb(hex).into();
+        Theme::update(cx, |theme| {
+            theme.colors.blue = accent;
+        });
+    }
+}
+
+impl Workbench {
+    /// `Ctrl+,`：打开设置（已打开时关闭）。
+    pub(crate) fn on_open_settings(
+        &mut self,
+        _: &OpenSettings,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.toggle_settings(cx);
+    }
+
+    /// 切换设置覆盖层。
+    pub(crate) fn toggle_settings(&mut self, cx: &mut Context<Self>) {
+        if self.settings_open {
+            self.close_settings(cx);
+        } else {
+            self.open_settings(cx);
+        }
+    }
+
+    /// 打开设置覆盖层（关闭其他模态覆盖层）。
+    pub(crate) fn open_settings(&mut self, cx: &mut Context<Self>) {
+        if self.settings_open {
+            return;
+        }
+        self.palette.open = false;
+        self.help_open = false;
+        self.export_dialog = None;
+        self.import_result = None;
+        self.apply_overlay = None;
+        self.session_jobs.export_generation = self.session_jobs.export_generation.wrapping_add(1);
+        self.session_jobs.import_generation = self.session_jobs.import_generation.wrapping_add(1);
+        self.session_jobs.apply_generation = self.session_jobs.apply_generation.wrapping_add(1);
+        self.session_jobs.history_generation = self.session_jobs.history_generation.wrapping_add(1);
+        self.settings_open = true;
+        tracing::info!(target: "workbench", "settings overlay opened");
+        cx.notify();
+    }
+
+    /// 关闭设置覆盖层。
+    pub(crate) fn close_settings(&mut self, cx: &mut Context<Self>) {
+        if !self.settings_open {
+            return;
+        }
+        self.settings_open = false;
+        tracing::info!(target: "workbench", "settings overlay closed");
+        cx.notify();
+    }
+
+    // ---- 偏好修改（立即生效并保存） -----------------------------------------
+
+    /// 切换深色 / 浅色主题；切换后按当前对比重新高亮（语法配色随主题变化）。
+    pub(crate) fn set_theme_preference(
+        &mut self,
+        theme: ThemePreference,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.settings.theme == theme {
+            return;
+        }
+        self.settings.theme = theme;
+        apply_theme_preferences(&self.settings, Some(window), cx);
+        self.persist_settings(cx);
+        // 语法高亮主题随深浅色切换：重新加载当前 Diff（若已打开）。
+        if !matches!(self.workspace, Workspace::Welcome) {
+            self.refresh(cx);
+        }
+        tracing::info!(target: "workbench", "theme preference changed: {}", theme.as_str());
+        self.set_status(
+            format!("设置已保存：主题 {}（深色 / 浅色）", theme.label()),
+            false,
+            cx,
+        );
+    }
+
+    /// 切换强调色。
+    pub(crate) fn set_accent_preference(
+        &mut self,
+        accent: AccentPreference,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.settings.accent == accent {
+            return;
+        }
+        self.settings.accent = accent;
+        apply_theme_preferences(&self.settings, Some(window), cx);
+        self.persist_settings(cx);
+        tracing::info!(target: "workbench", "accent preference changed: {}", accent.as_str());
+        self.set_status(format!("设置已保存：强调色 {}", accent.label()), false, cx);
+    }
+
+    /// 设置代码字体族。
+    pub(crate) fn set_editor_font_family(&mut self, family: &str, cx: &mut Context<Self>) {
+        let applied = self
+            .diff_view
+            .update(cx, |view, cx| view.set_font_family(family, cx));
+        if self.settings.editor_font_family == applied {
+            return;
+        }
+        self.settings.editor_font_family = applied.clone();
+        self.persist_settings(cx);
+        tracing::info!(
+            target: "workbench",
+            "editor font family changed: {applied}"
+        );
+        self.set_status(format!("设置已保存：代码字体 {applied}"), false, cx);
+    }
+
+    /// 调整代码字号（`delta` 通常为 ±1），返回实际生效的字号。
+    pub(crate) fn adjust_editor_font_size(&mut self, delta: f32, cx: &mut Context<Self>) {
+        let size = self.settings.adjust_font_size(delta);
+        self.diff_view.update(cx, |view, cx| {
+            view.set_font_size(size, cx);
+        });
+        self.persist_settings(cx);
+        tracing::info!(target: "workbench", "editor font size changed: {size:.0}px");
+        self.set_status(format!("设置已保存：代码字号 {size:.0} px"), false, cx);
+    }
+
+    /// 恢复默认设置（主题 / 强调色 / 字体族 / 字号）。
+    pub(crate) fn reset_settings_preferences(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let default = Settings::default();
+        if self.settings == default {
+            return;
+        }
+        let theme_changed = self.settings.theme != default.theme;
+        self.settings = default;
+        apply_theme_preferences(&self.settings, Some(window), cx);
+        let family = self.settings.editor_font_family.clone();
+        self.diff_view.update(cx, |view, cx| {
+            view.set_font_family(&family, cx);
+            view.set_font_size(DEFAULT_FONT_SIZE_PX, cx);
+        });
+        self.persist_settings(cx);
+        if theme_changed && !matches!(self.workspace, Workspace::Welcome) {
+            self.refresh(cx);
+        }
+        tracing::info!(target: "workbench", "settings reset to defaults");
+        self.set_status("设置已恢复默认值", false, cx);
+    }
+
+    /// 同步通过快捷键（`Ctrl+=` / `Ctrl+-` / `Ctrl+0`）改变后的字号到设置并保存。
+    pub(crate) fn sync_editor_font_size(&mut self, size_px: f32, cx: &mut Context<Self>) {
+        if (self.settings.editor_font_size_px - size_px).abs() > f32::EPSILON {
+            self.settings.editor_font_size_px = size_px;
+            self.settings.normalize();
+            self.persist_settings(cx);
+        }
+    }
+
+    /// 把当前设置写入 `<data-dir>/settings.json`；失败时写入日志与状态栏。
+    fn persist_settings(&mut self, cx: &mut Context<Self>) {
+        match self.settings.save(&self.app.data_dir) {
+            Ok(path) => tracing::info!(target: "workbench", "settings saved: {}", path.display()),
+            Err(error) => {
+                tracing::warn!(target: "workbench", "settings save failed: {error}");
+                self.set_status(format!("保存设置失败：{error}"), true, cx);
+            }
+        }
+    }
+
+    // ---- 渲染 ---------------------------------------------------------------
+
+    /// 设置覆盖层（模态）。未打开时返回 `None`。
+    pub(crate) fn render_settings_overlay(
+        &self,
+        palette: UiPalette,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if !self.settings_open {
+            return None;
+        }
+        let panel = dialog_panel(600.0, 620.0, palette);
+        let header = dialog_header(
+            "设置",
+            "外观与代码字体偏好：更改立即生效并保存到 settings.json（Ctrl+, 打开 / 关闭，Esc 关闭）",
+            palette,
+            cx,
+            Workbench::close_settings,
+        );
+
+        let mut body = div()
+            .id("settings-body")
+            .w_full()
+            .flex()
+            .flex_col()
+            .gap(px(14.0))
+            .px(px(16.0))
+            .py(px(12.0));
+        body = body
+            .child(render_appearance_section(self, palette, cx))
+            .child(render_font_section(self, palette, cx));
+
+        let footer = dialog_footer(palette)
+            .child(text_line(
+                "更改会立即生效并保存到 settings.json".to_string(),
+                palette.muted_foreground,
+                10.5,
+            ))
+            .child(div().flex_1())
+            .child(dialog_button(
+                "settings-reset",
+                "恢复默认",
+                false,
+                self.settings != Settings::default(),
+                palette,
+                cx,
+                |this, window, cx| this.reset_settings_preferences(window, cx),
+            ))
+            .child(dialog_button(
+                "settings-close",
+                "关闭",
+                true,
+                true,
+                palette,
+                cx,
+                |this, _window, cx| this.close_settings(cx),
+            ));
+
+        Some(modal_overlay(
+            panel
+                .child(header)
+                .child(body)
+                .child(footer.into_any_element())
+                .into_any_element(),
+        ))
+    }
+}
+
+/// 外观小节：主题（深色 / 浅色）与强调色。
+fn render_appearance_section(
+    workbench: &Workbench,
+    palette: UiPalette,
+    cx: &mut Context<Workbench>,
+) -> AnyElement {
+    let settings = workbench.settings.clone();
+    let theme_row = setting_row(
+        "主题",
+        palette,
+        vec![
+            theme_chip(
+                "settings-theme-dark",
+                ThemePreference::Dark.label(),
+                settings.theme == ThemePreference::Dark,
+                palette,
+                cx,
+                |this, window, cx| {
+                    this.set_theme_preference(ThemePreference::Dark, window, cx);
+                },
+            ),
+            theme_chip(
+                "settings-theme-light",
+                ThemePreference::Light.label(),
+                settings.theme == ThemePreference::Light,
+                palette,
+                cx,
+                |this, window, cx| {
+                    this.set_theme_preference(ThemePreference::Light, window, cx);
+                },
+            ),
+        ],
+    );
+    let accent_row = setting_row(
+        "强调色",
+        palette,
+        vec![
+            accent_chip(
+                "settings-accent-blue",
+                AccentPreference::Blue,
+                settings.accent == AccentPreference::Blue,
+                palette,
+                cx,
+                |this, window, cx| {
+                    this.set_accent_preference(AccentPreference::Blue, window, cx);
+                },
+            ),
+            accent_chip(
+                "settings-accent-green",
+                AccentPreference::Green,
+                settings.accent == AccentPreference::Green,
+                palette,
+                cx,
+                |this, window, cx| {
+                    this.set_accent_preference(AccentPreference::Green, window, cx);
+                },
+            ),
+            accent_chip(
+                "settings-accent-purple",
+                AccentPreference::Purple,
+                settings.accent == AccentPreference::Purple,
+                palette,
+                cx,
+                |this, window, cx| {
+                    this.set_accent_preference(AccentPreference::Purple, window, cx);
+                },
+            ),
+            accent_chip(
+                "settings-accent-orange",
+                AccentPreference::Orange,
+                settings.accent == AccentPreference::Orange,
+                palette,
+                cx,
+                |this, window, cx| {
+                    this.set_accent_preference(AccentPreference::Orange, window, cx);
+                },
+            ),
+        ],
+    );
+    div()
+        .w_full()
+        .flex()
+        .flex_col()
+        .gap(px(8.0))
+        .child(dialog_section_title("外观", palette))
+        .child(theme_row)
+        .child(accent_row)
+        .into_any_element()
+}
+
+/// 代码字体小节：字体族与字号。
+fn render_font_section(
+    workbench: &Workbench,
+    palette: UiPalette,
+    cx: &mut Context<Workbench>,
+) -> AnyElement {
+    let settings = workbench.settings.clone();
+    let mut family_chips = Vec::new();
+    for (family, label) in FONT_FAMILY_OPTIONS {
+        let selected = settings.editor_font_family == *family;
+        let family = *family;
+        family_chips.push(font_chip(
+            SharedString::from(format!("settings-font-{family}")),
+            label.to_string(),
+            selected,
+            palette,
+            cx,
+            move |this, cx| this.set_editor_font_family(family, cx),
+        ));
+    }
+    let family_row = setting_row("字体", palette, family_chips);
+
+    let size_row = setting_row(
+        "字号",
+        palette,
+        vec![
+            size_step_button("settings-font-dec", "−", palette, cx, |this, cx| {
+                this.adjust_editor_font_size(-1.0, cx);
+            }),
+            size_value(settings.editor_font_size_px, palette),
+            size_step_button("settings-font-inc", "+", palette, cx, |this, cx| {
+                this.adjust_editor_font_size(1.0, cx);
+            }),
+            text_line(
+                "Ctrl+= 增大 · Ctrl+- 减小 · Ctrl+0 重置".to_string(),
+                palette.muted_foreground,
+                10.5,
+            ),
+        ],
+    );
+
+    div()
+        .w_full()
+        .flex()
+        .flex_col()
+        .gap(px(8.0))
+        .child(dialog_section_title("代码字体（Diff 区域）", palette))
+        .child(family_row)
+        .child(size_row)
+        .into_any_element()
+}
+
+/// 设置行：左侧固定宽度标签 + 右侧控件。
+fn setting_row(label: &str, palette: UiPalette, controls: Vec<AnyElement>) -> AnyElement {
+    h_flex()
+        .w_full()
+        .items_center()
+        .gap(px(10.0))
+        .child(
+            div()
+                .flex_none()
+                .w(px(56.0))
+                .text_size(px(11.5))
+                .text_color(palette.muted_foreground)
+                .child(label.to_string()),
+        )
+        .child(
+            h_flex()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex_wrap()
+                .items_center()
+                .gap(px(6.0))
+                .children(controls),
+        )
+        .into_any_element()
+}
+
+/// 通用选项按钮（选中态保持可读：悬停时仍保留强调色底）。
+#[allow(clippy::too_many_arguments)]
+fn option_chip(
+    id: impl Into<gpui::ElementId>,
+    label: impl Into<SharedString>,
+    selected: bool,
+    palette: UiPalette,
+    cx: &mut Context<Workbench>,
+    on_click: impl Fn(&mut Workbench, &mut Context<Workbench>) + 'static,
+    leading: Option<AnyElement>,
+) -> AnyElement {
+    let bg = if selected {
+        palette.blue.opacity(0.35)
+    } else {
+        palette.secondary
+    };
+    let border = if selected {
+        palette.blue
+    } else {
+        palette.border
+    };
+    let hover_bg = if selected {
+        palette.blue.opacity(0.5)
+    } else {
+        palette.list_hover
+    };
+    let mut chip = div()
+        .id(id)
+        .flex_none()
+        .h(px(24.0))
+        .px(px(9.0))
+        .rounded(px(5.0))
+        .flex()
+        .items_center()
+        .gap(px(5.0))
+        .text_size(px(11.5))
+        .line_height(px(24.0))
+        .text_color(palette.foreground)
+        .bg(bg)
+        .border_1()
+        .border_color(border)
+        .cursor_pointer()
+        .hover(move |style| style.bg(hover_bg))
+        .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+            cx.stop_propagation();
+            on_click(this, cx);
+        }));
+    if let Some(leading) = leading {
+        chip = chip.child(leading);
+    }
+    chip.child(label.into()).into_any_element()
+}
+
+fn theme_chip(
+    id: &'static str,
+    label: &str,
+    selected: bool,
+    palette: UiPalette,
+    cx: &mut Context<Workbench>,
+    handler: impl Fn(&mut Workbench, &mut Window, &mut Context<Workbench>) + 'static,
+) -> AnyElement {
+    let bg = if selected {
+        palette.blue.opacity(0.35)
+    } else {
+        palette.secondary
+    };
+    let border = if selected {
+        palette.blue
+    } else {
+        palette.border
+    };
+    let hover_bg = if selected {
+        palette.blue.opacity(0.5)
+    } else {
+        palette.list_hover
+    };
+    div()
+        .id(id)
+        .flex_none()
+        .h(px(24.0))
+        .px(px(10.0))
+        .rounded(px(5.0))
+        .flex()
+        .items_center()
+        .text_size(px(11.5))
+        .line_height(px(24.0))
+        .text_color(palette.foreground)
+        .bg(bg)
+        .border_1()
+        .border_color(border)
+        .cursor_pointer()
+        .hover(move |style| style.bg(hover_bg))
+        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+            cx.stop_propagation();
+            handler(this, window, cx);
+        }))
+        .child(label.to_string())
+        .into_any_element()
+}
+
+fn accent_chip(
+    id: &'static str,
+    accent: AccentPreference,
+    selected: bool,
+    palette: UiPalette,
+    cx: &mut Context<Workbench>,
+    handler: impl Fn(&mut Workbench, &mut Window, &mut Context<Workbench>) + 'static,
+) -> AnyElement {
+    let swatch: gpui::Hsla = rgb(accent.swatch_hex()).into();
+    let swatch = div()
+        .flex_none()
+        .w(px(10.0))
+        .h(px(10.0))
+        .rounded(px(5.0))
+        .bg(swatch);
+    let bg = if selected {
+        palette.blue.opacity(0.35)
+    } else {
+        palette.secondary
+    };
+    let border = if selected {
+        palette.blue
+    } else {
+        palette.border
+    };
+    let hover_bg = if selected {
+        palette.blue.opacity(0.5)
+    } else {
+        palette.list_hover
+    };
+    div()
+        .id(id)
+        .flex_none()
+        .h(px(24.0))
+        .px(px(9.0))
+        .rounded(px(5.0))
+        .flex()
+        .items_center()
+        .gap(px(5.0))
+        .text_size(px(11.5))
+        .line_height(px(24.0))
+        .text_color(palette.foreground)
+        .bg(bg)
+        .border_1()
+        .border_color(border)
+        .cursor_pointer()
+        .hover(move |style| style.bg(hover_bg))
+        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+            cx.stop_propagation();
+            handler(this, window, cx);
+        }))
+        .child(swatch)
+        .child(accent.label().to_string())
+        .into_any_element()
+}
+
+fn font_chip(
+    id: SharedString,
+    label: String,
+    selected: bool,
+    palette: UiPalette,
+    cx: &mut Context<Workbench>,
+    handler: impl Fn(&mut Workbench, &mut Context<Workbench>) + 'static,
+) -> AnyElement {
+    option_chip(id, label, selected, palette, cx, handler, None)
+}
+
+fn size_step_button(
+    id: &'static str,
+    label: &'static str,
+    palette: UiPalette,
+    cx: &mut Context<Workbench>,
+    handler: impl Fn(&mut Workbench, &mut Context<Workbench>) + 'static,
+) -> AnyElement {
+    option_chip(id, label, false, palette, cx, handler, None)
+}
+
+fn size_value(size_px: f32, palette: UiPalette) -> AnyElement {
+    div()
+        .flex_none()
+        .w(px(52.0))
+        .h(px(24.0))
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_size(px(11.5))
+        .text_color(palette.foreground)
+        .child(format!("{size_px:.0} px"))
+        .into_any_element()
+}

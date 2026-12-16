@@ -34,7 +34,7 @@ pub use diff_view::{
     ToggleWhitespaceDisplay, UndoHunkDecision, bind_keys,
 };
 pub use model::{
-    DEFAULT_FONT_SIZE_PX, FindMatch, FindState, GoToLineError, MAX_FONT_SIZE_PX, MIN_FONT_SIZE_PX,
-    PaneModel, PaneStatus, ScrollPolicy, ScrollRequest,
+    DEFAULT_FONT_FAMILY, DEFAULT_FONT_SIZE_PX, FindMatch, FindState, GoToLineError,
+    MAX_FONT_SIZE_PX, MIN_FONT_SIZE_PX, PaneModel, PaneStatus, ScrollPolicy, ScrollRequest,
 };
 pub use whitespace::{SPACE_GLYPH, TAB_GLYPH, WhitespaceDisplay};

@@ -156,6 +156,7 @@ impl Workbench {
                 cx.quit();
             }
             PaletteCommand::OpenPalette => self.open_palette(window, cx),
+            PaletteCommand::OpenSettings => self.open_settings(cx),
             PaletteCommand::OpenHelp => self.open_help(cx),
             PaletteCommand::ExportPackage => self.open_export_dialog(cx),
             PaletteCommand::ImportResult => self.start_import_result(cx),
@@ -517,7 +518,10 @@ impl Workbench {
 
     /// Esc：按优先级关闭最上层覆盖层。
     fn close_top_overlay(&mut self, cx: &mut Context<Self>) {
-        if self.help_open {
+        if self.settings_open {
+            self.close_settings(cx);
+            cx.stop_propagation();
+        } else if self.help_open {
             self.close_help(cx);
             cx.stop_propagation();
         } else if self.export_dialog.is_some() {

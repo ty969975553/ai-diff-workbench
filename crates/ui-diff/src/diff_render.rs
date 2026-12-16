@@ -195,13 +195,12 @@ pub(crate) struct RowRenderEnv<'a> {
     pub hovered: Option<(DiffListId, usize)>,
 }
 
-/// 构造等宽字体：首选 Cascadia Mono，回退 Consolas（CJK / emoji 由系统回退）。
-pub(crate) fn mono_font() -> Font {
-    let mut mono = font("Cascadia Mono");
-    mono.fallbacks = Some(FontFallbacks::from_fonts(vec![
-        "Consolas".to_string(),
-        "Microsoft YaHei UI".to_string(),
-    ]));
+/// 构造等宽字体：首选给定字体族（默认 Cascadia Mono），回退 Consolas 与微软雅黑 UI（CJK / emoji 由系统回退）。
+pub(crate) fn mono_font(family: &str) -> Font {
+    let mut mono = font(family);
+    let mut fallbacks = vec!["Consolas".to_string(), "Microsoft YaHei UI".to_string()];
+    fallbacks.retain(|name| name != family);
+    mono.fallbacks = Some(FontFallbacks::from_fonts(fallbacks));
     mono
 }
 
@@ -400,7 +399,7 @@ pub(crate) fn render_unified_row(
             gutter_bg,
         },
     );
-    let marker_cell = unified_marker_cell(layout, &descriptor, bg);
+    let marker_cell = unified_marker_cell(layout, &descriptor, bg, model.font_family());
     let code = render_code_cell(
         model,
         theme,
@@ -531,6 +530,7 @@ fn render_unified_gutters(
     let old_gutter = render_gutter(
         theme,
         layout,
+        model.font_family(),
         &GutterSpec {
             line_no: unified.old_line,
             bg: state.gutter_bg,
@@ -545,6 +545,7 @@ fn render_unified_gutters(
     let new_gutter = render_gutter(
         theme,
         layout,
+        model.font_family(),
         &GutterSpec {
             line_no: unified.new_line,
             bg: state.gutter_bg,
@@ -563,6 +564,7 @@ fn unified_marker_cell(
     layout: &DiffLayout,
     descriptor: &UnifiedRowDescriptor,
     bg: Hsla,
+    font_family: &str,
 ) -> AnyElement {
     div()
         .flex_none()
@@ -571,7 +573,7 @@ fn unified_marker_cell(
         .flex()
         .items_center()
         .justify_center()
-        .font(mono_font())
+        .font(mono_font(font_family))
         .text_size(px(layout.font_size))
         .line_height(px(layout.row_height))
         .text_color(descriptor.marker_color)
@@ -665,6 +667,7 @@ fn side_parts(env: &RowRenderEnv<'_>, spec: &HalfSpec<'_>) -> (AnyElement, AnyEl
     let gutter = render_gutter(
         theme,
         layout,
+        model.font_family(),
         &GutterSpec {
             line_no,
             bg: gutter_bg,
@@ -745,7 +748,12 @@ fn render_sbs_half(
         .into_any_element()
 }
 
-fn render_gutter(theme: &DiffTheme, layout: &DiffLayout, spec: &GutterSpec) -> AnyElement {
+fn render_gutter(
+    theme: &DiffTheme,
+    layout: &DiffLayout,
+    font_family: &str,
+    spec: &GutterSpec,
+) -> AnyElement {
     let mark = if spec.hunk_start {
         match spec.decision {
             HunkDecision::Accepted => Some(("✓", theme.accepted)),
@@ -780,7 +788,7 @@ fn render_gutter(theme: &DiffTheme, layout: &DiffLayout, spec: &GutterSpec) -> A
         .bg(spec.bg)
         .border_r_1()
         .border_color(theme.border)
-        .font(mono_font())
+        .font(mono_font(font_family))
         .text_size(px(layout.gutter_font_size))
         .line_height(px(layout.row_height))
         .text_color(text_color);
@@ -864,7 +872,7 @@ fn render_code_cell(
         .items_center()
         .ml(px(-layout.h_offset))
         .whitespace_nowrap()
-        .font(mono_font())
+        .font(mono_font(model.font_family()))
         .text_size(px(layout.font_size))
         .line_height(px(layout.row_height))
         .text_color(default_color);
@@ -1253,6 +1261,11 @@ pub(crate) fn toolbar_button(
     } else {
         theme.button_hover_bg
     };
+    let hover_fg = if active {
+        theme.button_active_fg
+    } else {
+        theme.text
+    };
     let border = theme.border;
     let label: SharedString = label.into();
     let mut el = div()
@@ -1273,7 +1286,7 @@ pub(crate) fn toolbar_button(
     if enabled {
         el = el
             .cursor_pointer()
-            .hover(move |style| style.bg(hover_bg))
+            .hover(move |style| style.bg(hover_bg).text_color(hover_fg))
             .on_mouse_down(MouseButton::Left, |_event, _window, cx| {
                 cx.stop_propagation();
             })

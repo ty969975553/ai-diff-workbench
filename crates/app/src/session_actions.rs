@@ -1142,7 +1142,7 @@ impl Workbench {
             keep_scroll
         );
         let path_for_job = path.clone();
-        let syntax_slot: SyntaxSlot = self.syntax_slot.clone();
+        let syntax_slot: SyntaxSlot = self.active_syntax_slot();
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move {

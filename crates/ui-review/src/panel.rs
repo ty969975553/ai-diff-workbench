@@ -635,7 +635,12 @@ impl ReviewPanel {
             } else {
                 palette.card_border
             };
-            let hover_bg = palette.hover;
+            // 激活的筛选标签悬停时保持强调色底与可读前景色。
+            let hover_bg = if active {
+                palette.accent.opacity(0.32)
+            } else {
+                palette.hover
+            };
             let chip = h_flex()
                 .id(SharedString::from(format!(
                     "rw-review-filter-{}",
@@ -699,7 +704,12 @@ impl ReviewPanel {
         } else {
             palette.card_border
         };
-        let hover_bg = palette.hover;
+        // 选中行悬停时保留强调色底，避免「悬停即丢失选中高亮」。
+        let hover_bg = if selected {
+            palette.accent.opacity(0.26)
+        } else {
+            palette.hover
+        };
         let line_one = h_flex()
             .w_full()
             .items_center()
@@ -2108,7 +2118,12 @@ impl ReviewPanel {
             } else {
                 palette.muted
             };
-            let hover_bg = palette.hover;
+            // 已选中的类型标签悬停时不丢失强调色底。
+            let hover_bg = if selected {
+                palette.accent.opacity(0.34)
+            } else {
+                palette.hover
+            };
             let mut chip = h_flex()
                 .id(SharedString::from(format!(
                     "rw-review-composer-kind-{}",

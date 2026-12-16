@@ -52,6 +52,100 @@ impl Workbench {
         cx.notify();
     }
 
+    /// 设置文件树键盘游标并重绘。
+    pub(crate) fn set_tree_cursor(&mut self, index: Option<usize>, cx: &mut Context<Self>) {
+        if let Workspace::Repo(state) = &mut self.workspace
+            && state.tree_cursor != index
+        {
+            state.tree_cursor = index;
+            cx.notify();
+        }
+    }
+
+    /// 展开或折叠目录（不切换：`expanded` 指定目标状态）。
+    fn set_dir_expanded(&mut self, path: String, expanded: bool, cx: &mut Context<Self>) {
+        if let Workspace::Repo(state) = &mut self.workspace {
+            if expanded {
+                state.expanded_dirs.insert(path.clone());
+            } else {
+                state.expanded_dirs.remove(&path);
+            }
+            tracing::info!(target: "workbench", "file tree dir expanded={expanded}: path={path}");
+            cx.notify();
+        }
+    }
+
+    /// 「文件」标签页键盘导航（焦点在左侧面板时由根视图按键捕获调用）。
+    ///
+    /// `↑` / `↓` 移动游标，`→` 展开目录，`←` 折叠目录，`Enter` 切换目录或打开文件。
+    pub(crate) fn handle_file_tree_key(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
+        let rows = self.visible_file_rows();
+        if rows.is_empty() {
+            return false;
+        }
+        let in_files_tab =
+            matches!(&self.workspace, Workspace::Repo(state) if state.tab == LeftTab::Files);
+        if !in_files_tab {
+            return false;
+        }
+        let current = match &self.workspace {
+            Workspace::Repo(state) => state.tree_cursor,
+            _ => None,
+        };
+        let index = current.unwrap_or(0).min(rows.len() - 1);
+        match key {
+            "down" => {
+                self.set_tree_cursor(Some((index + 1).min(rows.len() - 1)), cx);
+                true
+            }
+            "up" => {
+                self.set_tree_cursor(Some(index.saturating_sub(1)), cx);
+                true
+            }
+            "right" => {
+                if let FileTreeRow::Dir {
+                    path,
+                    collapsed: true,
+                    ..
+                } = &rows[index]
+                {
+                    let path = path.clone();
+                    self.set_dir_expanded(path, true, cx);
+                }
+                true
+            }
+            "left" => {
+                if let FileTreeRow::Dir {
+                    path,
+                    collapsed: false,
+                    ..
+                } = &rows[index]
+                {
+                    let path = path.clone();
+                    self.set_dir_expanded(path, false, cx);
+                }
+                true
+            }
+            "enter" => {
+                match rows[index].clone() {
+                    FileTreeRow::Dir { path, .. } => self.on_file_tree_dir_clicked(path, cx),
+                    FileTreeRow::File { path, .. } => {
+                        let mode = match &self.workspace {
+                            Workspace::Repo(state) => state
+                                .open_file
+                                .as_ref()
+                                .map_or(FileViewMode::Read, |open| open.mode),
+                            _ => FileViewMode::Read,
+                        };
+                        self.open_repo_file(path, mode, cx);
+                    }
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// 点击文件树中的文件：打开阅读视图（沿用当前阅读 / Blame 模式）。
     pub(crate) fn on_file_tree_file_clicked(&mut self, path: String, cx: &mut Context<Self>) {
         let mode = match &self.workspace {
@@ -465,6 +559,7 @@ impl Workbench {
             && state.file_filter != text
         {
             state.file_filter = text;
+            state.tree_cursor = None;
             cx.notify();
         }
     }

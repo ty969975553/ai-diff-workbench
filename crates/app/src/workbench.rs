@@ -231,6 +231,8 @@ pub(crate) struct RepoState {
     pub file_filter: String,
     /// Files 标签页：「仅显示有改动的文件」开关。
     pub changed_only: bool,
+    /// Files 标签页键盘导航游标（当前可见行下标）。
+    pub tree_cursor: Option<usize>,
     /// Files 标签页：当前打开的文件（阅读 / Blame）。
     pub open_file: Option<OpenFileState>,
 }
@@ -279,6 +281,7 @@ impl RepoState {
             expanded_dirs: BTreeSet::new(),
             file_filter: String::new(),
             changed_only: false,
+            tree_cursor: None,
             open_file: None,
         };
         (state, first_change)

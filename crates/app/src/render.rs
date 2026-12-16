@@ -1556,16 +1556,24 @@ impl Workbench {
                   range: std::ops::Range<usize>,
                   _window: &mut Window,
                   cx: &mut Context<Self>| {
-                let open_path = match &this.workspace {
-                    Workspace::Repo(state) => {
-                        state.open_file.as_ref().map(|open| open.path.clone())
-                    }
-                    _ => None,
+                let (open_path, cursor) = match &this.workspace {
+                    Workspace::Repo(state) => (
+                        state.open_file.as_ref().map(|open| open.path.clone()),
+                        state.tree_cursor,
+                    ),
+                    _ => (None, None),
                 };
                 range
                     .map(|index| {
                         let row = &rows[index];
-                        this.render_file_tree_row(row, index, open_path.as_deref(), palette, cx)
+                        this.render_file_tree_row(
+                            row,
+                            index,
+                            open_path.as_deref(),
+                            cursor == Some(index),
+                            palette,
+                            cx,
+                        )
                     })
                     .collect::<Vec<_>>()
             },
@@ -1586,6 +1594,7 @@ impl Workbench {
         row: &FileTreeRow,
         row_index: usize,
         open_path: Option<&str>,
+        cursor: bool,
         palette: UiPalette,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -1599,6 +1608,11 @@ impl Workbench {
             } => {
                 let path_for_click = path.clone();
                 let chevron = if *collapsed { "▸" } else { "▾" };
+                let bg = if cursor {
+                    palette.blue.opacity(0.14)
+                } else {
+                    palette.sidebar
+                };
                 let mut el = div()
                     .id(("file-tree-dir", row_index))
                     .w_full()
@@ -1608,10 +1622,13 @@ impl Workbench {
                     .gap(px(4.0))
                     .pl(px(8.0 + *depth as f32 * 12.0))
                     .pr(px(10.0))
+                    .bg(bg)
                     .cursor_pointer()
                     .hover(move |style| style.bg(palette.list_hover))
-                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         cx.stop_propagation();
+                        this.panel_focus.focus(window, cx);
+                        this.set_tree_cursor(Some(row_index), cx);
                         this.on_file_tree_dir_clicked(path_for_click.clone(), cx);
                     }))
                     .child(
@@ -1646,6 +1663,8 @@ impl Workbench {
                 let selected = open_path == Some(path.as_str());
                 let bg = if selected {
                     palette.blue.opacity(0.22)
+                } else if cursor {
+                    palette.blue.opacity(0.14)
                 } else {
                     palette.sidebar
                 };
@@ -1667,8 +1686,10 @@ impl Workbench {
                     .bg(bg)
                     .cursor_pointer()
                     .hover(move |style| style.bg(hover_bg))
-                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         cx.stop_propagation();
+                        this.panel_focus.focus(window, cx);
+                        this.set_tree_cursor(Some(row_index), cx);
                         this.on_file_tree_file_clicked(path_for_click.clone(), cx);
                     }))
                     .child(

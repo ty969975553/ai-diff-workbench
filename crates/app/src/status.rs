@@ -103,6 +103,20 @@ pub(crate) struct StatusBarData<'a> {
     pub recovery: Option<&'a str>,
 }
 
+/// 状态栏文件路径最大显示字符数（超出时从头部截断，保留末尾路径与文件名）。
+const STATUS_FILE_MAX_CHARS: usize = 52;
+
+/// 截断状态栏显示的文件路径：超过上限时从头部截断并加 `…`，保留文件名。
+pub(crate) fn short_status_path(path: &str) -> String {
+    let count = path.chars().count();
+    if count <= STATUS_FILE_MAX_CHARS {
+        return path.to_string();
+    }
+    let keep = STATUS_FILE_MAX_CHARS.saturating_sub(1);
+    let tail: String = path.chars().skip(count - keep).collect();
+    format!("…{tail}")
+}
+
 /// 构造状态栏元素。
 pub(crate) fn render_status_bar(data: StatusBarData<'_>, theme: &Theme) -> StatusBar {
     let message_color = if data.message_is_error {
@@ -119,7 +133,7 @@ pub(crate) fn render_status_bar(data: StatusBarData<'_>, theme: &Theme) -> Statu
                 .bg(theme.secondary)
                 .text_color(theme.foreground)
                 .font_semibold()
-                .child(data.file.to_string()),
+                .child(short_status_path(data.file)),
         )
         .left(div().text_color(theme.green).child(data.stats.to_string()))
         .left(format!("L: {}", data.left_meta))
@@ -152,6 +166,16 @@ pub(crate) fn render_status_bar(data: StatusBarData<'_>, theme: &Theme) -> Statu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn short_status_path_keeps_file_name_and_truncates_from_front() {
+        assert_eq!(short_status_path("src/lib.rs"), "src/lib.rs");
+        let long = format!("{}/src/lib.rs", "very_long_directory_name/".repeat(4));
+        let short = short_status_path(&long);
+        assert!(short.starts_with('…'));
+        assert!(short.ends_with("src/lib.rs"));
+        assert_eq!(short.chars().count(), 52);
+    }
 
     #[test]
     fn side_meta_reflects_encoding_eol_and_binary() {

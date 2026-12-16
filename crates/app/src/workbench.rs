@@ -229,6 +229,8 @@ pub(crate) struct RepoState {
     pub expanded_dirs: BTreeSet<String>,
     /// Files 标签页：筛选文本（空 = 不过滤）。
     pub file_filter: String,
+    /// Files 标签页：「仅显示有改动的文件」开关。
+    pub changed_only: bool,
     /// Files 标签页：当前打开的文件（阅读 / Blame）。
     pub open_file: Option<OpenFileState>,
 }
@@ -276,6 +278,7 @@ impl RepoState {
             file_tree,
             expanded_dirs: BTreeSet::new(),
             file_filter: String::new(),
+            changed_only: false,
             open_file: None,
         };
         (state, first_change)
@@ -2752,6 +2755,10 @@ impl Workbench {
             return;
         }
         if !self.input_bar.is_visible() {
+            // 没有输入栏时 Esc 关闭当前阅读视图（文件标签页）。
+            if self.reader_active() {
+                self.close_open_file(cx);
+            }
             return;
         }
         self.input_bar.close();

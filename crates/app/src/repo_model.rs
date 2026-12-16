@@ -853,27 +853,43 @@ pub(crate) fn flatten_file_tree(
     nodes: &[FileTreeNode],
     expanded: &BTreeSet<String>,
     filter: &str,
+    changed_only: bool,
 ) -> Vec<FileTreeRow> {
     let needle = filter.trim().to_lowercase();
     let filtering = !needle.is_empty();
     let mut rows = Vec::new();
-    collect_tree_rows(nodes, 0, expanded, &needle, filtering, &mut rows);
+    collect_tree_rows(
+        nodes,
+        0,
+        expanded,
+        &needle,
+        filtering,
+        changed_only,
+        &mut rows,
+    );
     rows
 }
 
+#[allow(clippy::too_many_arguments)]
 fn collect_tree_rows(
     nodes: &[FileTreeNode],
     depth: usize,
     expanded: &BTreeSet<String>,
     needle: &str,
     filtering: bool,
+    changed_only: bool,
     out: &mut Vec<FileTreeRow>,
 ) -> bool {
+    // 筛选或「仅改动」时强制展开包含匹配项的目录。
+    let forcing = filtering || changed_only;
     let mut matched_any = false;
     for node in nodes {
         match node {
             FileTreeNode::File { path, name, badge } => {
                 if filtering && !path.to_lowercase().contains(needle) {
+                    continue;
+                }
+                if changed_only && badge.is_none() {
                     continue;
                 }
                 out.push(FileTreeRow::File {
@@ -890,14 +906,15 @@ fn collect_tree_rows(
                 children,
                 badge,
             } => {
-                if filtering {
+                if forcing {
                     let mut child_rows = Vec::new();
                     if collect_tree_rows(
                         children,
                         depth + 1,
                         expanded,
                         needle,
-                        true,
+                        filtering,
+                        changed_only,
                         &mut child_rows,
                     ) {
                         out.push(FileTreeRow::Dir {
@@ -920,7 +937,7 @@ fn collect_tree_rows(
                         badge: *badge,
                     });
                     if is_expanded {
-                        collect_tree_rows(children, depth + 1, expanded, needle, false, out);
+                        collect_tree_rows(children, depth + 1, expanded, needle, false, false, out);
                     }
                     matched_any = true;
                 }
@@ -1362,7 +1379,7 @@ mod tests {
 
         // 默认全部折叠：只有顶层目录与顶层文件。
         let expanded = BTreeSet::new();
-        let rows = flatten_file_tree(&tree, &expanded, "");
+        let rows = flatten_file_tree(&tree, &expanded, "", false);
         let labels: Vec<(String, bool, Option<&'static str>)> = rows
             .iter()
             .map(|row| match row {
@@ -1388,7 +1405,7 @@ mod tests {
         // 展开 src：只显示 src 的直接子项（deep 仍折叠）。
         let mut expanded = BTreeSet::new();
         expanded.insert("src".to_string());
-        let rows = flatten_file_tree(&tree, &expanded, "");
+        let rows = flatten_file_tree(&tree, &expanded, "", false);
         let paths: Vec<&str> = rows
             .iter()
             .map(|row| match row {
@@ -1408,7 +1425,7 @@ mod tests {
         );
 
         // 筛选：强制展开相关目录，只保留匹配路径；不区分大小写。
-        let rows = flatten_file_tree(&tree, &BTreeSet::new(), "NEW.RS");
+        let rows = flatten_file_tree(&tree, &BTreeSet::new(), "NEW.RS", false);
         let paths: Vec<&str> = rows
             .iter()
             .map(|row| match row {
@@ -1416,7 +1433,48 @@ mod tests {
             })
             .collect();
         assert_eq!(paths, vec!["src", "src/deep", "src/deep/new.rs"]);
-        assert!(flatten_file_tree(&tree, &BTreeSet::new(), "no-such-file").is_empty());
+        assert!(flatten_file_tree(&tree, &BTreeSet::new(), "no-such-file", false).is_empty());
+    }
+
+    #[test]
+    fn flatten_changed_only_shows_only_changed_files_and_their_dirs() {
+        let entries = vec![
+            RepoFileEntry {
+                path: "README.md".into(),
+                badge: None,
+            },
+            RepoFileEntry {
+                path: "src/lib.rs".into(),
+                badge: Some("M"),
+            },
+            RepoFileEntry {
+                path: "src/deep/new.rs".into(),
+                badge: Some("A"),
+            },
+            RepoFileEntry {
+                path: "docs/note.md".into(),
+                badge: Some("?"),
+            },
+        ];
+        let tree = build_file_tree(&entries);
+        let rows = flatten_file_tree(&tree, &BTreeSet::new(), "", true);
+        let paths: Vec<&str> = rows
+            .iter()
+            .map(|row| match row {
+                FileTreeRow::Dir { path, .. } | FileTreeRow::File { path, .. } => path.as_str(),
+            })
+            .collect();
+        assert_eq!(
+            paths,
+            vec![
+                "docs",
+                "docs/note.md",
+                "src",
+                "src/deep",
+                "src/deep/new.rs",
+                "src/lib.rs"
+            ]
+        );
     }
 
     #[test]

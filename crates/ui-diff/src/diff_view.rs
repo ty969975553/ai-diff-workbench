@@ -82,6 +82,11 @@ pub fn bind_keys(cx: &mut App) {
             crate::file_view::CopyFileSelection,
             Some(crate::file_view::KEY_CONTEXT),
         ),
+        KeyBinding::new(
+            "escape",
+            crate::file_view::CloseFileView,
+            Some(crate::file_view::KEY_CONTEXT),
+        ),
     ]);
 }
 

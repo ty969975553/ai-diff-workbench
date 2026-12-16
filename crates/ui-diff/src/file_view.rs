@@ -34,6 +34,8 @@ gpui_kit::actions!(
     [
         /// 复制当前选中的代码行（Ctrl+C）。
         CopyFileSelection,
+        /// 关闭阅读视图（Esc）。
+        CloseFileView,
     ]
 );
 /// Blame 列宽度（逻辑像素）。
@@ -62,6 +64,8 @@ pub enum FileViewEvent {
         /// 复制的行数。
         lines: usize,
     },
+    /// 请求关闭阅读视图（Esc）。
+    CloseRequested,
 }
 
 /// 单行 blame 的显示信息（数组下标即 0 起始行号）。
@@ -606,6 +610,16 @@ impl FileView {
         }
     }
 
+    /// `Esc`：请求宿主关闭阅读视图。
+    fn on_close_request(
+        &mut self,
+        _: &CloseFileView,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        cx.emit(FileViewEvent::CloseRequested);
+    }
+
     /// `Ctrl+C`：复制选中的行到剪贴板。
     fn on_copy_selection(
         &mut self,
@@ -1079,6 +1093,7 @@ impl Render for FileView {
             .key_context(KEY_CONTEXT)
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::on_copy_selection))
+            .on_action(cx.listener(Self::on_close_request))
             .child(
                 div()
                     .relative()

@@ -30,6 +30,7 @@ impl Workbench {
                 &state.file_tree,
                 &state.expanded_dirs,
                 &state.file_filter,
+                state.changed_only,
             ),
             _ => Vec::new(),
         }
@@ -359,6 +360,10 @@ impl Workbench {
                 tracing::info!(target: "workbench", "file lines copied: lines={lines}");
                 self.set_status(format!("已复制 {lines} 行代码"), false, cx);
             }
+            FileViewEvent::CloseRequested => {
+                tracing::info!(target: "workbench", "file view close requested (Esc)");
+                self.close_open_file(cx);
+            }
         }
     }
 
@@ -385,6 +390,9 @@ impl Workbench {
             return;
         }
         self.switch_tab(LeftTab::Files, cx);
+        if let Workspace::Repo(state) = &mut self.workspace {
+            state.changed_only = false;
+        }
         let input = self.file_filter_input.clone();
         input.update(cx, |state, cx| {
             state.set_value("", window, cx);
@@ -436,6 +444,16 @@ impl Workbench {
     }
 
     // ---- 筛选输入 -----------------------------------------------------------
+
+    /// 切换文件树的「仅改动」筛选。
+    pub(crate) fn toggle_changed_only_filter(&mut self, cx: &mut Context<Self>) {
+        if let Workspace::Repo(state) = &mut self.workspace {
+            state.changed_only = !state.changed_only;
+            let changed_only = state.changed_only;
+            tracing::info!(target: "workbench", "file tree changed-only filter: {changed_only}");
+            cx.notify();
+        }
+    }
 
     /// 文件筛选输入框内容变化：更新筛选文本并重绘树。
     pub(crate) fn on_file_filter_changed(&mut self, cx: &mut Context<Self>) {

@@ -590,6 +590,15 @@ impl Workbench {
                 |this, cx| this.request_file_history(cx),
             ))
             .child(toolbar_button(
+                "top-open-reader",
+                "查看文件",
+                false,
+                true,
+                palette,
+                cx,
+                |this, cx| this.open_reader_for_current(cx),
+            ))
+            .child(toolbar_button(
                 "top-refresh",
                 "刷新 F5",
                 false,
@@ -1509,11 +1518,27 @@ impl Workbench {
             .flex()
             .flex_col();
         column = column.child(
-            div()
-                .flex_none()
-                .px(px(8.0))
-                .py(px(6.0))
-                .child(Input::new(&self.file_filter_input).w_full().h(px(26.0))),
+            div().flex_none().px(px(8.0)).py(px(6.0)).child(
+                h_flex()
+                    .w_full()
+                    .gap(px(6.0))
+                    .items_center()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .child(Input::new(&self.file_filter_input).w_full().h(px(26.0))),
+                    )
+                    .child(toolbar_button(
+                        "files-changed-only",
+                        "仅改动",
+                        state.changed_only,
+                        true,
+                        palette,
+                        cx,
+                        |this, cx| this.toggle_changed_only_filter(cx),
+                    )),
+            ),
         );
         if state.file_entries.is_empty() {
             return column

@@ -204,7 +204,7 @@ review-workbench.exe --help
 
 - 所有文件读取、解码、Diff、行内 Diff 与语法高亮都在后台执行；旧请求通过 generation 编号丢弃，界面不阻塞。
 - 二进制文件显示「二进制文件」提示（不显示行级差异）；超过 256 MiB 的文件、IO 错误等显示 Diff 错误视图并在状态栏与日志中提示。
-- 语法高亮按扩展名选择（Rust / C / C++ / C# / Go / Python / JavaScript / TypeScript / TSX / JSON / TOML / YAML / Markdown / Dockerfile 等）；是否高亮结果由后台注入 DiffView。
+- 打开文件只做读取 / 解码 / 行级 Diff（完成后立即显示），不等待整篇文档语法高亮；语法高亮按扩展名选择（Rust / C / C++ / C# / Go / Python / JavaScript / TypeScript / TSX / JSON / TOML / YAML / Markdown / Dockerfile 等），按可视区在后台懒加载（`IncrementalHighlighter`，检查点 + 行缓存）并经 `DiffView::set_syntax_spans` 注入，滚动时按需补齐。
 - `Ctrl+O` 打开 GPUI 内置文件选择对话框（可多选；只选一个文件时右侧按空文档比较）；`F5` 重新读取当前来源。DiffView 中切换行内模式或忽略空白会发出重算请求，由后台按新选项重新计算 Diff 并保留滚动位置、语法高亮与同路径 Hunk 决策。
 
 ### 仓库模式

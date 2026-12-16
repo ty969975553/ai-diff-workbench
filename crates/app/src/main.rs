@@ -42,6 +42,7 @@ mod session_ui;
 mod settings;
 mod settings_ui;
 mod status;
+mod syntax_job;
 mod version_actions;
 mod workbench;
 

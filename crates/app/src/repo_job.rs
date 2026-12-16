@@ -1,5 +1,5 @@
 //! 仓库模式的后台任务：打开仓库、扫描状态与日志、读取提交变更 / 文件历史、
-//! 按 [`DiffTarget`] 读取两侧内容并计算 Diff 与语法高亮。
+//! 按 [`DiffTarget`] 读取两侧内容并计算 Diff。
 //!
 //! 所有 Git 访问都经由 `rw-service::RepoHandle`（只读，D-022）；所有函数都是同步阻塞的，
 //! 必须在后台任务中执行。
@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use rw_diff_engine::{DiffOptions, FileStatus};
 use rw_service::{CommitInfo, GitHeadInfo, RepoHandle, ReviewService, StatusEntry, TreeChange};
 
-use crate::diff_job::{JobError, PreparedDiff, SyntaxSlot, prepare_from_bytes};
+use crate::diff_job::{JobError, PreparedDiff, prepare_from_bytes};
 use crate::repo_model::DiffTarget;
 use crate::session_job::map_service_error;
 
@@ -281,13 +281,12 @@ fn read_target_bytes(repo: &RepoHandle, target: &DiffTarget) -> Result<PairBytes
     Ok(pair)
 }
 
-/// 按目标读取内容并在后台计算 Diff 与两侧语法高亮。
+/// 按目标读取内容并在后台计算 Diff（语法高亮由视口懒加载按需计算）。
 pub(crate) fn run_repo_diff(
     repo: &RepoHandle,
     target: &DiffTarget,
     options: &DiffOptions,
     cancel: &AtomicBool,
-    slot: &SyntaxSlot,
 ) -> Result<RepoPrepared, JobError> {
     check_cancel(cancel)?;
     let bytes = read_target_bytes(repo, target)?;
@@ -302,7 +301,6 @@ pub(crate) fn run_repo_diff(
         &bytes.right_highlight_path,
         options,
         cancel,
-        slot,
     )?;
     Ok(RepoPrepared {
         prepared,

@@ -21,12 +21,12 @@ use gpui::{
 };
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::resizable::ResizableState;
-use rw_diff_engine::{DiffOptions, FileStatus, TextDocument};
+use rw_diff_engine::{DiffOptions, FileStatus, SyntaxError, TextDocument};
 use rw_service::{
     AnnotationId, ChangedPath, CommitInfo, GitHeadInfo, RepoHandle, ReviewService, ReviewSession,
     TreeChange, ValidationIssue, Version, VersionId, VersionParent,
 };
-use rw_ui_diff::{DiffSide, DiffView, DiffViewEvent, HunkDecision};
+use rw_ui_diff::{DiffSide, DiffView, DiffViewEvent, HunkDecision, SyntaxRangeRequested};
 use rw_ui_review::{ReviewPanel, ReviewPanelEvent};
 
 use crate::agent_model::{ExportDialogState, ImportResultDialog};
@@ -47,7 +47,7 @@ use crate::repo_model::{
 use crate::review_model::ReviewState;
 use crate::samples::{DemoVariant, SampleKind};
 use crate::session_model::{ComparisonChoice, SideSlot, VersionModel};
-use crate::settings::{SYNTAX_THEME_LIGHT, Settings, ThemePreference};
+use crate::settings::{SYNTAX_THEME_DARK, SYNTAX_THEME_LIGHT, Settings, ThemePreference};
 use crate::status;
 
 gpui_kit::actions!(
@@ -444,6 +444,12 @@ pub(crate) struct Workbench {
     pub(crate) syntax_slot: SyntaxSlot,
     /// 浅色主题使用的语法高亮器槽（与 [`Self::syntax_slot`] 分开缓存）。
     pub(crate) syntax_slot_light: SyntaxSlot,
+    /// 视口懒语法高亮的增量高亮器缓存（每侧一个，按主题 / 路径 / 文档实例复用）。
+    pub(crate) syntax_cache: Arc<Mutex<crate::syntax_job::SyntaxCache>>,
+    /// 当前 Diff 的语法任务取消标志（切换文件 / 重新加载时置位）。
+    pub(crate) syntax_cancel: Arc<AtomicBool>,
+    /// Diff 重载代次：过期的语法高亮结果一律丢弃。
+    pub(crate) syntax_epoch: u64,
     /// 本轮内存中的逐文件 Hunk 决策（路径 → 已决定的 `(hunk_id, decision)` 列表）。
     pub(crate) decision_memory: BTreeMap<String, Vec<(String, HunkDecision)>>,
     /// 启动环境、应用服务与恢复摘要。
@@ -508,6 +514,13 @@ fn subscribe_events(
         },
     ));
     subscriptions.push(cx.subscribe_in(
+        diff_view,
+        &*window,
+        |this, _view, event: &SyntaxRangeRequested, _window, cx| {
+            this.on_syntax_range_requested(event, cx);
+        },
+    ));
+    subscriptions.push(cx.subscribe_in(
         review_panel,
         &*window,
         |this, _panel, event: &ReviewPanelEvent, window, cx| {
@@ -551,6 +564,7 @@ fn subscribe_events(
 
 impl Workbench {
     /// 创建工作台：初始化主题、DiffView、输入栏、事件订阅并启动初始加载。
+    #[allow(clippy::too_many_lines)]
     pub fn new(
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -629,6 +643,9 @@ impl Workbench {
             history_generation: 0,
             syntax_slot: new_syntax_slot(),
             syntax_slot_light: new_syntax_slot_with_theme(SYNTAX_THEME_LIGHT),
+            syntax_cache: Arc::new(Mutex::new(crate::syntax_job::SyntaxCache::default())),
+            syntax_cancel: Arc::new(AtomicBool::new(false)),
+            syntax_epoch: 0,
             decision_memory: BTreeMap::new(),
             app: AppRuntime::new(&config, 1),
             session_jobs: SessionJobs::default(),
@@ -782,7 +799,7 @@ impl Workbench {
         self.workspace = Workspace::Compare(compare_state);
         self.current = None;
         self.diff_view.update(cx, |view, cx| view.set_loading(cx));
-        self.set_task("计算 Diff 与语法高亮…", cx);
+        self.set_task("计算 Diff…", cx);
         self.set_status(format!("正在比较 {left_title} ↔ {right_title}…"), false, cx);
         tracing::info!(
             target: "workbench",
@@ -791,12 +808,9 @@ impl Workbench {
             left_log,
             right_log
         );
-        let syntax_slot = self.active_syntax_slot();
         cx.spawn(async move |this, cx| {
             let result = cx
-                .background_spawn(async move {
-                    diff_job::run_compare(&inputs, &options, &cancel, &syntax_slot)
-                })
+                .background_spawn(async move { diff_job::run_compare(&inputs, &options, &cancel) })
                 .await;
             let _ = this.update(cx, |this, cx| {
                 this.on_compare_loaded(generation, &left_title, &right_title, result, cx);
@@ -873,13 +887,11 @@ impl Workbench {
         } = context;
         let left_title = left_title.as_str();
         let right_title = right_title.as_str();
-        let PreparedDiff {
-            diff,
-            left,
-            right,
-            left_syntax,
-            right_syntax,
-        } = prepared;
+        let PreparedDiff { diff, left, right } = prepared;
+        // 切换文件 / 重新加载：取消在途语法任务并让旧结果失效。
+        self.syntax_cancel.store(true, Ordering::Relaxed);
+        self.syntax_cancel = Arc::new(AtomicBool::new(false));
+        self.syntax_epoch = self.syntax_epoch.wrapping_add(1);
         let session_origin = matches!(origin, DiffOrigin::Session);
         let path = diff.path.clone();
         let old_path = diff.old_path.clone();
@@ -913,12 +925,6 @@ impl Workbench {
                 path.clone(),
                 cx,
             );
-            if let Some(highlighted) = left_syntax {
-                view.set_syntax(DiffSide::Left, highlighted, cx);
-            }
-            if let Some(highlighted) = right_syntax {
-                view.set_syntax(DiffSide::Right, highlighted, cx);
-            }
             if !saved_decisions.is_empty() {
                 restore_saved_decisions(view, &saved_decisions, cx);
             }
@@ -1090,6 +1096,95 @@ impl Workbench {
                 self.set_status(format!("Hunk {hunk_id}：{label}（内存记录）"), false, cx);
             }
         }
+    }
+
+    /// `DiffView` 请求某侧一段连续行的语法高亮（视口懒加载）：
+    /// 在后台用 `IncrementalHighlighter` 计算后回传 `DiffView::set_syntax_spans`。
+    ///
+    /// 结果只在同一 Diff 代次（`syntax_epoch`）内有效；切换文件 / 重新加载时旧任务被取消、
+    /// 过期结果直接丢弃，不会把上一个文件的语法着色落到新文件上。
+    pub(crate) fn on_syntax_range_requested(
+        &mut self,
+        event: &SyntaxRangeRequested,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(current) = self.current.as_ref() else {
+            return;
+        };
+        if current.binary {
+            return;
+        }
+        let side = event.side;
+        let (document, path) = match side {
+            DiffSide::Left => (
+                current.left.clone(),
+                current
+                    .old_path
+                    .clone()
+                    .unwrap_or_else(|| current.path.clone()),
+            ),
+            DiffSide::Right => (current.right.clone(), current.path.clone()),
+        };
+        let theme = match self.settings.theme {
+            ThemePreference::Dark => SYNTAX_THEME_DARK,
+            ThemePreference::Light => SYNTAX_THEME_LIGHT,
+        };
+        let slot = self.active_syntax_slot();
+        let cache = self.syntax_cache.clone();
+        let cancel = self.syntax_cancel.clone();
+        let epoch = self.syntax_epoch;
+        let start = event.start_line;
+        let end = event.end_line;
+        tracing::debug!(
+            target: "workbench",
+            "syntax range requested: side={side:?} lines={start}..{end} path={path}"
+        );
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move {
+                    crate::syntax_job::highlight_range(crate::syntax_job::RangeRequest {
+                        slot: &slot,
+                        cache: &cache,
+                        side,
+                        theme,
+                        path: &path,
+                        document: &document,
+                        start_line: start,
+                        end_line: end,
+                        cancel: &cancel,
+                    })
+                })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                if this.syntax_epoch != epoch {
+                    tracing::debug!(
+                        target: "workbench",
+                        "syntax spans dropped (stale): side={side:?} lines={start}..{end}"
+                    );
+                    return;
+                }
+                match result {
+                    Ok(spans) => {
+                        tracing::debug!(
+                            target: "workbench",
+                            "syntax spans ready: side={side:?} lines={start}..{end} rows={}",
+                            spans.len()
+                        );
+                        this.diff_view.update(cx, |view, cx| {
+                            view.set_syntax_spans(side, start, spans, cx);
+                        });
+                    }
+                    Err(SyntaxError::Cancelled) => {}
+                    Err(error) => {
+                        tracing::warn!(
+                            target: "workbench",
+                            "syntax range highlight failed: side={side:?} lines={start}..{end} {error}"
+                        );
+                    }
+                }
+            });
+        })
+        .detach();
     }
 
     /// 按 DiffView 给出的新选项在后台重新计算当前文件 Diff。
@@ -1476,7 +1571,7 @@ impl Workbench {
             view.set_options(options.clone(), cx);
             view.set_loading(cx);
         });
-        self.set_task("计算 Diff 与语法高亮…", cx);
+        self.set_task("计算 Diff…", cx);
         self.set_status(format!("正在加载 {path}…"), false, cx);
         tracing::info!(
             target: "workbench",
@@ -1486,11 +1581,10 @@ impl Workbench {
         );
         let target_for_job = target.clone();
         let target_for_origin = target;
-        let syntax_slot = self.active_syntax_slot();
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move {
-                    repo_job::run_repo_diff(&repo, &target_for_job, &options, &cancel, &syntax_slot)
+                    repo_job::run_repo_diff(&repo, &target_for_job, &options, &cancel)
                 })
                 .await;
             let _ = this.update(cx, |this, cx| {

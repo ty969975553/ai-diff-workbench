@@ -17,7 +17,7 @@ use rw_service::{
 };
 
 use crate::cli::LaunchMode;
-use crate::diff_job::{JobError, SyntaxSlot};
+use crate::diff_job::JobError;
 use crate::review_model::ReviewState;
 use crate::session_job::{self, SessionBundle, StartupLoaded};
 use crate::session_model::{
@@ -1128,7 +1128,7 @@ impl Workbench {
             self.current = None;
             self.diff_view.update(cx, |view, cx| view.set_loading(cx));
         }
-        self.set_task("计算 Diff 与语法高亮…", cx);
+        self.set_task("计算 Diff…", cx);
         self.set_status(format!("正在加载 {path}…"), false, cx);
         tracing::info!(
             target: "workbench",
@@ -1142,7 +1142,6 @@ impl Workbench {
             keep_scroll
         );
         let path_for_job = path.clone();
-        let syntax_slot: SyntaxSlot = self.active_syntax_slot();
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move {
@@ -1155,7 +1154,6 @@ impl Workbench {
                         kind,
                         &base_options,
                         &cancel,
-                        &syntax_slot,
                     )
                 })
                 .await;

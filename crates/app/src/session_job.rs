@@ -14,7 +14,7 @@ use rw_service::{
 };
 
 use crate::demo_seed::{self, DemoSeedReport};
-use crate::diff_job::{JobError, PreparedDiff, SyntaxSlot, prepare_from_bytes};
+use crate::diff_job::{JobError, PreparedDiff, prepare_from_bytes};
 
 /// 服务层错误到后台任务结果的映射（取消保持为 [`JobError::Cancelled`]）。
 pub(crate) fn map_service_error(error: ServiceError) -> JobError {
@@ -292,7 +292,6 @@ pub(crate) fn run_session_pair(
     kind: ChangedKind,
     base_options: &DiffOptions,
     cancel: &AtomicBool,
-    slot: &SyntaxSlot,
 ) -> Result<SessionPairPrepared, JobError> {
     if cancel.load(Ordering::Relaxed) {
         return Err(JobError::Cancelled);
@@ -318,7 +317,6 @@ pub(crate) fn run_session_pair(
         path,
         &options,
         cancel,
-        slot,
     )?;
     Ok(SessionPairPrepared {
         prepared,

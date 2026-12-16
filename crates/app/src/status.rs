@@ -91,7 +91,7 @@ pub(crate) struct StatusBarData<'a> {
     pub scale: f32,
     /// GPU 适配器名称。
     pub gpu_name: Option<&'a str>,
-    /// 后台任务状态（如 `空闲` / `计算 Diff 与语法高亮…`）。
+    /// 后台任务状态（如 `空闲` / `计算 Diff…`）。
     pub task: &'a str,
     /// 最后一条消息。
     pub message: &'a str,

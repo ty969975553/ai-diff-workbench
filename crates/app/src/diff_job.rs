@@ -1,24 +1,24 @@
-//! 后台 Diff 计算：内容来源读取、解码、行级 Diff 与语法高亮。
+//! 后台 Diff 计算：内容来源读取、解码与行级 Diff。
 //!
 //! 本模块的全部入口都是同步阻塞函数，只能在 `cx.background_spawn` 的后台任务中调用；
-//! 结果通过 generation 编号回到 UI 线程（见 `workbench`）。语法高亮器在首次使用时
-//! 于后台线程初始化并缓存，之后被所有后台任务共享只读使用。
+//! 结果通过 generation 编号回到 UI 线程（见 `workbench`）。**整篇文档的语法高亮不在这里
+//! 计算**：打开文件只做读取 / 解码 / Diff 后立即显示，语法高亮由视口懒加载按需计算
+//! （`syntax_job` 响应 `DiffView` 的 `SyntaxRangeRequested`）。
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use rw_diff_engine::{
-    DiffError, DiffOptions, FileDiff, FileStatus, HighlightedDocument, LoadError, MAX_FILE_BYTES,
-    MAX_SYNTAX_LINE_LIMIT, SyntaxError, SyntaxHighlighter, TextDocument, diff_bytes,
-    diff_file_cancellable,
+    DiffError, DiffOptions, FileDiff, FileStatus, LoadError, MAX_FILE_BYTES, SyntaxHighlighter,
+    TextDocument, diff_bytes, diff_file_cancellable,
 };
 
 use crate::samples::{DemoVariant, SampleKind, generate_demo_text};
 
 /// 共享的语法高亮器槽：首次在后台线程创建，之后所有任务复用。
 ///
-/// 每个槽绑定一个内置高亮主题（深色 / 浅色主题各一个槽，见 `settings::SyntaxTheme`）。
+/// 每个槽绑定一个内置高亮主题（深色 / 浅色主题各一个槽，见 [`crate::settings`]）。
 #[derive(Clone)]
 pub(crate) struct SyntaxSlot {
     theme: &'static str,
@@ -45,7 +45,7 @@ pub(crate) fn new_syntax_slot_with_theme(theme: &'static str) -> SyntaxSlot {
 }
 
 /// 取得（必要时初始化）共享语法高亮器；初始化失败时返回 `None`（Diff 仍然可用）。
-fn shared_highlighter(slot: &SyntaxSlot) -> Option<Arc<SyntaxHighlighter>> {
+pub(crate) fn shared_highlighter(slot: &SyntaxSlot) -> Option<Arc<SyntaxHighlighter>> {
     slot.highlighter
         .get_or_init(|| match SyntaxHighlighter::with_theme(slot.theme) {
             Ok(highlighter) => Some(Arc::new(highlighter)),
@@ -154,10 +154,6 @@ pub(crate) struct PreparedDiff {
     pub left: Arc<TextDocument>,
     /// 右侧文档（二进制时为空的占位文档）。
     pub right: Arc<TextDocument>,
-    /// 左侧语法高亮（高亮失败或被跳过时为 `None`）。
-    pub left_syntax: Option<HighlightedDocument>,
-    /// 右侧语法高亮（高亮失败或被跳过时为 `None`）。
-    pub right_syntax: Option<HighlightedDocument>,
 }
 
 /// 读取文件字节：先检查大小上限，再读取内容。
@@ -178,12 +174,11 @@ pub(crate) fn too_large_message(bytes: u64) -> String {
     format!("文件过大（{bytes} 字节，超过上限 {MAX_FILE_BYTES} 字节）")
 }
 
-/// 在后台准备比较模式的 Diff（读取两侧内容、解码、Diff、语法高亮）。
+/// 在后台准备比较模式的 Diff（读取两侧内容、解码、Diff）。
 pub(crate) fn run_compare(
     inputs: &CompareInputs,
     options: &DiffOptions,
     cancel: &AtomicBool,
-    slot: &SyntaxSlot,
 ) -> Result<PreparedDiff, JobError> {
     if cancel.load(Ordering::Relaxed) {
         return Err(JobError::Cancelled);
@@ -208,7 +203,6 @@ pub(crate) fn run_compare(
         &right_path,
         options,
         cancel,
-        slot,
     )
 }
 
@@ -223,10 +217,10 @@ fn infer_compare_status(left_bytes: &[u8], right_bytes: &[u8]) -> FileStatus {
     }
 }
 
-/// 从原始字节准备 Diff：二进制走 `diff_bytes`，文本解码后计算 Diff 与两侧语法高亮。
+/// 从原始字节准备 Diff：二进制走 `diff_bytes`，文本解码后计算行级 Diff。
 ///
-/// `left_highlight_path` / `right_highlight_path` 只用于语法选择（可以不同于用于
-/// Hunk ID 的 `path`，例如重命名时左侧使用旧路径）。
+/// 语法高亮不在此处计算（由 `syntax_job` 按视口区间懒加载）；`left_highlight_path` /
+/// `right_highlight_path` 仍用于返回给调用方在请求懒高亮时选择语法（例如重命名时左侧使用旧路径）。
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn prepare_from_bytes(
     path: &str,
@@ -234,11 +228,10 @@ pub(crate) fn prepare_from_bytes(
     status: FileStatus,
     left_bytes: &[u8],
     right_bytes: &[u8],
-    left_highlight_path: &str,
-    right_highlight_path: &str,
+    _left_highlight_path: &str,
+    _right_highlight_path: &str,
     options: &DiffOptions,
     cancel: &AtomicBool,
-    slot: &SyntaxSlot,
 ) -> Result<PreparedDiff, JobError> {
     if cancel.load(Ordering::Relaxed) {
         return Err(JobError::Cancelled);
@@ -262,25 +255,12 @@ pub(crate) fn prepare_from_bytes(
     if cancel.load(Ordering::Relaxed) {
         return Err(JobError::Cancelled);
     }
-    let highlighter = shared_highlighter(slot);
-    let left_syntax = highlight_side(
-        highlighter.as_deref(),
-        left_highlight_path,
-        &left_doc,
-        cancel,
-    )?;
-    let right_syntax = highlight_side(
-        highlighter.as_deref(),
-        right_highlight_path,
-        &right_doc,
-        cancel,
-    )?;
+    let left_doc = Arc::new(left_doc);
+    let right_doc = Arc::new(right_doc);
     Ok(PreparedDiff {
         diff,
-        left: Arc::new(left_doc),
-        right: Arc::new(right_doc),
-        left_syntax,
-        right_syntax,
+        left: left_doc,
+        right: right_doc,
     })
 }
 
@@ -332,29 +312,6 @@ fn binary_prepared(
         diff,
         left: Arc::new(TextDocument::from_text("")),
         right: Arc::new(TextDocument::from_text("")),
-        left_syntax: None,
-        right_syntax: None,
-    }
-}
-
-/// 高亮一侧文档；高亮器缺失或非法主题时返回 `None`，取消时返回 [`JobError::Cancelled`]。
-fn highlight_side(
-    highlighter: Option<&SyntaxHighlighter>,
-    path: &str,
-    document: &TextDocument,
-    cancel: &AtomicBool,
-) -> Result<Option<HighlightedDocument>, JobError> {
-    let Some(highlighter) = highlighter else {
-        return Ok(None);
-    };
-    match highlighter.highlight_document_cancellable(path, document, MAX_SYNTAX_LINE_LIMIT, cancel)
-    {
-        Ok(highlighted) => Ok(Some(highlighted)),
-        Err(SyntaxError::Cancelled) => Err(JobError::Cancelled),
-        Err(error) => {
-            tracing::warn!(target: "workbench", "syntax highlight failed: {error}");
-            Ok(None)
-        }
     }
 }
 
@@ -381,7 +338,6 @@ mod tests {
     #[test]
     fn prepare_from_bytes_marks_binary() {
         let cancel = AtomicBool::new(false);
-        let slot = new_syntax_slot();
         let prepared = prepare_from_bytes(
             "a.bin",
             None,
@@ -392,19 +348,15 @@ mod tests {
             "a.bin",
             &DiffOptions::default(),
             &cancel,
-            &slot,
         )
         .expect("binary diff should be prepared");
         assert!(prepared.diff.is_binary());
-        assert!(prepared.left_syntax.is_none());
-        assert!(prepared.right_syntax.is_none());
         assert_eq!(prepared.left.line_count(), 0);
     }
 
     #[test]
-    fn prepare_from_bytes_diff_skips_syntax_for_empty_plain_paths() {
+    fn prepare_from_bytes_returns_text_diff_without_eager_syntax() {
         let cancel = AtomicBool::new(false);
-        let slot = new_syntax_slot();
         let prepared = prepare_from_bytes(
             "a.txt",
             None,
@@ -415,21 +367,17 @@ mod tests {
             "a.txt",
             &DiffOptions::default(),
             &cancel,
-            &slot,
         )
         .expect("text diff should be prepared");
         assert!(!prepared.diff.is_binary());
         assert_eq!(prepared.diff.hunks.len(), 1);
         assert_eq!(prepared.left.line_count(), 2);
         assert_eq!(prepared.right.line_count(), 2);
-        assert!(prepared.left_syntax.is_some());
-        assert!(prepared.right_syntax.is_some());
     }
 
     #[test]
     fn prepare_from_bytes_honours_cancellation() {
         let cancel = AtomicBool::new(true);
-        let slot = new_syntax_slot();
         let result = prepare_from_bytes(
             "a.txt",
             None,
@@ -440,7 +388,6 @@ mod tests {
             "a.txt",
             &DiffOptions::default(),
             &cancel,
-            &slot,
         );
         assert!(matches!(result, Err(JobError::Cancelled)));
     }

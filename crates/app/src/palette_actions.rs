@@ -517,9 +517,12 @@ impl Workbench {
             }
             return;
         }
-        // 左侧面板聚焦时「文件」标签页的树键盘导航（↑↓ 移动、←→ 折叠展开、Enter 打开）。
+        // 左侧面板聚焦时「文件」标签页的树键盘导航（↑↓ 移动、←→ 折叠展开、Enter 打开、Home/End 首尾、PageUp/PageDown 翻页）。
         if plain
-            && matches!(key, "up" | "down" | "left" | "right" | "enter")
+            && matches!(
+                key,
+                "up" | "down" | "left" | "right" | "enter" | "home" | "end" | "pageup" | "pagedown"
+            )
             && matches!(&self.workspace, Workspace::Repo(state) if state.tab == LeftTab::Files)
             && self.panel_focus.is_focused(window)
             && self.handle_file_tree_key(key, cx)

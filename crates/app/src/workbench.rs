@@ -705,7 +705,9 @@ impl Workbench {
             view.set_font_size(settings.editor_font_size_px, cx);
         });
         let file_filter_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("筛选 / 快速打开文件（回车打开首个）")
+            InputState::new(window, cx)
+                .placeholder("筛选 / 快速打开文件（回车打开首个）")
+                .clean_on_escape()
         });
         let input_state =
             cx.new(|cx| InputState::new(window, cx).placeholder(InputMode::Find.placeholder()));

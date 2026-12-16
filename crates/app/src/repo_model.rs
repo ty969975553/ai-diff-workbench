@@ -861,18 +861,63 @@ pub(crate) enum FileTreeRow {
     },
 }
 
-/// 判断 `needle` 是否为 `haystack` 的子序列（字符按顺序出现，可不连续）。
-fn is_subsequence(needle: &str, haystack: &str) -> bool {
-    let mut chars = haystack.chars();
-    needle
-        .chars()
-        .all(|ch| chars.any(|candidate| candidate == ch))
+/// 判断 `needle` 是否为 `haystack` 的子序列，并要求相邻命中字符之间最多跳过
+/// [`MAX_FUZZY_GAP`] 个字符；命中时返回总共跳过的字符数（越小越紧凑）。
+///
+/// 第一个命中字符之前的前缀不计入间隔（例如 `srcmain` 可以跳过 `crates/app/`）；
+/// 会尝试首字符的每个出现位置，避免贪心选中更早但走不通的位置
+/// （如 `crates` 里的 `s` 会挡住 `src/main.rs` 的匹配）。
+fn subsequence_gap(needle: &str, haystack: &str) -> Option<usize> {
+    const MAX_FUZZY_GAP: usize = 4;
+    let needle_chars: Vec<char> = needle.chars().collect();
+    let hay: Vec<char> = haystack.chars().collect();
+    let (&first, rest) = needle_chars.split_first()?;
+    if rest.is_empty() {
+        return None;
+    }
+    let mut best: Option<usize> = None;
+    for start in 0..hay.len() {
+        if hay[start] != first {
+            continue;
+        }
+        let mut pos = start + 1;
+        let mut total_gap = 0usize;
+        let mut matched = true;
+        for &want in rest {
+            let mut skipped = 0usize;
+            loop {
+                if pos >= hay.len() {
+                    matched = false;
+                    break;
+                }
+                if hay[pos] == want {
+                    pos += 1;
+                    break;
+                }
+                skipped += 1;
+                if skipped > MAX_FUZZY_GAP {
+                    matched = false;
+                    break;
+                }
+                pos += 1;
+            }
+            if !matched {
+                break;
+            }
+            total_gap += skipped;
+        }
+        if matched && best.is_none_or(|current| total_gap < current) {
+            best = Some(total_gap);
+        }
+    }
+    best
 }
 
 /// 筛选 / 快速打开：在全部文件条目中按匹配度排序返回扁平结果行。
 ///
 /// 排序优先级：文件名完全匹配 > 文件名前缀 > 文件名包含 > 路径包含 > 路径子序列模糊匹配；
-/// 同级按路径长度、再按字典序（忽略大小写）。`changed_only` 为真时只保留有变更徽标的文件。
+/// 模糊匹配按跳过的字符总数从少到多排序，其余同级按路径长度、再按字典序（忽略大小写）。
+/// `changed_only` 为真时只保留有变更徽标的文件。
 pub(crate) fn search_file_rows(
     entries: &[RepoFileEntry],
     filter: &str,
@@ -883,36 +928,38 @@ pub(crate) fn search_file_rows(
         return Vec::new();
     }
     let fuzzy = needle.chars().count() >= 2;
-    let mut ranked: Vec<(u8, usize, String, &RepoFileEntry)> = entries
+    let mut ranked: Vec<(u8, usize, usize, String, &RepoFileEntry)> = entries
         .iter()
         .filter(|entry| !changed_only || entry.badge.is_some())
         .filter_map(|entry| {
             let lower_path = entry.path.to_lowercase();
             let name_lower = lower_path.rsplit('/').next().unwrap_or(&lower_path);
-            let rank = if name_lower == needle {
-                0
+            let name_chars = entry.path.chars().count();
+            let (rank, gap) = if name_lower == needle {
+                (0, 0)
             } else if name_lower.starts_with(&needle) {
-                1
+                (1, 0)
             } else if name_lower.contains(&needle) {
-                2
+                (2, 0)
             } else if lower_path.contains(&needle) {
-                3
-            } else if fuzzy && is_subsequence(&needle, &lower_path) {
-                4
+                (3, 0)
+            } else if fuzzy {
+                (4, subsequence_gap(&needle, &lower_path)?)
             } else {
                 return None;
             };
-            Some((rank, entry.path.chars().count(), lower_path, entry))
+            Some((rank, gap, name_chars, lower_path, entry))
         })
         .collect();
     ranked.sort_by(|a, b| {
         a.0.cmp(&b.0)
             .then_with(|| a.1.cmp(&b.1))
             .then_with(|| a.2.cmp(&b.2))
+            .then_with(|| a.3.cmp(&b.3))
     });
     ranked
         .into_iter()
-        .map(|(_, _, _, entry)| {
+        .map(|(_, _, _, _, entry)| {
             let (parent, name) = match entry.path.rsplit_once('/') {
                 Some((parent, name)) => (parent.to_string(), name.to_string()),
                 None => (String::new(), entry.path.clone()),
@@ -1624,6 +1671,10 @@ mod tests {
                 path: "crates/app/src/reader.rs".into(),
                 badge: Some("A"),
             },
+            RepoFileEntry {
+                path: "docs/screenshots/acceptance/phase9/04-main-diff.png".into(),
+                badge: None,
+            },
         ];
         let search = |query: &str, changed_only: bool| -> Vec<(String, String, String)> {
             search_file_rows(&entries, query, changed_only)
@@ -1656,7 +1707,7 @@ mod tests {
         let main = search("main", false);
         assert_eq!(main[0].0, "crates/app/src/main.rs");
 
-        // 路径子序列模糊匹配（srcmain -> crates/app/src/main.rs）。
+        // 路径子序列模糊匹配（srcmain -> crates/app/src/main.rs），间隔过大的长路径不算命中。
         let fuzzy = search("srcmain", false);
         assert_eq!(fuzzy.len(), 1);
         assert_eq!(fuzzy[0].0, "crates/app/src/main.rs");

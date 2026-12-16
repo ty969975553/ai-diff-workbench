@@ -100,7 +100,8 @@ impl Workbench {
 
     /// 「文件」标签页键盘导航（焦点在左侧面板时由根视图按键捕获调用）。
     ///
-    /// `↑` / `↓` 移动游标，`→` 展开目录，`←` 折叠目录，`Enter` 切换目录或打开文件。
+    /// `↑` / `↓` 移动游标，`Home` / `End` 跳到首尾，`PageUp` / `PageDown` 翻 10 行，
+    /// `→` 展开目录，`←` 折叠目录，`Enter` 切换目录或打开文件。
     pub(crate) fn handle_file_tree_key(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
         let rows = self.visible_file_rows();
         if rows.is_empty() {
@@ -111,6 +112,7 @@ impl Workbench {
         if !in_files_tab {
             return false;
         }
+        const TREE_PAGE_ROWS: usize = 10;
         let current = match &self.workspace {
             Workspace::Repo(state) => state.tree_cursor,
             _ => None,
@@ -123,6 +125,22 @@ impl Workbench {
                     None => 0,
                 };
                 self.set_tree_cursor(Some(next), cx);
+                true
+            }
+            "home" => {
+                self.set_tree_cursor(Some(0), cx);
+                true
+            }
+            "end" => {
+                self.set_tree_cursor(Some(rows.len() - 1), cx);
+                true
+            }
+            "pageup" => {
+                self.set_tree_cursor(Some(index.saturating_sub(TREE_PAGE_ROWS)), cx);
+                true
+            }
+            "pagedown" => {
+                self.set_tree_cursor(Some((index + TREE_PAGE_ROWS).min(rows.len() - 1)), cx);
                 true
             }
             "up" => {
@@ -227,6 +245,16 @@ impl Workbench {
             Workspace::Repo(state) => {
                 if switch_tab {
                     state.tab = LeftTab::Files;
+                    // 展开祖先目录，清空筛选回到树视图时能定位到刚打开的文件。
+                    let mut prefix = String::new();
+                    let parts: Vec<&str> = path.split('/').collect();
+                    for part in &parts[..parts.len().saturating_sub(1)] {
+                        if !prefix.is_empty() {
+                            prefix.push('/');
+                        }
+                        prefix.push_str(part);
+                        state.expanded_dirs.insert(prefix.clone());
+                    }
                 }
                 state.open_file = Some(OpenFileState {
                     path: path.clone(),
@@ -396,7 +424,7 @@ impl Workbench {
             mode.label()
         );
         if mode == FileViewMode::Blame && !self.file_view.read(cx).has_blame() {
-            self.start_blame_load(path, cx);
+            self.start_blame_load(path, true, cx);
         }
         cx.notify();
     }
@@ -446,21 +474,22 @@ impl Workbench {
 
     /// 文件读取完成后：若当前为 Blame 模式且尚未加载 Blame，则开始加载。
     fn ensure_blame_if_needed(&mut self, cx: &mut Context<Self>) {
-        let Some((path, mode)) = (match &self.workspace {
+        let Some((path, mode, silent)) = (match &self.workspace {
             Workspace::Repo(state) => state
                 .open_file
                 .as_ref()
-                .map(|open| (open.path.clone(), open.mode)),
+                .map(|open| (open.path.clone(), open.mode, open.silent)),
             _ => None,
         }) else {
             return;
         };
         if mode == FileViewMode::Blame && self.file_view.read(cx).is_ready() {
-            self.start_blame_load(path, cx);
+            // 静默重载（F5 / 主题切换）触发的 Blame 同样不抢状态栏与任务提示。
+            self.start_blame_load(path, !silent, cx);
         }
     }
 
-    fn start_blame_load(&mut self, path: String, cx: &mut Context<Self>) {
+    fn start_blame_load(&mut self, path: String, announce: bool, cx: &mut Context<Self>) {
         let repo = match &self.workspace {
             Workspace::Repo(state) => state.repo.clone(),
             _ => return,
@@ -473,8 +502,13 @@ impl Workbench {
         self.blame_cancel = Some(cancel.clone());
         self.file_view
             .update(cx, |view, cx| view.set_blame_loading(cx));
-        self.set_task("计算 Blame…", cx);
-        tracing::info!(target: "workbench", "blame load started: gen={generation} path={path}");
+        if announce {
+            self.set_task("计算 Blame…", cx);
+        }
+        tracing::info!(
+            target: "workbench",
+            "blame load started: gen={generation} path={path} announce={announce}"
+        );
         let path_for_job = path.clone();
         cx.spawn(async move |this, cx| {
             let result = cx
@@ -483,7 +517,7 @@ impl Workbench {
                 )
                 .await;
             let _ = this.update(cx, |this, cx| {
-                this.on_blame_loaded(generation, path, result, cx);
+                this.on_blame_loaded(generation, path, announce, result, cx);
             });
         })
         .detach();
@@ -493,6 +527,7 @@ impl Workbench {
         &mut self,
         generation: u64,
         path: String,
+        announce: bool,
         result: Result<FileBlame, JobError>,
         cx: &mut Context<Self>,
     ) {
@@ -511,17 +546,23 @@ impl Workbench {
                 if state.open_file.as_ref().is_some_and(|open| open.path == path && open.mode == FileViewMode::Blame)
         );
         if !still_blame {
-            self.set_task("空闲", cx);
+            if announce {
+                self.set_task("空闲", cx);
+            }
             return;
         }
-        self.set_task("空闲", cx);
+        if announce {
+            self.set_task("空闲", cx);
+        }
         match result {
             Ok(blame) => {
                 let count = blame.lines.len();
                 let rows = blame_rows_from_service(&blame);
                 self.file_view
                     .update(cx, |view, cx| view.set_blame(rows, cx));
-                self.set_status(format!("已加载 Blame：{path}（{count} 行）"), false, cx);
+                if announce {
+                    self.set_status(format!("已加载 Blame：{path}（{count} 行）"), false, cx);
+                }
                 tracing::info!(target: "workbench", "blame loaded: path={path} lines={count}");
             }
             Err(JobError::Cancelled) => {}
@@ -529,7 +570,9 @@ impl Workbench {
                 self.file_view.update(cx, |view, cx| {
                     view.set_blame_error(message.clone(), cx);
                 });
-                self.set_status(format!("Blame 失败：{message}"), true, cx);
+                if announce {
+                    self.set_status(format!("Blame 失败：{message}"), true, cx);
+                }
                 tracing::warn!(target: "workbench", "blame failed: path={path} error={message}");
             }
         }
@@ -693,6 +736,19 @@ impl Workbench {
         window: &mut gpui::Window,
         cx: &mut Context<Self>,
     ) {
+        let filter_empty = match &self.workspace {
+            Workspace::Repo(state) => state.file_filter.trim().is_empty(),
+            _ => true,
+        };
+        if filter_empty {
+            // 输入为空时回车不做静默打开，避免误开树中第一个无关文件。
+            self.set_status(
+                "快速打开：请输入文件名或路径，再按回车打开首个匹配",
+                false,
+                cx,
+            );
+            return;
+        }
         let first = self
             .visible_file_rows()
             .into_iter()

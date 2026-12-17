@@ -147,6 +147,17 @@ fn log_commit_changes_compare_and_file_history() {
     assert_eq!(fourth[0].path, "d.txt");
     assert_eq!(fourth[0].kind, ChangeKind::Modified);
 
+    // --- commit_info -------------------------------------------------------
+    let info = repo.commit_info(&c3).unwrap();
+    assert_eq!(info.id, c3);
+    assert_eq!(info.short_id, &c3[..info.short_id.len()]);
+    assert_eq!(info.parent_ids, vec![c2.clone()]);
+    assert!(!info.summary.is_empty());
+    assert!(matches!(
+        repo.commit_info("no-such-commit"),
+        Err(GitError::InvalidRevision { .. })
+    ));
+
     // --- compare_commits ---------------------------------------------------
     assert_eq!(repo.compare_commits(&c2, &c3).unwrap(), third);
     assert_eq!(repo.compare_commits(&c1, &c2).unwrap(), second);

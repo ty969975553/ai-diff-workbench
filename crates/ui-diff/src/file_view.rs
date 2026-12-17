@@ -90,11 +90,28 @@ pub enum FileViewEvent {
         /// 是否为未提交的本地改动。
         uncommitted: bool,
     },
+    /// Blame 模式下右键某行：请求宿主在鼠标位置打开提交操作菜单。
+    BlameCommitMenuRequested {
+        /// 完整提交 ID（未提交为空）。
+        commit_id: String,
+        /// 缩写提交 ID。
+        short_commit: String,
+        /// 作者名。
+        author: String,
+        /// 提交摘要。
+        summary: String,
+        /// 鼠标窗口坐标 X（逻辑像素，已取整）。
+        x: i32,
+        /// 鼠标窗口坐标 Y（逻辑像素，已取整）。
+        y: i32,
+    },
 }
 
 /// 单行 blame 的显示信息（数组下标即 0 起始行号）。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BlameRow {
+    /// 完整提交 ID（未提交为空）。
+    pub commit_id: String,
     /// 缩写提交 ID（未提交为空）。
     pub short_commit: String,
     /// 作者名。
@@ -120,7 +137,14 @@ fn compute_blame_runs(rows: &[BlameRow]) -> Vec<BlameCell> {
     let mut group: i64 = -1;
     let mut previous: Option<(bool, &str)> = None;
     for row in rows {
-        let key = (row.uncommitted, row.short_commit.as_str());
+        let key = (
+            row.uncommitted,
+            if row.commit_id.is_empty() {
+                row.short_commit.as_str()
+            } else {
+                row.commit_id.as_str()
+            },
+        );
         let is_start = previous != Some(key);
         if is_start {
             group += 1;
@@ -520,8 +544,13 @@ impl FileView {
 
     /// 注入 Blame 结果（数组下标为 0 起始行号）。
     pub fn set_blame(&mut self, rows: Vec<BlameRow>, cx: &mut Context<Self>) {
+        self.set_blame_shared(Arc::new(rows), cx);
+    }
+
+    /// 注入共享的 Blame 结果（宿主按文件缓存后复用，避免重复解析）。
+    pub fn set_blame_shared(&mut self, rows: Arc<Vec<BlameRow>>, cx: &mut Context<Self>) {
         self.blame_runs = Some(Arc::new(compute_blame_runs(&rows)));
-        self.blame_state = BlameState::Ready(Arc::new(rows));
+        self.blame_state = BlameState::Ready(rows);
         cx.notify();
     }
 
@@ -762,6 +791,37 @@ impl FileView {
             selection.focus = line;
             cx.notify();
         }
+    }
+
+    /// Blame 列右键：把该行的提交信息与鼠标窗口坐标发给宿主打开操作菜单。
+    fn on_blame_commit_right_click(
+        &mut self,
+        line: usize,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.focus_handle.focus(window, cx);
+        if !self.show_blame {
+            return;
+        }
+        let Some(row) = (match &self.blame_state {
+            BlameState::Ready(rows) => rows.get(line),
+            _ => None,
+        }) else {
+            return;
+        };
+        if row.uncommitted || row.commit_id.is_empty() {
+            return;
+        }
+        cx.emit(FileViewEvent::BlameCommitMenuRequested {
+            commit_id: row.commit_id.clone(),
+            short_commit: row.short_commit.clone(),
+            author: row.author.clone(),
+            summary: row.summary.clone(),
+            x: event.position.x.as_f32().round() as i32,
+            y: event.position.y.as_f32().round() as i32,
+        });
     }
 
     /// `Esc`：请求宿主关闭阅读视图。
@@ -1038,7 +1098,7 @@ fn render_file_row(
         .child(gutter);
 
     if env.show_blame {
-        row = row.child(render_blame_cell(idx, view, env));
+        row = row.child(render_blame_cell(idx, view, env, weak.clone()));
     }
 
     let source = view
@@ -1155,9 +1215,15 @@ fn lines_text(document: &TextDocument, range: Range<usize>) -> Option<(String, u
 
 /// 渲染单行的 Blame 列（提交短 ID / 作者 / 日期，连续同一提交只在首行显示并交替底色）。
 #[allow(clippy::too_many_lines)]
-fn render_blame_cell(idx: usize, view: &FileView, env: &RowEnv) -> AnyElement {
+fn render_blame_cell(
+    idx: usize,
+    view: &FileView,
+    env: &RowEnv,
+    weak: WeakEntity<FileView>,
+) -> AnyElement {
     let theme = &env.theme;
     let mut cell = div()
+        .id(("blame-cell", idx))
         .flex_none()
         .w(px(BLAME_COLUMN_WIDTH))
         .h_full()
@@ -1253,6 +1319,17 @@ fn render_blame_cell(idx: usize, view: &FileView, env: &RowEnv) -> AnyElement {
                                 }),
                         );
                 }
+                if !row.uncommitted && !row.commit_id.is_empty() {
+                    let right_weak = weak;
+                    cell = cell.on_mouse_down(
+                        MouseButton::Right,
+                        move |event: &MouseDownEvent, window: &mut Window, cx: &mut App| {
+                            let _ = right_weak.update(cx, |view, cx| {
+                                view.on_blame_commit_right_click(idx, event, window, cx);
+                            });
+                        },
+                    );
+                }
             }
         }
     }
@@ -1332,6 +1409,7 @@ mod tests {
 
     fn row(short: &str, uncommitted: bool) -> BlameRow {
         BlameRow {
+            commit_id: String::new(),
             short_commit: short.to_string(),
             author: "a".to_string(),
             author_time: 1_700_000_000,

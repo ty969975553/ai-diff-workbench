@@ -5,14 +5,14 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use gpui::{AppContext as _, Context};
-use rw_service::FileBlame;
+use rw_service::{CommitInfo, FileBlame};
 use rw_ui_diff::{BlameRow, DiffSide, FileSyntaxRangeRequested, FileViewEvent};
 
 use crate::diff_job::JobError;
 use crate::repo_job::{self, RepoFileContent};
 use crate::repo_model::{FileTreeRow, LeftTab, StatusFile, StatusGroup};
 use crate::settings::{SYNTAX_THEME_DARK, SYNTAX_THEME_LIGHT, ThemePreference};
-use crate::workbench::{FileViewMode, OpenFileState, Workbench, Workspace};
+use crate::workbench::{BlameCommitMenu, FileViewMode, OpenFileState, Workbench, Workspace};
 
 impl Workbench {
     /// 当前是否处于「文件」标签页的单文件阅读视图。
@@ -212,6 +212,7 @@ impl Workbench {
         mode: FileViewMode,
         cx: &mut Context<Self>,
     ) {
+        self.blame_commit_menu = None;
         self.remember_reader_scroll(cx);
         let restore_line = self.reader_scroll_lines.get(&path).copied();
         self.start_open_repo_file(path, mode, true, false, restore_line, cx);
@@ -448,13 +449,14 @@ impl Workbench {
             mode.label()
         );
         if mode == FileViewMode::Blame && !self.file_view.read(cx).has_blame() {
-            self.start_blame_load(path, true, cx);
+            self.ensure_blame_loaded(path, true, cx);
         }
         cx.notify();
     }
 
     /// 关闭当前打开的阅读文件（连同取消在途读取 / Blame）。
     pub(crate) fn close_open_file(&mut self, cx: &mut Context<Self>) {
+        self.blame_commit_menu = None;
         self.remember_reader_scroll(cx);
         if let Workspace::Repo(state) = &mut self.workspace {
             state.open_file = None;
@@ -510,8 +512,23 @@ impl Workbench {
         };
         if mode == FileViewMode::Blame && self.file_view.read(cx).is_ready() {
             // 静默重载（F5 / 主题切换）触发的 Blame 同样不抢状态栏与任务提示。
-            self.start_blame_load(path, !silent, cx);
+            self.ensure_blame_loaded(path, !silent, cx);
         }
+    }
+
+    /// 优先命中逐文件 Blame 缓存（即时显示），否则启动后台加载。
+    fn ensure_blame_loaded(&mut self, path: String, announce: bool, cx: &mut Context<Self>) {
+        if let Some(rows) = self.blame_cache.get(&path).cloned() {
+            let count = rows.len();
+            self.file_view
+                .update(cx, |view, cx| view.set_blame_shared(rows, cx));
+            tracing::info!(target: "workbench", "blame cache hit: path={path} lines={count}");
+            if announce {
+                self.set_status(format!("已加载 Blame：{path}（{count} 行）"), false, cx);
+            }
+            return;
+        }
+        self.start_blame_load(path, announce, cx);
     }
 
     fn start_blame_load(&mut self, path: String, announce: bool, cx: &mut Context<Self>) {
@@ -584,9 +601,10 @@ impl Workbench {
         match result {
             Ok(blame) => {
                 let count = blame.lines.len();
-                let rows = blame_rows_from_service(&blame);
+                let rows = Arc::new(blame_rows_from_service(&blame));
+                self.blame_cache.insert(path.clone(), rows.clone());
                 self.file_view
-                    .update(cx, |view, cx| view.set_blame(rows, cx));
+                    .update(cx, |view, cx| view.set_blame_shared(rows, cx));
                 if announce {
                     self.set_status(format!("已加载 Blame：{path}（{count} 行）"), false, cx);
                 }
@@ -632,7 +650,12 @@ impl Workbench {
     }
 
     /// `FileView` 事件：复制选区成功时在状态栏给出反馈。
-    pub(crate) fn on_file_view_event(&mut self, event: &FileViewEvent, cx: &mut Context<Self>) {
+    pub(crate) fn on_file_view_event(
+        &mut self,
+        event: &FileViewEvent,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
         match event {
             FileViewEvent::Copied { lines } => {
                 tracing::info!(target: "workbench", "file lines copied: lines={lines}");
@@ -658,7 +681,144 @@ impl Workbench {
                 };
                 self.set_status(text, false, cx);
             }
+            FileViewEvent::BlameCommitMenuRequested {
+                commit_id,
+                short_commit,
+                author,
+                summary,
+                x,
+                y,
+            } => {
+                if commit_id.is_empty() {
+                    return;
+                }
+                self.blame_commit_menu = Some(BlameCommitMenu {
+                    commit_id: commit_id.clone(),
+                    short_commit: short_commit.clone(),
+                    author: author.clone(),
+                    summary: summary.clone(),
+                    x: *x as f32,
+                    y: *y as f32,
+                });
+                tracing::info!(
+                    target: "workbench",
+                    "blame commit menu opened: commit={short_commit} pos={x},{y}"
+                );
+                // 把焦点移到根视图：Esc 由根视图处理为「关闭菜单」，不会触发阅读视图的 Esc 关闭。
+                self.focus_handle.focus(window, cx);
+                cx.notify();
+            }
         }
+    }
+
+    /// 关闭 Blame 提交右键菜单并把焦点还给阅读视图（仍在阅读模式时）。
+    pub(crate) fn close_blame_commit_menu_with_focus(
+        &mut self,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.blame_commit_menu.take().is_some() {
+            if self.reader_active() {
+                self.file_view.update(cx, |view, cx| view.focus(window, cx));
+            }
+            cx.notify();
+        }
+    }
+
+    /// 读取右键菜单所指提交的真实元数据，再打开历史（`file_only` 为假）或该提交中当前文件的 Diff。
+    pub(crate) fn activate_blame_commit_menu(
+        &mut self,
+        file_only: bool,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(menu) = self.blame_commit_menu.take() else {
+            return;
+        };
+        let repo = match &self.workspace {
+            Workspace::Repo(state) => state.repo.clone(),
+            _ => return,
+        };
+        let path = if file_only {
+            match &self.workspace {
+                Workspace::Repo(state) => state.open_file.as_ref().map(|open| open.path.clone()),
+                _ => None,
+            }
+        } else {
+            None
+        };
+        if file_only && path.is_none() {
+            if self.reader_active() {
+                self.file_view.update(cx, |view, cx| view.focus(window, cx));
+            }
+            self.set_status("当前没有打开的文件", true, cx);
+            return;
+        }
+        let generation = self.next_commit_generation();
+        self.set_task("读取提交信息…", cx);
+        self.set_status(format!("正在读取提交 {}…", menu.short_commit), false, cx);
+        let commit_id = menu.commit_id.clone();
+        tracing::info!(
+            target: "workbench",
+            "blame commit menu action: commit={} file_only={file_only}",
+            menu.short_commit
+        );
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move { repo_job::load_commit_info(&repo, &commit_id) })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.on_blame_commit_loaded(generation, path, result, cx);
+            });
+        })
+        .detach();
+    }
+
+    fn on_blame_commit_loaded(
+        &mut self,
+        generation: u64,
+        pending_file: Option<String>,
+        result: Result<CommitInfo, JobError>,
+        cx: &mut Context<Self>,
+    ) {
+        if generation != self.commit_generation {
+            return;
+        }
+        self.set_task("空闲", cx);
+        match result {
+            Ok(commit) => {
+                if let Workspace::Repo(state) = &mut self.workspace {
+                    state.pending_commit_file = pending_file;
+                    state.selection = None;
+                }
+                self.select_commit(commit, cx);
+            }
+            Err(JobError::Cancelled) => {}
+            Err(JobError::Message(message)) => {
+                self.set_status(format!("读取提交失败：{message}"), true, cx);
+            }
+        }
+    }
+
+    /// 复制 Blame 提交右键菜单对应的完整提交 ID。
+    pub(crate) fn copy_blame_commit_id(
+        &mut self,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(menu) = self.blame_commit_menu.take() else {
+            return;
+        };
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(menu.commit_id.clone()));
+        tracing::info!(
+            target: "workbench",
+            "blame commit id copied: {}",
+            menu.commit_id
+        );
+        if self.reader_active() {
+            self.file_view.update(cx, |view, cx| view.focus(window, cx));
+        }
+        self.set_status(format!("已复制提交 ID：{}", menu.commit_id), false, cx);
     }
 
     // ---- 快速打开与命令入口 ----------------------------------------------------
@@ -683,6 +843,7 @@ impl Workbench {
             self.set_status("快速打开文件仅在仓库模式可用", true, cx);
             return;
         }
+        self.blame_commit_menu = None;
         self.switch_tab(LeftTab::Files, cx);
         if let Workspace::Repo(state) = &mut self.workspace {
             state.changed_only = false;
@@ -994,6 +1155,7 @@ fn blame_rows_from_service(blame: &FileBlame) -> Vec<BlameRow> {
         .unwrap_or(0);
     let mut rows = vec![
         BlameRow {
+            commit_id: String::new(),
             short_commit: "—".to_string(),
             author: String::new(),
             author_time: 0,
@@ -1010,6 +1172,7 @@ fn blame_rows_from_service(blame: &FileBlame) -> Vec<BlameRow> {
             continue;
         }
         rows[index] = BlameRow {
+            commit_id: line.commit.clone().unwrap_or_default(),
             short_commit: line.short_commit.clone(),
             author: line.author.clone(),
             author_time: line.author_time,
@@ -1079,8 +1242,13 @@ mod tests {
         };
         let rows = blame_rows_from_service(&blame);
         assert_eq!(rows.len(), 4);
+        assert_eq!(
+            rows[0].commit_id,
+            "1111111111111111111111111111111111111111"
+        );
         assert_eq!(rows[0].short_commit, "1111111");
         assert!(!rows[0].uncommitted);
+        assert!(rows[1].commit_id.is_empty());
         assert!(rows[1].uncommitted);
         assert_eq!(rows[1].author, "Not Committed Yet");
         assert_eq!(rows[2].short_commit, "—");

@@ -1434,7 +1434,7 @@ impl Render for Workbench {
         };
         let input_bar = self.input_bar.render(cx);
         let status_bar = self.render_status_bar(scale, cx);
-        let overlay = self.render_top_overlay(palette, cx);
+        let overlay = self.render_top_overlay(palette, window, cx);
         let weak = cx.weak_entity();
         let mut root = div()
             .id("workbench-root")
@@ -1490,8 +1490,13 @@ impl Render for Workbench {
 }
 
 impl Workbench {
-    /// 当前最上层覆盖层（命令面板 > 设置 > 帮助 > Apply > 导出 / 导入），仅渲染一个。
-    fn render_top_overlay(&self, palette: UiPalette, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// 当前最上层覆盖层（命令面板 > 设置 > 帮助 > Apply > 导出 / 导入 > Blame 提交右键菜单），仅渲染一个。
+    fn render_top_overlay(
+        &self,
+        palette: UiPalette,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         if let Some(element) = self.render_palette_overlay(palette, cx) {
             return Some(element);
         }
@@ -1507,7 +1512,121 @@ impl Workbench {
         if let Some(element) = self.render_export_dialog(palette, cx) {
             return Some(element);
         }
-        self.render_import_result_dialog(palette, cx)
+        if let Some(element) = self.render_import_result_dialog(palette, cx) {
+            return Some(element);
+        }
+        self.render_blame_commit_menu(palette, window, cx)
+    }
+
+    /// Blame 列右键菜单：查看提交历史与变更、查看本文件在该提交中的 Diff、复制完整提交 ID。
+    #[allow(clippy::too_many_lines)]
+    fn render_blame_commit_menu(
+        &self,
+        palette: UiPalette,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let menu = self.blame_commit_menu.as_ref()?;
+        let viewport = window.viewport_size();
+        let width = 300.0_f32;
+        let x = menu.x.min(viewport.width.as_f32() - width - 8.0).max(8.0);
+        let y = (menu.y).min(viewport.height.as_f32() - 184.0).max(8.0);
+        let summary = if menu.summary.is_empty() {
+            "（无提交说明）".to_string()
+        } else {
+            menu.summary.clone()
+        };
+        let panel = div()
+            .id("blame-commit-menu")
+            .absolute()
+            .left(px(x))
+            .top(px(y))
+            .w(px(width))
+            .flex()
+            .flex_col()
+            .bg(palette.title_bar)
+            .border_1()
+            .border_color(palette.border)
+            .rounded(px(6.0))
+            .py(px(4.0))
+            .child(
+                div()
+                    .px(px(10.0))
+                    .py(px(6.0))
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.0))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.0))
+                            .child(
+                                div()
+                                    .text_size(px(11.0))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(palette.blue)
+                                    .child(format!("提交 {}", menu.short_commit)),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(10.0))
+                                    .text_color(palette.muted_foreground)
+                                    .child(format!("作者：{}", menu.author)),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .w_full()
+                            .truncate()
+                            .text_size(px(10.5))
+                            .text_color(palette.foreground.opacity(0.85))
+                            .child(summary),
+                    ),
+            )
+            .child(div().h(px(1.0)).mx(px(6.0)).my(px(4.0)).bg(palette.border))
+            .child(blame_menu_item(
+                "blame-menu-commit",
+                "查看提交记录与变更（历史）",
+                palette,
+                cx,
+                |this, window, cx| this.activate_blame_commit_menu(false, window, cx),
+            ))
+            .child(blame_menu_item(
+                "blame-menu-file-diff",
+                "查看本文件在该提交中的 Diff",
+                palette,
+                cx,
+                |this, window, cx| this.activate_blame_commit_menu(true, window, cx),
+            ))
+            .child(blame_menu_item(
+                "blame-menu-copy-id",
+                "复制完整提交 ID",
+                palette,
+                cx,
+                |this, window, cx| this.copy_blame_commit_id(window, cx),
+            ));
+        Some(
+            div()
+                .absolute()
+                .left_0()
+                .top_0()
+                .size_full()
+                .child(
+                    div()
+                        .id("blame-menu-backdrop")
+                        .absolute()
+                        .left_0()
+                        .top_0()
+                        .size_full()
+                        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                            cx.stop_propagation();
+                            this.close_blame_commit_menu_with_focus(window, cx);
+                        })),
+                )
+                .child(panel)
+                .into_any_element(),
+        )
     }
 }
 
@@ -1931,6 +2050,36 @@ impl Workbench {
             )
             .into_any_element()
     }
+}
+
+/// Blame 提交右键菜单中的一行操作项。
+fn blame_menu_item<F>(
+    id: &'static str,
+    label: &'static str,
+    palette: UiPalette,
+    cx: &mut Context<Workbench>,
+    handler: F,
+) -> AnyElement
+where
+    F: Fn(&mut Workbench, &mut Window, &mut Context<Workbench>) + 'static,
+{
+    div()
+        .id(id)
+        .w_full()
+        .h(px(28.0))
+        .px(px(10.0))
+        .flex()
+        .items_center()
+        .cursor_pointer()
+        .text_size(px(11.5))
+        .text_color(palette.foreground)
+        .hover(move |style| style.bg(palette.list_hover))
+        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+            cx.stop_propagation();
+            handler(this, window, cx);
+        }))
+        .child(label)
+        .into_any_element()
 }
 
 /// 文件树变更徽标（`A` 绿 / `M` 黄 / `D` 红 / `R` 蓝 / `U` 红 / `?` 蓝）。

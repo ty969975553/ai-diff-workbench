@@ -72,12 +72,12 @@ fn blame_file_attributes_worktree_and_uncommitted_lines() {
     assert_eq!(blame.lines[0].author, "Tester");
     assert_eq!(blame.lines[0].author_time, 1_700_000_000);
     assert_eq!(blame.lines[0].summary, "first commit");
-    assert!(!blame.lines[0].short_commit.is_empty());
+    assert_eq!(blame.lines[0].short_commit, &first[..7]);
     assert!(first.starts_with(&blame.lines[0].short_commit));
     assert_eq!(blame.lines[1].line, 2);
     assert_eq!(blame.lines[1].commit.as_deref(), Some(second.as_str()));
     assert_eq!(blame.lines[1].author, "Second");
-    assert!(!blame.lines[1].short_commit.is_empty());
+    assert_eq!(blame.lines[1].short_commit, &second[..7]);
     assert!(second.starts_with(&blame.lines[1].short_commit));
     assert_eq!(blame.lines[2].line, 3);
     assert_eq!(blame.lines[2].commit, None);

@@ -159,6 +159,7 @@ fn every_api_is_read_only_towards_user_repo() {
             Some(&b"a2\n"[..])
         );
         assert_eq!(repo.log(None, 10).unwrap().len(), 2);
+        assert_eq!(repo.commit_info(&c2).unwrap().id, c2);
         assert_eq!(repo.file_history("a.txt", 10).unwrap().len(), 2);
         assert!(!repo.commit_changes(&c2).unwrap().is_empty());
         assert!(!repo.commit_changes(&c1).unwrap().is_empty());

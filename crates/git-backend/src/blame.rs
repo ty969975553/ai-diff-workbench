@@ -70,19 +70,15 @@ impl GitRepo {
             }
         };
         let raw = parse_porcelain(&bytes);
-        // 同一提交可能有很多行，缩写 ID 每个提交只解析一次。
-        let repo = self.local();
-        let mut short_ids: HashMap<String, String> = HashMap::new();
         let mut lines = Vec::with_capacity(raw.len());
         for entry in raw {
             let uncommitted = is_null_sha(&entry.sha);
             let (commit, short_commit) = if uncommitted {
                 (None, String::new())
             } else {
-                let short = short_ids
-                    .entry(entry.sha.clone())
-                    .or_insert_with(|| commit_short_id(&repo, &entry.sha))
-                    .clone();
+                // 只取前缀做展示，不再为每个提交调用 gix 解析对象：大仓库上几百个不同提交的
+                // `find_commit` + 缩写查找会把 blame 从 ~0.3s 拖慢到数秒（完整 ID 仍随行返回）。
+                let short = entry.sha.chars().take(BLAME_SHORT_COMMIT_LEN).collect();
                 (Some(entry.sha.clone()), short)
             };
             lines.push(BlameLine {
@@ -98,6 +94,9 @@ impl GitRepo {
         Ok(FileBlame { path: rel, lines })
     }
 }
+
+/// blame 展示用缩写提交 ID 长度（与 git 默认最短 7 位一致）。
+const BLAME_SHORT_COMMIT_LEN: usize = 7;
 
 /// 工作区 blame 的参数（`git -C <workdir> blame -M --porcelain [<rev>] -- <path>`）。
 fn blame_args(workdir: &Path, revision: Option<&str>, path: &str) -> Vec<OsString> {
@@ -267,17 +266,6 @@ fn parse_porcelain(bytes: &[u8]) -> Vec<RawBlameLine> {
 /// 是否为「未提交」的占位提交 ID（40 个 0）。
 fn is_null_sha(sha: &str) -> bool {
     sha.len() == 40 && sha.bytes().all(|b| b == b'0')
-}
-
-/// 计算缩写提交 ID（与提交日志相同的 `shorten_or_id` 规则，至少 7 位）。
-///
-/// 解析不到提交对象（例如极端情况下提交不在本地对象库）时退回前 7 位十六进制。
-fn commit_short_id(repo: &gix::Repository, sha: &str) -> String {
-    gix::ObjectId::from_hex(sha.as_bytes())
-        .ok()
-        .and_then(|id| repo.find_commit(id).ok())
-        .map(|commit| commit.id().shorten_or_id().to_string())
-        .unwrap_or_else(|| sha.chars().take(7).collect())
 }
 
 #[cfg(test)]

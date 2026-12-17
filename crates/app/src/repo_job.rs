@@ -236,6 +236,11 @@ pub(crate) fn load_blame(
     repo.blame_file(path, cancel).map_err(map_service_error)
 }
 
+/// 读取某个提交的元数据（用于 Blame 右键菜单打开提交历史 / 变更）。
+pub(crate) fn load_commit_info(repo: &RepoHandle, commit: &str) -> Result<CommitInfo, JobError> {
+    repo.commit_info(commit).map_err(map_service_error)
+}
+
 /// 读取某个提交相对其父提交的文件变更列表。
 pub(crate) fn load_commit_changes(
     repo: &RepoHandle,

@@ -104,6 +104,13 @@ impl GitRepo {
         changes_for_commit(&repo, &commit)
     }
 
+    /// 读取单个提交的元数据（完整 ID、缩写、作者、时间、父提交与摘要）。
+    pub fn commit_info(&self, commit: &str) -> Result<CommitInfo, GitError> {
+        let repo = self.local();
+        let commit = resolve_commit(&repo, commit)?;
+        commit_info(&commit)
+    }
+
     /// 计算 `a` → `b` 两个提交之间的树变更（`a` 为旧，`b` 为新）。
     pub fn compare_commits(&self, a: &str, b: &str) -> Result<Vec<TreeChange>, GitError> {
         let repo = self.local();

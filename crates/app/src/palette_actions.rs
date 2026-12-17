@@ -58,6 +58,7 @@ impl Workbench {
 
     /// 展开命令面板并聚焦输入框（清空旧查询与选中下标）。
     pub(crate) fn open_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.blame_commit_menu = None;
         self.palette.open = true;
         self.palette.selected = 0;
         let input = self.palette_input.clone();
@@ -449,6 +450,7 @@ impl Workbench {
 
     /// 打开帮助覆盖层（键位与完整工作流程）。
     pub(crate) fn open_help(&mut self, cx: &mut Context<Self>) {
+        self.blame_commit_menu = None;
         self.close_dialogs_for_help();
         self.help_open = true;
         tracing::info!(target: "workbench", "help overlay opened");
@@ -545,6 +547,11 @@ impl Workbench {
             return;
         }
         if key == "escape" {
+            if self.blame_commit_menu.is_some() {
+                self.close_blame_commit_menu_with_focus(window, cx);
+                cx.stop_propagation();
+                return;
+            }
             self.close_top_overlay(cx);
             return;
         }

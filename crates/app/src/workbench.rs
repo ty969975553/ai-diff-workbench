@@ -10,7 +10,7 @@
 //! - DiffView 事件处理（重算 Diff、批注入口占位、Hunk 决策内存状态）；
 //! - 用户可见状态变化的 INFO 日志与错误日志。
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -361,6 +361,23 @@ pub(crate) struct OpenFileState {
     pub restore_line: Option<usize>,
 }
 
+/// Blame 列右键菜单状态（针对某一行的提交）。
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct BlameCommitMenu {
+    /// 完整提交 ID。
+    pub commit_id: String,
+    /// 缩写提交 ID。
+    pub short_commit: String,
+    /// 作者名。
+    pub author: String,
+    /// 提交摘要。
+    pub summary: String,
+    /// 鼠标窗口坐标 X（逻辑像素）。
+    pub x: f32,
+    /// 鼠标窗口坐标 Y（逻辑像素）。
+    pub y: f32,
+}
+
 /// 历史提交 A / B 槽位。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PickSlot {
@@ -549,6 +566,10 @@ pub(crate) struct Workbench {
     pub(crate) file_filter_reset_pending: bool,
     /// 每个阅读文件上次离开时的视口顶部行（0 起始），切回该文件时恢复阅读位置。
     pub(crate) reader_scroll_lines: BTreeMap<String, usize>,
+    /// Blame 结果缓存（F5 / 打开新仓库时清空），切回文件或再次切换 Blame 时即时显示。
+    pub(crate) blame_cache: HashMap<String, Arc<Vec<rw_ui_diff::BlameRow>>>,
+    /// Blame 列右键提交菜单状态。
+    pub(crate) blame_commit_menu: Option<BlameCommitMenu>,
     pub(crate) input_bar: InputBar,
     pub(crate) gpu_name: Arc<Mutex<Option<String>>>,
     pub(crate) last_scale_factor: f32,
@@ -667,7 +688,9 @@ fn subscribe_events(
     subscriptions.push(cx.subscribe_in(
         file_view,
         &*window,
-        |this, _view, event: &FileViewEvent, _window, cx| this.on_file_view_event(event, cx),
+        |this, _view, event: &FileViewEvent, window, cx| {
+            this.on_file_view_event(event, window, cx);
+        },
     ));
     subscriptions.push(cx.subscribe_in(
         review_panel,
@@ -798,6 +821,8 @@ impl Workbench {
             file_syntax_cancel: Arc::new(AtomicBool::new(false)),
             file_filter_reset_pending: false,
             reader_scroll_lines: BTreeMap::new(),
+            blame_cache: HashMap::new(),
+            blame_commit_menu: None,
             input_bar: InputBar::new(input_state),
             gpu_name,
             last_scale_factor: scale,
@@ -1577,9 +1602,12 @@ impl Workbench {
                 let head_label = head_label(&repo_state.head);
                 self.workspace = Workspace::Repo(Box::new(repo_state));
                 self.cancel_diff_job();
+                self.next_commit_generation();
                 self.stale_repo_target = None;
                 self.file_filter_reset_pending = true;
                 self.reader_scroll_lines.clear();
+                self.blame_cache.clear();
+                self.blame_commit_menu = None;
                 self.next_file_generation();
                 self.next_blame_generation();
                 self.file_cancel = None;
@@ -1710,6 +1738,9 @@ impl Workbench {
                     entries,
                     commits
                 );
+                // 工作区内容可能变化：丢弃逐文件 Blame 缓存，随后按需重新计算。
+                self.blame_cache.clear();
+                self.blame_commit_menu = None;
                 self.reload_after_refresh(selected_commit, cx);
             }
             Err(JobError::Cancelled) => self.set_task("空闲", cx),
@@ -2439,6 +2470,7 @@ impl Workbench {
 
     /// 切换左侧面板标签页。
     pub(crate) fn switch_tab(&mut self, tab: LeftTab, cx: &mut Context<Self>) {
+        self.blame_commit_menu = None;
         // 切换标签页不清空阅读视图状态：回到「文件」标签页时恢复上次打开的文件。
         let leaving_files = matches!(&self.workspace, Workspace::Repo(state) if state.tab == LeftTab::Files)
             && tab != LeftTab::Files;
@@ -3043,6 +3075,11 @@ impl Workbench {
         }
         if self.apply_overlay.is_some() {
             self.close_apply_overlay(cx);
+            return;
+        }
+        if self.blame_commit_menu.is_some() {
+            tracing::info!(target: "workbench", "blame commit menu closed (Esc)");
+            self.close_blame_commit_menu_with_focus(window, cx);
             return;
         }
         if !self.input_bar.is_visible() {

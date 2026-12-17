@@ -96,6 +96,11 @@ impl RepoHandle {
         Ok(self.repo.commit_changes(commit)?)
     }
 
+    /// 读取单个提交的元数据（完整 ID、缩写、作者、时间、父提交与摘要）。
+    pub fn commit_info(&self, commit: &str) -> Result<CommitInfo> {
+        Ok(self.repo.commit_info(commit)?)
+    }
+
     /// 比较两个提交的树差异（`a` 为旧、`b` 为新）。
     pub fn compare_commits(&self, a: &str, b: &str) -> Result<Vec<TreeChange>> {
         Ok(self.repo.compare_commits(a, b)?)

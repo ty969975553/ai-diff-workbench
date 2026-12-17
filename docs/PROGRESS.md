@@ -8,7 +8,7 @@
 ### 阶段一体验迭代 · Blame 提速与提交右键菜单（`5bfee57`）
 
 - **Blame 加载慢的根因与修复**：大仓库（`e:\code\2570`，21285 文件）上 `git blame -M --porcelain` 本身仅 0.35 s，但 `blame_file` 为输出里每个不同提交调用 gix `find_commit` + `shorten_or_id`，126 个提交累计约 3.0 s（总计 3.37 s）。改为短 ID 直接取提交 SHA 前 7 位（完整 40 位 ID 仍随 `BlameLine` 返回用于右键操作），`blame_file` 降至 0.31 s；应用内 `premake5.lua`（310 行）从开始加载到完成 424 ms（此前超过 2.5 s 仍未完成）。
-- **逐文件 Blame 缓存**：`Workbench::blame_cache` 缓存 `Arc<Vec<BlameRow>>`，切回已看过文件或反复切换 Blame 即时显示；`F5` / 打开新仓库时清空。
+- **逐文件 Blame 缓存**：`Workbench::blame_cache` 为有界 LRU（上限 20 个文件，`BLAME_CACHE_CAPACITY`，命中或写入都会刷新最近使用顺序，超出淘汰最久未用的文件），缓存 `Arc<Vec<BlameRow>>`，切回已看过文件或反复切换 Blame 即时显示；`F5` / 打开新仓库时清空。
 - **Blame 提交右键菜单**：Blame 列右键（未提交行除外）弹出菜单——「查看提交记录与变更（历史）」经新 `GitRepo::commit_info` / `RepoHandle::commit_info` 读取真实提交元数据（父提交、作者邮箱等）后切到「历史」标签并选中该提交（显示提交详情与变更文件列表）；「查看本文件在该提交中的 Diff」使用 `pending_commit_file` 直接加载当前文件在该提交相对父提交的变更；「复制完整提交 ID」。`Esc` / 点击空白处关闭菜单并把焦点还给阅读视图。
 - **测试/验证**：`blame` 测试固定 7 位短 ID；`history` 与 `readonly` 测试覆盖 `commit_info` 不写仓库；`blame_rows` 测试覆盖完整 `commit_id`；`tools/check.ps1` 全 PASS；release 实测大仓库 Blame 渲染、菜单三项操作（历史选中提交 / commit-file Diff / 复制 ID 状态）与 `Esc` 关闭菜单。
 

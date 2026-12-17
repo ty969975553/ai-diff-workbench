@@ -518,11 +518,15 @@ impl Workbench {
 
     /// 优先命中逐文件 Blame 缓存（即时显示），否则启动后台加载。
     fn ensure_blame_loaded(&mut self, path: String, announce: bool, cx: &mut Context<Self>) {
-        if let Some(rows) = self.blame_cache.get(&path).cloned() {
+        if let Some(rows) = self.blame_cache.get(&path) {
             let count = rows.len();
+            let cached_files = self.blame_cache.len();
             self.file_view
                 .update(cx, |view, cx| view.set_blame_shared(rows, cx));
-            tracing::info!(target: "workbench", "blame cache hit: path={path} lines={count}");
+            tracing::info!(
+                target: "workbench",
+                "blame cache hit: path={path} lines={count} cached_files={cached_files}"
+            );
             if announce {
                 self.set_status(format!("已加载 Blame：{path}（{count} 行）"), false, cx);
             }
@@ -603,12 +607,16 @@ impl Workbench {
                 let count = blame.lines.len();
                 let rows = Arc::new(blame_rows_from_service(&blame));
                 self.blame_cache.insert(path.clone(), rows.clone());
+                let cached_files = self.blame_cache.len();
                 self.file_view
                     .update(cx, |view, cx| view.set_blame_shared(rows, cx));
                 if announce {
                     self.set_status(format!("已加载 Blame：{path}（{count} 行）"), false, cx);
                 }
-                tracing::info!(target: "workbench", "blame loaded: path={path} lines={count}");
+                tracing::info!(
+                    target: "workbench",
+                    "blame loaded: path={path} lines={count} cached_files={cached_files}"
+                );
             }
             Err(JobError::Cancelled) => {}
             Err(JobError::Message(message)) => {

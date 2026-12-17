@@ -10,7 +10,7 @@
 //! - DiffView 事件处理（重算 Diff、批注入口占位、Hunk 决策内存状态）；
 //! - 用户可见状态变化的 INFO 日志与错误日志。
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -361,6 +361,53 @@ pub(crate) struct OpenFileState {
     pub restore_line: Option<usize>,
 }
 
+/// 逐文件 Blame 结果缓存上限（按最近最少使用淘汰）。
+pub(crate) const BLAME_CACHE_CAPACITY: usize = 20;
+
+/// 有界 LRU 缓存的逐文件 Blame 结果：最多保留 [`BLAME_CACHE_CAPACITY`] 个文件。
+#[derive(Default)]
+pub(crate) struct BlameCache {
+    entries: HashMap<String, Arc<Vec<rw_ui_diff::BlameRow>>>,
+    /// 使用顺序：队首最久未使用，队尾最近使用。
+    order: VecDeque<String>,
+}
+
+impl BlameCache {
+    /// 读取缓存并标记为最近使用；未命中返回 `None`。
+    pub(crate) fn get(&mut self, path: &str) -> Option<Arc<Vec<rw_ui_diff::BlameRow>>> {
+        let rows = self.entries.get(path).cloned()?;
+        self.touch(path);
+        Some(rows)
+    }
+
+    /// 写入缓存并按需淘汰最久未使用的条目。
+    pub(crate) fn insert(&mut self, path: String, rows: Arc<Vec<rw_ui_diff::BlameRow>>) {
+        self.entries.insert(path.clone(), rows);
+        self.touch(&path);
+        while self.entries.len() > BLAME_CACHE_CAPACITY {
+            let Some(oldest) = self.order.pop_front() else {
+                break;
+            };
+            self.entries.remove(&oldest);
+        }
+    }
+
+    /// 清空缓存（F5 / 打开新仓库时调用）。
+    pub(crate) fn clear(&mut self) {
+        self.entries.clear();
+        self.order.clear();
+    }
+
+    fn touch(&mut self, path: &str) {
+        self.order.retain(|existing| existing != path);
+        self.order.push_back(path.to_string());
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.entries.len()
+    }
+}
+
 /// Blame 列右键菜单状态（针对某一行的提交）。
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct BlameCommitMenu {
@@ -567,7 +614,7 @@ pub(crate) struct Workbench {
     /// 每个阅读文件上次离开时的视口顶部行（0 起始），切回该文件时恢复阅读位置。
     pub(crate) reader_scroll_lines: BTreeMap<String, usize>,
     /// Blame 结果缓存（F5 / 打开新仓库时清空），切回文件或再次切换 Blame 时即时显示。
-    pub(crate) blame_cache: HashMap<String, Arc<Vec<rw_ui_diff::BlameRow>>>,
+    pub(crate) blame_cache: BlameCache,
     /// Blame 列右键提交菜单状态。
     pub(crate) blame_commit_menu: Option<BlameCommitMenu>,
     pub(crate) input_bar: InputBar,
@@ -821,7 +868,7 @@ impl Workbench {
             file_syntax_cancel: Arc::new(AtomicBool::new(false)),
             file_filter_reset_pending: false,
             reader_scroll_lines: BTreeMap::new(),
-            blame_cache: HashMap::new(),
+            blame_cache: BlameCache::default(),
             blame_commit_menu: None,
             input_bar: InputBar::new(input_state),
             gpu_name,
@@ -3344,5 +3391,27 @@ mod tests {
         );
         assert_eq!(decision_label(rw_ui_diff::HunkDecision::Accepted), "已接受");
         assert_eq!(decision_label(rw_ui_diff::HunkDecision::Rejected), "已拒绝");
+    }
+
+    #[test]
+    fn blame_cache_keeps_twenty_and_evicts_least_recently_used() {
+        let mut cache = BlameCache::default();
+        for index in 0..BLAME_CACHE_CAPACITY {
+            cache.insert(format!("f{index}.rs"), Arc::new(Vec::new()));
+        }
+        assert_eq!(cache.len(), BLAME_CACHE_CAPACITY);
+        // 命中 f0 会把它移到最近使用，最旧变成 f1。
+        assert!(cache.get("f0.rs").is_some());
+        cache.insert("new.rs".into(), Arc::new(Vec::new()));
+        assert_eq!(cache.len(), BLAME_CACHE_CAPACITY);
+        assert!(cache.get("f0.rs").is_some());
+        assert!(cache.get("new.rs").is_some());
+        assert!(cache.get("f1.rs").is_none());
+        // 重复写入已有键不增加条目。
+        cache.insert("f2.rs".into(), Arc::new(Vec::new()));
+        assert_eq!(cache.len(), BLAME_CACHE_CAPACITY);
+        cache.clear();
+        assert_eq!(cache.len(), 0);
+        assert!(cache.get("f0.rs").is_none());
     }
 }

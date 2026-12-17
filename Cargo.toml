@@ -5,12 +5,14 @@ members = ["crates/*"]
 exclude = ["spikes"]
 
 [workspace.package]
-version = "0.0.1"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.95"
 publish = false
 
 [workspace.dependencies]
+# --- Windows executable resources (version info / publisher metadata)
+embed-resource = "=3.0.12"
 # --- internal crates (directory names follow spec section 12; package names carry the `rw-` prefix, see docs/DECISIONS.md D-012).
 rw-core = { path = "crates/core" }
 rw-diff-engine = { path = "crates/diff-engine" }

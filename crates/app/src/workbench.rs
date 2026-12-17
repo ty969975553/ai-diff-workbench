@@ -11,7 +11,7 @@
 //! - 用户可见状态变化的 INFO 日志与错误日志。
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -35,7 +35,7 @@ use rw_ui_review::{ReviewPanel, ReviewPanelEvent};
 use crate::agent_model::{ExportDialogState, ImportResultDialog};
 use crate::app_env::StartupConfig;
 use crate::apply_model::ApplyOverlay;
-use crate::cli::{APP_NAME, LaunchMode};
+use crate::cli::{APP_NAME, FileOpenMode, LaunchMode};
 use crate::diff_job::{
     self, CompareInputs, JobError, PreparedDiff, SourceSpec, SyntaxSlot, new_syntax_slot,
     new_syntax_slot_with_theme,
@@ -617,6 +617,10 @@ pub(crate) struct Workbench {
     pub(crate) blame_cache: BlameCache,
     /// Blame 列右键提交菜单状态。
     pub(crate) blame_commit_menu: Option<BlameCommitMenu>,
+    /// 从资源管理器 / `--read` / `--blame` 请求打开的文件（仓库打开完成后定位并打开）。
+    pub(crate) pending_shell_open: Option<(PathBuf, FileViewMode)>,
+    /// Windows 资源管理器右键菜单是否已注册（设置覆盖层展示状态用）。
+    pub(crate) shell_integration_installed: bool,
     pub(crate) input_bar: InputBar,
     pub(crate) gpu_name: Arc<Mutex<Option<String>>>,
     pub(crate) last_scale_factor: f32,
@@ -870,6 +874,8 @@ impl Workbench {
             reader_scroll_lines: BTreeMap::new(),
             blame_cache: BlameCache::default(),
             blame_commit_menu: None,
+            pending_shell_open: None,
+            shell_integration_installed: false,
             input_bar: InputBar::new(input_state),
             gpu_name,
             last_scale_factor: scale,
@@ -939,7 +945,7 @@ impl Workbench {
                 let inputs = compare_inputs_for_launch(launch);
                 self.start_compare(inputs, cx);
             }
-            LaunchMode::Repo(_) | LaunchMode::DemoReview(_) => {
+            LaunchMode::Repo(_) | LaunchMode::DemoReview(_) | LaunchMode::OpenFile { .. } => {
                 self.workspace = Workspace::Welcome;
                 self.status_message = "正在打开应用数据…".to_string();
                 self.task_state = "打开应用数据…".to_string();
@@ -1581,6 +1587,36 @@ impl Workbench {
 
     /// 后台打开仓库目录（向上发现仓库），成功后自动打开第一个变更文件。
     pub(crate) fn open_repository(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        self.pending_shell_open = None;
+        self.open_repository_inner(path, cx);
+    }
+
+    /// 从资源管理器 / 外部文件管理器 / `--read` / `--blame` 打开文件：
+    /// 先打开其所在 Git 仓库，仓库就绪后定位相对路径并进入阅读或 Blame 视图。
+    pub(crate) fn open_file_from_external(
+        &mut self,
+        path: PathBuf,
+        mode: FileOpenMode,
+        cx: &mut Context<Self>,
+    ) {
+        let view_mode = match mode {
+            FileOpenMode::Read => FileViewMode::Read,
+            FileOpenMode::Blame => FileViewMode::Blame,
+        };
+        if path.is_dir() {
+            self.open_repository(path, cx);
+            return;
+        }
+        let parent = path
+            .parent()
+            .filter(|dir| !dir.as_os_str().is_empty())
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| PathBuf::from("."));
+        self.pending_shell_open = Some((path, view_mode));
+        self.open_repository_inner(parent, cx);
+    }
+
+    fn open_repository_inner(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         let Some(service) = self.app.service.clone() else {
             let message = self
                 .app
@@ -1615,6 +1651,7 @@ impl Workbench {
     }
 
     /// 仓库打开完成。
+    #[allow(clippy::too_many_lines)]
     fn on_repo_opened(
         &mut self,
         generation: u64,
@@ -1680,7 +1717,40 @@ impl Workbench {
                     commits,
                     head_label
                 );
-                if let Some(file) = first_change {
+                let pending_open = self.pending_shell_open.take();
+                let mut opened_external = false;
+                if let Some((path, mode)) = pending_open {
+                    let relative = match &self.workspace {
+                        Workspace::Repo(state) => repo_relative_path(state.repo.workdir(), &path),
+                        _ => None,
+                    };
+                    match relative {
+                        Some(relative) => {
+                            tracing::info!(
+                                target: "workbench",
+                                "external open: abs={} relative={} mode={}",
+                                path.display(),
+                                relative,
+                                mode.label()
+                            );
+                            self.open_repo_file(relative, mode, cx);
+                            opened_external = true;
+                        }
+                        None => {
+                            tracing::warn!(
+                                target: "workbench",
+                                "external open path outside repository worktree: {}",
+                                path.display()
+                            );
+                            self.set_status(
+                                format!("文件不在仓库工作区内，无法定位：{}", path.display()),
+                                true,
+                                cx,
+                            );
+                        }
+                    }
+                }
+                if !opened_external && let Some(file) = first_change {
                     let scope = match &mut self.workspace {
                         Workspace::Repo(state) => state.comparison.select_change(&file),
                         _ => CompareScope::HeadWorktree,
@@ -1690,9 +1760,37 @@ impl Workbench {
                     self.open_repo_target(target, cx);
                 }
             }
-            Err(JobError::Cancelled) => self.set_task("空闲", cx),
+            Err(JobError::Cancelled) => {
+                self.pending_shell_open = None;
+                self.set_task("空闲", cx);
+            }
             Err(JobError::Message(message)) => {
                 self.set_task("空闲", cx);
+                if let Some((path, mode)) = self.pending_shell_open.take() {
+                    if mode == FileViewMode::Read && path.is_file() {
+                        tracing::info!(
+                            target: "workbench",
+                            "external open not in git repo, fallback single-file compare: {}",
+                            path.display()
+                        );
+                        let inputs = CompareInputs {
+                            left: SourceSpec::File(path),
+                            right: SourceSpec::Empty {
+                                title: "（空）".to_string(),
+                            },
+                        };
+                        self.start_compare(inputs, cx);
+                        return;
+                    }
+                    if mode == FileViewMode::Blame {
+                        self.set_status(
+                            format!("Blame 需要文件位于 Git 仓库中：{message}"),
+                            true,
+                            cx,
+                        );
+                        return;
+                    }
+                }
                 self.set_status(format!("打开仓库失败：{message}"), true, cx);
                 tracing::warn!(target: "workbench", "repo open failed: {}", message);
             }
@@ -3257,7 +3355,10 @@ fn compare_inputs_for_launch(launch: LaunchMode) -> CompareInputs {
                 variant: DemoVariant::Modified,
             },
         },
-        LaunchMode::Welcome | LaunchMode::Repo(_) | LaunchMode::DemoReview(_) => sample_inputs(),
+        LaunchMode::Welcome
+        | LaunchMode::Repo(_)
+        | LaunchMode::DemoReview(_)
+        | LaunchMode::OpenFile { .. } => sample_inputs(),
     }
 }
 
@@ -3285,6 +3386,30 @@ fn launch_description(launch: &LaunchMode) -> String {
         ),
         LaunchMode::Demo { lines } => format!("demo lines={lines}"),
         LaunchMode::DemoReview(dir) => format!("demo-review dir={}", dir.display()),
+        LaunchMode::OpenFile { path, mode } => {
+            format!("open-file mode={} path={}", mode.label(), path.display())
+        }
+    }
+}
+
+/// 把外部传入的文件路径解析为仓库工作区内的 `/` 分隔相对路径。
+fn repo_relative_path(workdir: Option<&Path>, path: &Path) -> Option<String> {
+    let workdir = workdir?;
+    let stripped = match (std::fs::canonicalize(path), std::fs::canonicalize(workdir)) {
+        (Ok(file), Ok(root)) => file.strip_prefix(&root).ok().map(Path::to_path_buf),
+        _ => path.strip_prefix(workdir).ok().map(Path::to_path_buf),
+    }?;
+    let mut parts = Vec::new();
+    for component in stripped.components() {
+        match component {
+            std::path::Component::Normal(part) => parts.push(part.to_string_lossy().into_owned()),
+            _ => return None,
+        }
+    }
+    if parts.is_empty() {
+        None
+    } else {
+        Some(parts.join("/"))
     }
 }
 

@@ -170,6 +170,10 @@ impl Workbench {
             }
             return;
         }
+        if let LaunchMode::OpenFile { path, mode } = launch {
+            self.open_file_from_external(path, mode, cx);
+            return;
+        }
         if let LaunchMode::Repo(path) = launch {
             self.open_repository(path, cx);
             return;

@@ -30,6 +30,7 @@ pub(crate) fn startup_config(options: &CliOptions) -> StartupConfig {
     let data_dir = crate::cli::resolve_data_dir(options, local.as_deref(), &temp);
     let repo_hint = match &options.mode {
         LaunchMode::Repo(path) => Some(path.as_path()),
+        LaunchMode::OpenFile { path, .. } => path.parent(),
         _ => None,
     };
     let human_name = resolve_human_name(repo_hint);

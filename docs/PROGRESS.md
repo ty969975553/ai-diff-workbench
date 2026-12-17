@@ -5,6 +5,13 @@
 
 ## 2026-12-17
 
+### 阶段一体验迭代 · 资源管理器 / RustyFiles 集成与 release 体积优化
+
+- **Windows 资源管理器集成**（设置 `Ctrl+,` →「系统集成」）：一键注册 / 移除当前用户 HKCU 右键菜单（无需管理员）：文件右键「用 AI Code Review Workbench 阅读」（`--read "%1"`）与「查看 Blame」（`--blame "%1"`）；目录右键 / 目录空白处右键「在 AI Code Review Workbench 中打开仓库」（`"%1"` / `"%V"`）；同时注册 `Applications\review-workbench.exe` 打开方式与图标。Windows 11 在「显示更多选项」/ `Shift+F10` 经典菜单可见；移动 exe 后可在设置里重新注册。RustyFiles 等文件管理器可复用系统 Shell 菜单或配置外部命令 `review-workbench.exe --read "%1"` / `--blame "%1"`。
+- **外部打开命令行**：新增 `--read <file>` / `--blame <file>`（及 `=` 形式）：向上发现文件所在 Git 仓库，仓库打开后把绝对路径换算为 `/` 分隔相对路径并在「文件」标签页打开阅读 / Blame 视图（自动展开祖先目录与定位树游标）；`--read` 对不在 Git 仓库内的文件回退为单文件比较（与空文档），`--blame` 给出明确提示。`--help`、README 已更新；新增 CLI 解析单元测试与注册表计划单测。
+- **release 体积优化**：`[profile.release]` 调整为 `lto = "fat"`、`codegen-units = 1`、`debug = false`、`strip = "symbols"`、`panic = "abort"`；release exe **49,398,784 → 29,312,512 字节（约 47.1 → 28.0 MiB，-40.7%）**，PDB 152.5 MB → 4.7 MB；PE `.text` 35.8 MB → 23.8 MB、`.rdata` 11.7 MB → 4.9 MB、`.pdata` 1.45 MB → 0.29 MB。版本信息（0.1.0 / kkteam-tengyang）保持不变。代价是 clean release 构建约 12–14 分钟（`Cargo.toml` 注释说明如何切回 thin LTO）。
+- **验证**：release 实测 `--read` / `--blame` 打开 `crates/app/src/repo_files.rs` 正确进入阅读 / Blame 视图、树定位、Blame 加载；设置页点击「注册右键菜单」后 `reg query` 确认命令路径正确并更新状态为「已注册」，点击「移除」后注册表键清理干净；`tools/check.ps1` 全套门禁 PASS。
+
 ### 阶段一体验迭代 · Blame 提速与提交右键菜单（`5bfee57`）
 
 - **Blame 加载慢的根因与修复**：大仓库（`e:\code\2570`，21285 文件）上 `git blame -M --porcelain` 本身仅 0.35 s，但 `blame_file` 为输出里每个不同提交调用 gix `find_commit` + `shorten_or_id`，126 个提交累计约 3.0 s（总计 3.37 s）。改为短 ID 直接取提交 SHA 前 7 位（完整 40 位 ID 仍随 `BlameLine` 返回用于右键操作），`blame_file` 降至 0.31 s；应用内 `premake5.lua`（310 行）从开始加载到完成 424 ms（此前超过 2.5 s 仍未完成）。

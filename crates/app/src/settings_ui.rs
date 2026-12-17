@@ -74,6 +74,7 @@ impl Workbench {
         self.session_jobs.import_generation = self.session_jobs.import_generation.wrapping_add(1);
         self.session_jobs.apply_generation = self.session_jobs.apply_generation.wrapping_add(1);
         self.session_jobs.history_generation = self.session_jobs.history_generation.wrapping_add(1);
+        self.shell_integration_installed = crate::shell_integration::is_installed();
         self.settings_open = true;
         tracing::info!(target: "workbench", "settings overlay opened");
         cx.notify();
@@ -86,6 +87,53 @@ impl Workbench {
         }
         self.settings_open = false;
         tracing::info!(target: "workbench", "settings overlay closed");
+        cx.notify();
+    }
+
+    /// 注册 Windows 资源管理器右键菜单与「打开方式」应用项（仅当前用户 HKCU）。
+    pub(crate) fn install_shell_integration(&mut self, cx: &mut Context<Self>) {
+        let exe = match std::env::current_exe() {
+            Ok(exe) => exe,
+            Err(error) => {
+                self.set_status(format!("无法获取可执行文件路径：{error}"), true, cx);
+                return;
+            }
+        };
+        match crate::shell_integration::install(&exe) {
+            Ok(()) => {
+                self.shell_integration_installed = true;
+                tracing::info!(
+                    target: "workbench",
+                    "explorer integration installed: exe={}",
+                    exe.display()
+                );
+                self.set_status(
+                    "已注册资源管理器右键菜单（文件：阅读 / 查看 Blame；目录：打开仓库）",
+                    false,
+                    cx,
+                );
+            }
+            Err(message) => {
+                tracing::warn!(target: "workbench", "explorer integration install failed: {}", message);
+                self.set_status(format!("注册资源管理器集成失败：{message}"), true, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    /// 移除 Windows 资源管理器右键菜单与「打开方式」应用项。
+    pub(crate) fn remove_shell_integration(&mut self, cx: &mut Context<Self>) {
+        match crate::shell_integration::remove() {
+            Ok(()) => {
+                self.shell_integration_installed = false;
+                tracing::info!(target: "workbench", "explorer integration removed");
+                self.set_status("已移除资源管理器右键菜单", false, cx);
+            }
+            Err(message) => {
+                tracing::warn!(target: "workbench", "explorer integration remove failed: {}", message);
+                self.set_status(format!("移除资源管理器集成失败：{message}"), true, cx);
+            }
+        }
         cx.notify();
     }
 
@@ -246,7 +294,8 @@ impl Workbench {
             .py(px(12.0));
         body = body
             .child(render_appearance_section(self, palette, cx))
-            .child(render_font_section(self, palette, cx));
+            .child(render_font_section(self, palette, cx))
+            .child(render_integration_section(self, palette, cx));
 
         let footer = dialog_footer(palette)
             .child(text_line(
@@ -423,6 +472,75 @@ fn render_font_section(
         .child(dialog_section_title("代码字体（Diff 区域）", palette))
         .child(family_row)
         .child(size_row)
+        .into_any_element()
+}
+
+/// 系统集成小节：Windows 资源管理器右键菜单 / 打开方式注册。
+fn render_integration_section(
+    workbench: &Workbench,
+    palette: UiPalette,
+    cx: &mut Context<Workbench>,
+) -> AnyElement {
+    let installed = workbench.shell_integration_installed;
+    let status_text = if installed {
+        "已注册（当前用户 HKCU）"
+    } else {
+        "未注册"
+    };
+    let status_color = if installed {
+        palette.green
+    } else {
+        palette.muted_foreground
+    };
+    let controls = vec![
+        text_line(
+            format!("资源管理器右键菜单：{status_text}"),
+            status_color,
+            11.0,
+        ),
+        dialog_button(
+            "settings-shell-install",
+            if installed {
+                "重新注册"
+            } else {
+                "注册右键菜单"
+            },
+            false,
+            true,
+            palette,
+            cx,
+            |this, _window, cx| this.install_shell_integration(cx),
+        ),
+        dialog_button(
+            "settings-shell-remove",
+            "移除",
+            false,
+            installed,
+            palette,
+            cx,
+            |this, _window, cx| this.remove_shell_integration(cx),
+        ),
+    ];
+    div()
+        .w_full()
+        .flex()
+        .flex_col()
+        .gap(px(8.0))
+        .child(dialog_section_title(
+            "系统集成（Windows 资源管理器 / 文件管理器）",
+            palette,
+        ))
+        .child(setting_row("右键菜单", palette, controls))
+        .child(text_line(
+            "文件右键：用 AI Code Review Workbench 阅读 / 查看 Blame；目录右键 / 空白处：打开仓库。仅写入当前用户 HKCU，无需管理员权限。".to_string(),
+            palette.muted_foreground,
+            10.5,
+        ))
+        .child(text_line(
+            "RustyFiles 等文件管理器可读取系统右键菜单，或配置外部命令：review-workbench.exe --read \"%1\" / --blame \"%1\"。".to_string(),
+            palette.muted_foreground,
+            10.5,
+        ))
         .into_any_element()
 }
 

@@ -96,7 +96,7 @@ ai-diff-rs/
 
    若机器上只有一套工具集，无需设置。
 
-**首次构建耗时**：需要编译约 400 个 crate（正常依赖图 373 个第三方包，另含构建依赖）；在 i7-10700 上约 **7 分钟（debug）/ 5 分钟（release）**。之后的增量构建很快（workspace 将依赖 crate 以 `opt-level = 2` 预编译并关闭调试信息，见 `Cargo.toml` 的 `[profile.dev.package."*"]`）。构建期间看到 `Blocking waiting for file lock` 属于 cargo 等锁，属正常现象。依赖从配置的 crates 镜像（rsproxy）下载，版本由 `Cargo.lock` 锁定。
+**首次构建耗时**：需要编译约 400 个 crate（正常依赖图 373 个第三方包，另含构建依赖）；在 i7-10700 上 debug 首次约 7 分钟；release 当前为体积优化配置（`lto = "fat"`、`codegen-units = 1`、`panic = "abort"`、`strip = "symbols"`、`debug = false`），release exe 约 **28 MiB**（29.3 MB，旧 thin LTO + line-tables 配置为 49.4 MB），首次 clean release 构建约 12–14 分钟；日常开发可用 debug 构建，或按 `Cargo.toml` 注释临时切回 thin LTO。依赖 crate 在 debug 下以 `opt-level = 2` 预编译并关闭调试信息（见 `[profile.dev.package."*"]`）。构建期间看到 `Blocking waiting for file lock` 属于 cargo 等锁，属正常现象。依赖从配置的 crates 镜像（rsproxy）下载，版本由 `Cargo.lock` 锁定。
 
 ### 构建与运行
 
@@ -165,6 +165,8 @@ review-workbench.exe --samples                                   # 比较内置�
 review-workbench.exe [--demo-lines <N>]                          # 两侧各生成 N 行演示文档并比较
 review-workbench.exe [--data-dir <path>] <任意模式>               # 指定应用数据目录
 review-workbench.exe [--data-dir <path>] --demo-review <dir>     # 生成演示仓库/会话/版本/批注/AI 评估并打开会话
+review-workbench.exe [--data-dir <path>] --read <file>           # 打开文件所在仓库并在阅读视图打开该文件
+review-workbench.exe [--data-dir <path>] --blame <file>          # 打开文件所在仓库并在 Blame 视图打开该文件
 review-workbench.exe --help
 ```
 
@@ -178,6 +180,19 @@ review-workbench.exe --help
 | `--demo-lines <N>` | 比较模式：两侧各生成 N 行（`1..=1000000`）演示文档（含中文、emoji 与超长行）并比较 |
 | `--data-dir <path>` | 应用数据目录（SQLite、私有快照库、版本物化目录、日志）；可与任意模式组合 |
 | `--demo-review <dir>` | 在后台（经 `rw-service`）生成 `<dir>\repo` 演示仓库（3 个源文件、中文注释、CRLF、2 次提交）、演示会话、版本 A/A2 与 B/B2（写入物化目录后回收）、2 条批注与 1 份演示 AI 评估（内含 1 条 `inference_in_evidence` 校验警告），完成后自动打开该会话、`Original ↔ 版本 A2` 对比并定位 `src/pricing.rs` 与已评估批注；默认数据目录为 `<dir>\data` |
+| `--read <file>` | 从资源管理器 / 外部文件管理器打开：向上发现并打开文件所在 Git 仓库，随后以阅读视图打开该文件（相对路径由工作区计算）；文件不在任何 Git 仓库时回退为单文件比较（与空文档） |
+| `--blame <file>` | 同上，但打开后进入 Blame 视图；文件不在 Git 仓库时在状态栏提示需要 Git 仓库 |
+
+### Windows 资源管理器 / 文件管理器集成
+
+设置覆盖层（`Ctrl+,` / 标题栏「设置」）的「系统集成」小节提供**注册右键菜单**与**移除**：
+
+- 文件右键：**用 AI Code Review Workbench 阅读**（调用 `review-workbench.exe --read "%1"`）、**查看 Blame（AI Code Review Workbench）**（`--blame "%1"`）；
+- 目录右键 / 目录空白处右键：**在 AI Code Review Workbench 中打开仓库**（`"%1"` / `"%V"`）；
+- 「打开方式」应用项：`HKCU\Software\Classes\Applications\review-workbench.exe`（`--read "%1"`）。
+- 只写入当前用户 `HKCU`（`HKCU\Software\Classes\*\shell\ReviewWorkbench*`、`Directory\shell\ReviewWorkbenchOpenRepo`、`Directory\Background\shell\ReviewWorkbenchOpenRepo`），不需要管理员权限；Windows 11 中位于「显示更多选项」/ `Shift+F10` 经典菜单，Windows 10 直接显示。
+- 菜单项保存的是注册时的 exe 绝对路径：移动 exe 后在设置里点「重新注册」即可。
+- **RustyFiles 等文件管理器**：若读取系统 Shell 右键菜单，上述动词直接可用；若使用自定义外部工具，添加命令 `review-workbench.exe --read "%1"`（阅读）或 `--blame "%1"`（Blame），目录参数用 `review-workbench.exe "%1"` 打开仓库。
 | `--help, -h` | 打印用法后退出 |
 
 ### 窗口与布局

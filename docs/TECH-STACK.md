@@ -287,7 +287,7 @@ Blame 模式
 | **私有快照库与版本物化（`rw-persistence`）** | SQLite schema/迁移（WAL、外键、`user_version`）与**独立 bare Git 快照库**（无 alternates，不触碰用户 `.git`）；版本物化为普通目录供外部 Agent 修改；目录回收为新轮次；写树/提交/变更路径 | 用 Git 本身作为内容寻址存储隔离版本；保证 AI 改不到 Original 与用户工作区 |
 | **受限 Agent 文件协议（`rw-agent-bridge`）** | 包格式（manifest / annotations / plan / context / prompt.md）；严格导入校验（角色权限、安全相对路径、计划匹配、测试记录检查）；幂等键；会话 Markdown 摘要 | 把任意外部 AI/脚本接入为受控参与者，不绑定某一家模型/厂商 |
 | **事务化 Apply（`rw-apply` + 服务）** | 预检 → 备份 → journal → 原子替换 → 失败回滚 / Undo；审批必须批准**具体版本**；哈希校验冲突拒绝撤销；`rw-apply` 是**唯一**允许写用户工作区的组件 | 最接近「破坏性操作」的地方；需要崩溃恢复、幂等与拒绝不确定状态 |
-| **应用编排（`rw-app`）** | 多工作区状态机；所有后台任务的 generation/cancel/静默重载/过期结果丢弃；大仓库并行扫描；**文件树 + 分级匹配（文件名优先 + 受限间隔子序列模糊）快速打开**；**逐文件 LRU 20 Blame 缓存**；Blame 右键提交菜单（真实 `commit_info` → 历史 / commit-file Diff）；F5 阅读视图保持位置；设置 JSON 持久化；命令面板/帮助；UI 自动化驱动脚本 | 桌面产品的响应性、焦点、并发一致性、状态不串台都在这一层解决 |
+| **应用编排（`rw-app`）** | 多工作区状态机；所有后台任务的 generation/cancel/静默重载/过期结果丢弃；大仓库并行扫描；**文件树 + 分级匹配（文件名优先 + 受限间隔子序列模糊）快速打开**；**逐文件 LRU 20 Blame 缓存**；Blame 右键提交菜单（真实 `commit_info` → 历史 / commit-file Diff）；F5 阅读视图保持位置；**Windows 资源管理器右键菜单 / 打开方式集成（设置页一键注册 / 移除 HKCU）与 `--read` / `--blame` 外部打开入口**；设置 JSON 持久化；命令面板/帮助；UI 自动化驱动脚本 | 桌面产品的响应性、焦点、并发一致性、状态不串台都在这一层解决 |
 | **Diff / 阅读 UI（`rw-ui-diff`）** | 双栏同步/独立/Unified、行号/对齐/折叠空白/忽略空白/行内高亮；Hunk 操作条与内存决策；行选择/复制；查找/跳转；**FileView 阅读器**（语法懒加载、滚动指示条、键盘翻页、实时查找、Blame 列、右键菜单、视口位置记忆）；大文件虚拟化渲染 | GPUI 只给原语（`uniform_list`、`canvas`、鼠标/键盘事件），视图模型、渲染细节、命中与滚动逻辑全在我们代码 |
 | **Review—Agent—Apply 的 UI 协作（`rw-ui-review` + `rw-app`）** | 批注生命周期 UI、四轴状态控权按钮、AI 评估证据定位、导出/导入对话框、Apply 预览/历史/Undo 交互、结果按 generation 丢弃 | 与领域模型和协议保持一致，防止 UI 绕过规则 |
 
@@ -319,7 +319,7 @@ Blame 模式
 - **GPUI 生态年轻且 API 迭代快**：0.3.0 是精确锁定的版本，升级到新版本可能需要改动；控件库/文档/社区远小于 Qt/MFC/WinUI；无障碍、IME、高 DPI 的细节需要自己验；渲染调试（无 headless）依赖截图驱动，测试成本高。
 - **平台绑定**：Windows 11 x64 为主，图形走 D3D11/DirectComposition，DirectWrite 字体回退；跨 macOS/Linux 不是当前目标。
 - **外部依赖 `git.exe`**：Blame 和部分启动/测试能力需要系统 Git；如果分发到无 Git 的环境需要另做方案（例如引入 gix-blame 或打包 git）。
-- **依赖图看起来很大**：Cargo.lock 909 条、Windows 实际构建约 440 个包，大部分来自 `gix-*` 与 `gpui/windows-*` 细粒度拆分；好处是模块化、按需编译，坏处是首次编译慢（GPUI + gix + rusqlite bundled 的 clean build 数分钟级；需要 `tools/clean-cache.ps1` 清理增量缓存）、供应链审计面变大、二进制约 47 MB（含 line-tables 调试信息）。
+- **依赖图看起来很大**：Cargo.lock 909 条、Windows 实际构建约 440 个包，大部分来自 `gix-*` 与 `gpui/windows-*` 细粒度拆分；好处是模块化、按需编译，坏处是首次编译慢（GPUI + gix + rusqlite bundled 的 clean build 数分钟级；需要 `tools/clean-cache.ps1` 清理增量缓存）、供应链审计面变大。release 已做体积优化（fat LTO + `codegen-units = 1` + `panic = "abort"` + `strip = "symbols"` + `debug = false`）：exe 从 49.4 MB 降到 29.3 MB（约 28 MiB），PDB 从 152.5 MB 降到 4.7 MB；代价是 clean release 构建约 12–14 分钟。
 - **阶段二交互未定稿**：`AI-WORKFLOW.md` 尚有 14 个待拍板问题；历史统一测试仍有 26 项 OPEN / 17 项 PARTIAL 缺陷待收敛（`docs/reports/defects-r3a.md`；之后阶段一迭代顺手修了少数 UI / 大文件项，但仍需以最新复核为准）。
 - **功能面广、维护成本不低**：12 个 crate、约 7 万行源码；如果后续阶段二全量铺开，需要明确优先级，避免「每个方向 80 分但没有一个方向形成闭环」。
 - **Rust 团队上手成本**：对 C++ 同事来说所有权/借用/async/GPUI Entity 模型需要几天适应；但代码里已用独立纯逻辑 crate（无 GPUI/IO）降低学习曲线，并配了门禁与测试。

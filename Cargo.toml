@@ -83,6 +83,12 @@ opt-level = 1
 opt-level = 2
 debug = false
 
+# Size-optimized release: exe ~29.3 MB (was ~49.4 MB with thin LTO + line-tables debug).
+# Trade-off: clean release builds take longer (fat LTO + codegen-units = 1). For faster
+# release iteration switch lto = "thin" / drop codegen-units = 1, or use debug builds.
 [profile.release]
-lto = "thin"
-debug = "line-tables-only"
+lto = "fat"
+codegen-units = 1
+debug = false
+strip = "symbols"
+panic = "abort"

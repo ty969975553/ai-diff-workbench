@@ -6,6 +6,8 @@
 //! `review-workbench.exe [--data-dir <path>] [--demo-lines <N>]`
 //! `review-workbench.exe [--data-dir <path>] [--samples]`
 //! `review-workbench.exe [--data-dir <path>] --demo-review <dir>`
+//! `review-workbench.exe [--data-dir <path>] --read <file>`
+//! `review-workbench.exe [--data-dir <path>] --blame <file>`
 //! `review-workbench.exe --help`
 
 use std::fmt;
@@ -28,6 +30,8 @@ USAGE:
     review-workbench.exe [--data-dir <path>] [--demo-lines <N>]
     review-workbench.exe [--data-dir <path>] [--samples]
     review-workbench.exe [--data-dir <path>] --demo-review <dir>
+    review-workbench.exe [--data-dir <path>] --read <file>
+    review-workbench.exe [--data-dir <path>] --blame <file>
     review-workbench.exe --help
 
 ARGUMENTS:
@@ -40,11 +44,32 @@ ARGUMENTS:
     --demo-lines <N>      Generate N lines (1..=1000000) per side to demo virtualization.
     --demo-review <dir>   Seed a demo Git repository in <dir>\\repo with a review
                           session, versions, and annotations, then open that session.
+    --read <file>         Open a file in the reader view of its Git repository.
+    --blame <file>        Open a file in Blame view of its Git repository.
     --help, -h            Print this help and exit.
 
 No arguments: opens the welcome screen (open repository / compare files / open samples).
 One file:     compares the file against an empty document.
 ";
+
+/// `--read` / `--blame` 打开单文件时使用的视图模式。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileOpenMode {
+    /// 阅读视图。
+    Read,
+    /// Blame 视图。
+    Blame,
+}
+
+impl FileOpenMode {
+    /// 命令与日志用的标签。
+    pub const fn label(self) -> &'static str {
+        match self {
+            FileOpenMode::Read => "read",
+            FileOpenMode::Blame => "blame",
+        }
+    }
+}
 
 /// 启动时打开的内容来源。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,6 +94,13 @@ pub enum LaunchMode {
     },
     /// 在 `<dir>\repo` 生成演示仓库与会话 / 版本 / 批注后打开该会话（spec 4.4 验收演示）。
     DemoReview(PathBuf),
+    /// 从资源管理器 / 外部文件管理器打开单文件：打开文件所在仓库并进入阅读或 Blame 视图。
+    OpenFile {
+        /// 文件路径（或仓库目录）。
+        path: PathBuf,
+        /// 阅读 / Blame 模式。
+        mode: FileOpenMode,
+    },
 }
 
 /// 解析后的运行选项。
@@ -106,6 +138,10 @@ pub enum CliError {
     DemoWithFiles,
     /// `--demo-review` 不能与路径参数 / `--samples` / `--demo-lines` 同时使用。
     DemoReviewConflict,
+    /// `--read` / `--blame` 不能与路径参数或其他启动模式同时使用。
+    OpenFileConflict,
+    /// `--read` / `--blame` 的值为空。
+    InvalidOpenFile(String),
     /// 提供了超过两个位置参数。
     TooManyFiles,
 }
@@ -132,6 +168,13 @@ impl CliError {
                 "--demo-review cannot be combined with path arguments, --samples or --demo-lines"
                     .to_string()
             }
+            CliError::OpenFileConflict => {
+                "--read / --blame cannot be combined with path arguments or other launch modes"
+                    .to_string()
+            }
+            CliError::InvalidOpenFile(value) => {
+                format!("invalid --read / --blame value \"{value}\" (expected a file path)")
+            }
             CliError::TooManyFiles => {
                 "too many path arguments (expected a directory or two files)".to_string()
             }
@@ -150,6 +193,7 @@ impl fmt::Display for CliError {
 /// 位置参数规则：0 个 => [`LaunchMode::Welcome`]；1 个且为已存在目录 => [`LaunchMode::Repo`]；
 /// 1 个文件（或不存在路径）=> [`LaunchMode::Compare`] 且右侧为空；2 个 => [`LaunchMode::Compare`]。
 /// `--data-dir` 可与任意模式组合；`--demo-review` 独立成模式。
+#[allow(clippy::too_many_lines)]
 pub fn parse_args<I>(args: I) -> Result<CliAction, CliError>
 where
     I: IntoIterator<Item = String>,
@@ -161,6 +205,7 @@ where
     let mut demo_lines: Option<usize> = None;
     let mut demo_review: Option<PathBuf> = None;
     let mut data_dir: Option<PathBuf> = None;
+    let mut file_open: Option<(PathBuf, FileOpenMode)> = None;
     let mut samples = false;
     let mut paths: Vec<PathBuf> = Vec::new();
     let mut end_of_options = false;
@@ -216,6 +261,42 @@ where
             index += 1;
             continue;
         }
+        if !end_of_options && (arg == "--read" || arg == "--blame") {
+            let mode = if arg == "--read" {
+                FileOpenMode::Read
+            } else {
+                FileOpenMode::Blame
+            };
+            if file_open.is_some() {
+                return Err(CliError::OpenFileConflict);
+            }
+            let Some(value) = args.get(index + 1) else {
+                return Err(CliError::MissingValue(if mode == FileOpenMode::Read {
+                    "--read"
+                } else {
+                    "--blame"
+                }));
+            };
+            file_open = Some((parse_open_file(value)?, mode));
+            index += 2;
+            continue;
+        }
+        if !end_of_options && let Some(value) = arg.strip_prefix("--read=") {
+            if file_open.is_some() {
+                return Err(CliError::OpenFileConflict);
+            }
+            file_open = Some((parse_open_file(value)?, FileOpenMode::Read));
+            index += 1;
+            continue;
+        }
+        if !end_of_options && let Some(value) = arg.strip_prefix("--blame=") {
+            if file_open.is_some() {
+                return Err(CliError::OpenFileConflict);
+            }
+            file_open = Some((parse_open_file(value)?, FileOpenMode::Blame));
+            index += 1;
+            continue;
+        }
         if !end_of_options && arg.starts_with('-') && arg != "-" {
             return Err(CliError::UnknownOption(arg.clone()));
         }
@@ -228,6 +309,7 @@ where
             demo_review,
             demo_lines,
             samples,
+            file_open,
             paths,
         },
         data_dir,
@@ -239,6 +321,7 @@ struct LaunchInputs {
     demo_review: Option<PathBuf>,
     demo_lines: Option<usize>,
     samples: bool,
+    file_open: Option<(PathBuf, FileOpenMode)>,
     paths: Vec<PathBuf>,
 }
 
@@ -247,6 +330,19 @@ fn resolve_launch(
     mut inputs: LaunchInputs,
     data_dir: Option<PathBuf>,
 ) -> Result<CliAction, CliError> {
+    if let Some((path, mode)) = inputs.file_open {
+        if inputs.demo_review.is_some()
+            || inputs.demo_lines.is_some()
+            || inputs.samples
+            || !inputs.paths.is_empty()
+        {
+            return Err(CliError::OpenFileConflict);
+        }
+        return Ok(CliAction::Run(CliOptions {
+            mode: LaunchMode::OpenFile { path, mode },
+            data_dir,
+        }));
+    }
     if let Some(dir) = inputs.demo_review {
         if inputs.samples || inputs.demo_lines.is_some() || !inputs.paths.is_empty() {
             return Err(CliError::DemoReviewConflict);
@@ -331,6 +427,16 @@ fn parse_demo_review(value: &str) -> Result<PathBuf, CliError> {
     }
 }
 
+/// 解析 `--read` / `--blame` 的文件路径（不允许空字符串）。
+fn parse_open_file(value: &str) -> Result<PathBuf, CliError> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        Err(CliError::InvalidOpenFile(value.to_string()))
+    } else {
+        Ok(PathBuf::from(trimmed))
+    }
+}
+
 /// 计算实际使用的应用数据目录。
 ///
 /// 优先级：显式 `--data-dir` → `--demo-review <dir>` 的 `<dir>\data` →
@@ -392,6 +498,54 @@ mod tests {
         assert!(USAGE.contains("--data-dir"));
         assert!(USAGE.contains("--demo-review"));
         assert!(USAGE.contains("review-workbench.exe"));
+    }
+
+    #[test]
+    fn read_and_blame_options_select_open_file_mode() {
+        assert_eq!(
+            parse_args(args(&["--read", "C:/repo/src/a.rs"])).unwrap(),
+            run(LaunchMode::OpenFile {
+                path: PathBuf::from("C:/repo/src/a.rs"),
+                mode: FileOpenMode::Read,
+            })
+        );
+        assert_eq!(
+            parse_args(args(&["--data-dir", "D:/data", "--blame=C:/repo/src/a.rs"])).unwrap(),
+            CliAction::Run(CliOptions {
+                mode: LaunchMode::OpenFile {
+                    path: PathBuf::from("C:/repo/src/a.rs"),
+                    mode: FileOpenMode::Blame,
+                },
+                data_dir: Some(PathBuf::from("D:/data")),
+            })
+        );
+        assert_eq!(
+            parse_args(args(&["--blame", "C:/repo/src/a.rs"])).unwrap(),
+            run(LaunchMode::OpenFile {
+                path: PathBuf::from("C:/repo/src/a.rs"),
+                mode: FileOpenMode::Blame,
+            })
+        );
+        assert!(matches!(
+            parse_args(args(&["--read"])),
+            Err(CliError::MissingValue("--read"))
+        ));
+        assert!(matches!(
+            parse_args(args(&["--read", "  "])),
+            Err(CliError::InvalidOpenFile(_))
+        ));
+        assert!(matches!(
+            parse_args(args(&["--read", "a.rs", "b.rs"])),
+            Err(CliError::OpenFileConflict)
+        ));
+        assert!(matches!(
+            parse_args(args(&["--read", "a.rs", "--blame", "a.rs"])),
+            Err(CliError::OpenFileConflict)
+        ));
+        assert!(matches!(
+            parse_args(args(&["--read", "a.rs", "--samples"])),
+            Err(CliError::OpenFileConflict)
+        ));
     }
 
     #[test]

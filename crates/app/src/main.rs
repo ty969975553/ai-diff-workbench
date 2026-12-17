@@ -42,6 +42,7 @@ mod session_model;
 mod session_ui;
 mod settings;
 mod settings_ui;
+mod shell_integration;
 mod status;
 mod syntax_job;
 mod version_actions;

@@ -118,12 +118,7 @@ fn run_reg(args: &[&str]) -> Result<(), String> {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt as _;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        command.creation_flags(CREATE_NO_WINDOW);
-    }
+    crate::app_env::hide_console_window(&mut command);
     let output = command
         .output()
         .map_err(|error| format!("无法启动 reg.exe：{error}"))?;

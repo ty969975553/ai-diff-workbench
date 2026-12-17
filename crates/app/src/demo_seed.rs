@@ -698,9 +698,10 @@ fn write_repo_file(root: &Path, relative: &str, content: &str) -> Result<()> {
 
 /// 运行仓库内的 `git` 命令（失败时附带 stderr）。
 fn run_git(repo_dir: &Path, args: &[&str]) -> Result<String> {
-    let output = Command::new("git")
-        .current_dir(repo_dir)
-        .args(args)
+    let mut command = Command::new("git");
+    command.current_dir(repo_dir).args(args);
+    crate::app_env::hide_console_window(&mut command);
+    let output = command
         .output()
         .with_context(|| format!("无法执行 git {:?}（请确认已安装 Git 并在 PATH 中）", args))?;
     if !output.status.success() {
@@ -718,12 +719,15 @@ fn run_git_with_input(repo_dir: &Path, args: &[&str], input: &[u8]) -> Result<St
     use std::io::Write as _;
     use std::process::Stdio;
 
-    let mut child = Command::new("git")
+    let mut command = Command::new("git");
+    command
         .current_dir(repo_dir)
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
+        .stderr(Stdio::piped());
+    crate::app_env::hide_console_window(&mut command);
+    let mut child = command
         .spawn()
         .with_context(|| format!("无法执行 git {:?}（请确认已安装 Git 并在 PATH 中）", args))?;
     if let Some(mut stdin) = child.stdin.take() {

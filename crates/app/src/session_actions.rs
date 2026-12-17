@@ -36,7 +36,7 @@ impl Workbench {
     pub(crate) fn start_service_task(&mut self, cx: &mut Context<Self>) {
         let generation = self.app.service_generation;
         let data_dir = self.app.data_dir.clone();
-        let human_name = self.app.human_name.clone();
+        let launch = self.app.launch.clone();
         let demo_dir = match &self.app.launch {
             LaunchMode::DemoReview(dir) => Some(dir.clone()),
             _ => None,
@@ -44,6 +44,8 @@ impl Workbench {
         let (tx, rx) = mpsc::channel::<String>();
         cx.spawn(async move |this, cx| {
             let job = cx.background_spawn(async move {
+                // git config 解析放在后台：窗口先出现，且 git.exe 隐藏控制台窗口不闪黑框。
+                let human_name = crate::app_env::resolve_human_name_for_launch(&launch);
                 let progress = move |message: &str| {
                     let _ = tx.send(message.to_string());
                 };

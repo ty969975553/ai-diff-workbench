@@ -23,21 +23,48 @@ pub(crate) struct StartupConfig {
     pub human_name: String,
 }
 
-/// 由命令行选项与环境变量构造启动配置。
+/// 由命令行选项与环境变量构造启动配置（不在窗口出现前启动任何外部进程）。
+///
+/// 人工身份优先按 Git 配置解析，但 `git config` 解析被延迟到服务启动的后台任务里
+/// （见 [`resolve_human_name_for_launch`]）；这里先用环境变量给出快速回退值，
+/// 避免从资源管理器启动时窗口出现前同步拉起 `git.exe`（慢且会闪控制台窗口）。
 pub(crate) fn startup_config(options: &CliOptions) -> StartupConfig {
     let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
     let temp = std::env::temp_dir();
     let data_dir = crate::cli::resolve_data_dir(options, local.as_deref(), &temp);
-    let repo_hint = match &options.mode {
+    StartupConfig {
+        launch: options.mode.clone(),
+        data_dir,
+        human_name: quick_human_name(),
+    }
+}
+
+/// 不启动外部进程的快速人工名称回退（`USERNAME` → `user`）。
+pub(crate) fn quick_human_name() -> String {
+    choose_human_name(None, None, std::env::var("USERNAME").ok().as_deref())
+}
+
+/// 按启动模式涉及的仓库提示解析人工身份（后台线程调用，避免阻塞窗口启动）。
+pub(crate) fn resolve_human_name_for_launch(launch: &LaunchMode) -> String {
+    let repo_hint = match launch {
         LaunchMode::Repo(path) => Some(path.as_path()),
         LaunchMode::OpenFile { path, .. } => path.parent(),
         _ => None,
     };
-    let human_name = resolve_human_name(repo_hint);
-    StartupConfig {
-        launch: options.mode.clone(),
-        data_dir,
-        human_name,
+    resolve_human_name(repo_hint)
+}
+
+/// 隐藏子进程控制台窗口（Windows GUI 子系统下避免闪黑框）。
+pub(crate) fn hide_console_window(command: &mut Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = command;
     }
 }
 
@@ -85,16 +112,17 @@ pub(crate) fn choose_human_name(
         .unwrap_or_else(|| "user".to_string())
 }
 
-/// 读取 `git config --get user.name`（在 `dir` 下执行）。
+/// 读取 `git config --get user.name`（在 `dir` 下执行；隐藏控制台窗口）。
 fn git_user_name(dir: &Path) -> Option<String> {
-    let output = Command::new("git")
+    let mut command = Command::new("git");
+    command
         .arg("-C")
         .arg(dir)
         .args(["config", "--get", "user.name"])
         .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .ok()?;
+        .stderr(Stdio::null());
+    hide_console_window(&mut command);
+    let output = command.output().ok()?;
     if !output.status.success() {
         return None;
     }

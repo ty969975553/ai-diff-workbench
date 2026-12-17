@@ -395,6 +395,7 @@ Release 构建不弹控制台是预期行为（Windows GUI 子系统）。设置
 | [docs/spec/ai-code-review-workbench-v2.0.md](docs/spec/ai-code-review-workbench-v2.0.md) | 需求规格 V2.0（产品的最高依据） |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | 分阶段路线图、Phase 0 清单与各阶段退出标准 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Crate 职责、依赖规则、线程模型、Phase 0 落地结构与测试策略 |
+| [docs/TECH-STACK.md](docs/TECH-STACK.md) | 写给 C++ 客户端程序员的技术栈说明：Cargo/Rust 心智映射、当前技术链路、三方库（star/地址/简介/C++ 类比）、官方与系统组件、我们原创的部分与最大价值、优缺点与替代选型、下一步判断参考 |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | 技术决策记录（D-001–D-019）与待用户决定的问题 |
 | [docs/PROGRESS.md](docs/PROGRESS.md) | 阶段进度、测试记录、截图与性能数据（验收流程写入） |
 | [docs/AI-REVIEW-POLICY.md](docs/AI-REVIEW-POLICY.md) | AI 技术评估与人工协商规范（草案 v0.1，Phase 5 定稿） |

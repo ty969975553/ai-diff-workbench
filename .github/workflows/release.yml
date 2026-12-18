@@ -1,6 +1,9 @@
 name: Release
 
 on:
+  push:
+    tags:
+      - "v*"
   workflow_dispatch:
     inputs:
       version:
@@ -30,22 +33,28 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          $tag = "${{ inputs.version }}".Trim()
-          if ($tag -notmatch '^v\d+\.\d+\.\d+$') {
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $tag = "${{ inputs.version }}".Trim()
+            if ("${{ inputs.prerelease }}" -eq "true") { $pre = "true" } else { $pre = "false" }
+          } else {
+            $tag = "${{ github.ref_name }}"
+            if ("${{ contains(github.ref_name, '-') }}" -eq "true") { $pre = "true" } else { $pre = "false" }
+          }
+          if ($tag -notmatch '^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
             throw "版本标签格式无效: '$tag'（应为 vX.Y.Z，例如 v0.1.1）"
           }
-          if ("${{ inputs.prerelease }}" -eq "true") { $pre = "true" } else { $pre = "false" }
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "version=$($tag.TrimStart('v'))" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$($tag.TrimStart('v').Split('-')[0])" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "pre=$pre" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          Write-Host "Release tag: $tag"
+          Write-Host "Release tag: $tag (prerelease=$pre)"
 
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Check tag does not already exist
+      - name: Check tag does not already exist (manual dispatch)
+        if: github.event_name == 'workflow_dispatch'
         shell: pwsh
         run: |
           $tag = "${{ steps.version.outputs.tag }}"
@@ -54,6 +63,20 @@ jobs:
             throw "标签 $tag 已存在；请使用新的版本号（例如 v0.1.2）"
           }
 
+      - name: Verify version metadata matches tag (tag push)
+        if: github.event_name == 'push'
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.version.outputs.version }}"
+          $cargo = Get-Content Cargo.toml -Raw
+          $match = [regex]::Match($cargo, '(?s)\[workspace\.package\].*?version = "([^"]+)"')
+          if (-not $match.Success) { throw "无法从 Cargo.toml 读取 workspace.package.version" }
+          $cargoVer = $match.Groups[1].Value
+          if ($cargoVer -ne $ver) {
+            throw "标签版本 $ver 与 Cargo.toml 版本 $cargoVer 不一致；请先在提交中把版本号改为 $ver 再打 tag"
+          }
+          Write-Host "Version metadata matches tag: $cargoVer"
+
       - name: Show Rust toolchain
         shell: pwsh
         run: |
@@ -61,6 +84,7 @@ jobs:
           cargo --version
 
       - name: Bump version metadata
+        if: github.event_name == 'workflow_dispatch'
         shell: pwsh
         run: |
           $ver = "${{ steps.version.outputs.version }}"
@@ -112,7 +136,8 @@ jobs:
           if (-not (Test-Path $exe)) { throw "missing $exe" }
           Get-Item $exe | Select-Object Name, Length, LastWriteTime
 
-      - name: Commit version bump and push tag
+      - name: Commit version bump and push tag (manual dispatch)
+        if: github.event_name == 'workflow_dispatch'
         shell: pwsh
         run: |
           $tag = "${{ steps.version.outputs.tag }}"

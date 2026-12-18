@@ -1,0 +1,80 @@
+name: Build (Test)
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "构建配置（debug 最快；release-fast 为 thin LTO 优化版）"
+        type: choice
+        options:
+          - release-fast
+          - debug
+        default: release-fast
+      upload_artifact:
+        description: "上传 exe 为 Actions Artifact（仅测试，不发布 Release、不改版本号）"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: windows-latest
+    env:
+      RUSTUP_TOOLCHAIN: stable
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show build info
+        shell: pwsh
+        run: |
+          rustc --version
+          cargo --version
+          git log -1 --oneline
+          Write-Host "Ref: ${{ github.ref }}"
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/src
+          key: cargo-registry-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            cargo-registry-${{ runner.os }}-
+
+      - name: Cache build target
+        uses: actions/cache@v4
+        with:
+          path: |
+            target/release-fast
+            target/debug
+          key: cargo-test-${{ runner.os }}-${{ inputs.profile }}-${{ github.ref_name }}-${{ github.run_id }}
+          restore-keys: |
+            cargo-test-${{ runner.os }}-${{ inputs.profile }}-${{ github.ref_name }}-
+            cargo-test-${{ runner.os }}-${{ inputs.profile }}-
+
+      - name: Build
+        shell: pwsh
+        run: |
+          if ("${{ inputs.profile }}" -eq "debug") {
+            cargo build --workspace
+            $exe = "target/debug/review-workbench.exe"
+          } else {
+            cargo build --workspace --profile release-fast
+            $exe = "target/release-fast/review-workbench.exe"
+          }
+          if (-not (Test-Path $exe)) { throw "missing $exe" }
+          Get-Item $exe | Select-Object Name, Length, LastWriteTime
+
+      - name: Upload executable artifact
+        if: inputs.upload_artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-workbench-${{ github.ref_name }}-${{ inputs.profile }}
+          path: ${{ inputs.profile == 'debug' && 'target/debug/review-workbench.exe' || 'target/release-fast/review-workbench.exe' }}
+          if-no-files-found: error
+          retention-days: 14

@@ -130,30 +130,57 @@ pub(crate) fn project_name_for(repo: &RepoHandle, requested: &Path) -> String {
 /// 重新读取 HEAD、状态与日志。
 pub(crate) fn scan_repo(repo: &RepoHandle, cancel: &AtomicBool) -> Result<RepoSnapshot, JobError> {
     check_cancel(cancel)?;
+    let started = std::time::Instant::now();
+    let head_started = std::time::Instant::now();
     let head = repo.head().map_err(map_service_error)?;
+    let head_ms = head_started.elapsed().as_millis();
     // 工作区状态扫描最慢；提交日志与 HEAD 文件路径在独立线程并行读取（只读访问，互不干扰）。
-    let (status_result, log_result, paths_result) = std::thread::scope(|scope| {
-        let log_handle = {
-            let repo = repo.clone();
-            scope.spawn(move || repo.log(None, LOG_LIMIT))
-        };
-        let paths_handle = {
-            let repo = repo.clone();
-            scope.spawn(move || repo.head_tree_paths(cancel))
-        };
-        let status = repo.status(cancel);
-        let log = log_handle.join();
-        let paths = paths_handle.join();
-        (status, log, paths)
-    });
+    // gix 启用 `parallel` 特性后，状态扫描内部按 CPU 核心并行检查跟踪文件。
+    let (status_result, log_result, paths_result, status_ms, log_ms, paths_ms) =
+        std::thread::scope(|scope| {
+            let log_handle = {
+                let repo = repo.clone();
+                scope.spawn(move || {
+                    let started = std::time::Instant::now();
+                    (repo.log(None, LOG_LIMIT), started.elapsed().as_millis())
+                })
+            };
+            let paths_handle = {
+                let repo = repo.clone();
+                scope.spawn(move || {
+                    let started = std::time::Instant::now();
+                    (repo.head_tree_paths(cancel), started.elapsed().as_millis())
+                })
+            };
+            let status_started = std::time::Instant::now();
+            let status = repo.status(cancel);
+            let status_ms = status_started.elapsed().as_millis();
+            let (log, log_ms) = log_handle.join().unwrap_or((
+                Err(rw_service::ServiceError::InvalidInput(
+                    "读取提交日志线程异常".into(),
+                )),
+                0,
+            ));
+            let (paths, paths_ms) = paths_handle.join().unwrap_or((
+                Err(rw_service::ServiceError::InvalidInput(
+                    "读取仓库文件列表线程异常".into(),
+                )),
+                0,
+            ));
+            (status, log, paths, status_ms, log_ms, paths_ms)
+        });
     let status = status_result.map_err(map_service_error)?;
+    let status_count = status.len();
     check_cancel(cancel)?;
-    let log = log_result
-        .map_err(|_| JobError::Message("读取提交日志失败".to_string()))?
-        .map_err(map_service_error)?;
-    let head_paths = paths_result
-        .map_err(|_| JobError::Message("读取仓库文件列表失败".to_string()))?
-        .map_err(map_service_error)?;
+    let log = log_result.map_err(map_service_error)?;
+    let head_paths = paths_result.map_err(map_service_error)?;
+    tracing::info!(
+        target: "workbench",
+        "repo scan finished: total_ms={} head_ms={head_ms} status_ms={status_ms} status_entries={status_count} log_ms={log_ms} log_count={} paths_ms={paths_ms} paths_count={}",
+        started.elapsed().as_millis(),
+        log.len(),
+        head_paths.len()
+    );
     Ok(RepoSnapshot {
         head,
         status,

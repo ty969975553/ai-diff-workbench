@@ -43,7 +43,7 @@ unicode-segmentation = "1.14.0"
 sha2 = "0.11.3"
 
 # --- git, snapshot store, persistence (D-007, D-008, D-009). Crates may add gix features locally (features are additive).
-gix = { version = "=0.91.0", default-features = false, features = ["sha1", "basic", "status"] }
+gix = { version = "=0.91.0", default-features = false, features = ["sha1", "basic", "status", "parallel"] }
 rusqlite = { version = "=0.44.0", features = ["bundled"] }
 
 # --- serialization, ids

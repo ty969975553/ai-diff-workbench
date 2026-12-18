@@ -444,4 +444,4 @@ Release 构建不弹控制台是预期行为（Windows GUI 子系统）。设置
 
 ## 许可证
 
-第三方依赖的许可证与合规义务见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。本项目自身的许可证尚未确定（见 [docs/DECISIONS.md](docs/DECISIONS.md) O-4）。
+第三方依赖的许可证与合规义务见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。本项目使用 [MIT License](LICENSE) 开源（见 [docs/DECISIONS.md](docs/DECISIONS.md) O-4：已确定）。

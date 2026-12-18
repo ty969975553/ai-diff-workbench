@@ -1,6 +1,6 @@
 {
     "pid":  32788,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  1.1,
     "title":  "AI Code Review Workbench",
@@ -53,7 +53,7 @@
                   },
                   {
                       "step":  "shot:20-verdict-partial",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\20-verdict-partial.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment\\20-verdict-partial.png",
                       "t_ms":  12797
                   },
                   {
@@ -88,7 +88,7 @@
                   },
                   {
                       "step":  "shot:21-verdict-rejected",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\21-verdict-rejected.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment\\21-verdict-rejected.png",
                       "t_ms":  17223
                   },
                   {
@@ -113,7 +113,7 @@
                   },
                   {
                       "step":  "shot:22-override-form",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\22-override-form.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment\\22-override-form.png",
                       "t_ms":  19523
                   },
                   {
@@ -158,7 +158,7 @@
                   },
                   {
                       "step":  "shot:23-override-filled",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\23-override-filled.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment\\23-override-filled.png",
                       "t_ms":  22824
                   },
                   {
@@ -173,14 +173,14 @@
                   },
                   {
                       "step":  "shot:24-override-recorded",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\24-override-recorded.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment\\24-override-recorded.png",
                       "t_ms":  24921
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment"
 }
 
 driver_exit=0

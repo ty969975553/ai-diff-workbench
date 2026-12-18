@@ -1,6 +1,6 @@
 {
     "pid":  54920,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  0.88,
     "title":  "AI Code Review Workbench",
@@ -93,7 +93,7 @@
                   },
                   {
                       "step":  "shot:01-a-dir-opened",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\01-a-dir-opened.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\01-a-dir-opened.png",
                       "t_ms":  20690
                   },
                   {
@@ -108,7 +108,7 @@
                   },
                   {
                       "step":  "shot:02-ingested-a2",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\02-ingested-a2.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\02-ingested-a2.png",
                       "t_ms":  24487
                   },
                   {
@@ -123,7 +123,7 @@
                   },
                   {
                       "step":  "shot:03-original-a2",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\03-original-a2.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\03-original-a2.png",
                       "t_ms":  26586
                   },
                   {
@@ -138,7 +138,7 @@
                   },
                   {
                       "step":  "shot:04-main-diff",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\04-main-diff.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\04-main-diff.png",
                       "t_ms":  28687
                   },
                   {
@@ -153,7 +153,7 @@
                   },
                   {
                       "step":  "shot:05-hover-line3",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\05-hover-line3.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\05-hover-line3.png",
                       "t_ms":  29606
                   },
                   {
@@ -168,7 +168,7 @@
                   },
                   {
                       "step":  "shot:06-hunk-accepted",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\06-hunk-accepted.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\06-hunk-accepted.png",
                       "t_ms":  30804
                   },
                   {
@@ -183,7 +183,7 @@
                   },
                   {
                       "step":  "shot:07-apply-preview-blocked",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\07-apply-preview-blocked.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\07-apply-preview-blocked.png",
                       "t_ms":  34103
                   },
                   {
@@ -198,7 +198,7 @@
                   },
                   {
                       "step":  "shot:08-blocked-execute-attempt",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\08-blocked-execute-attempt.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\08-blocked-execute-attempt.png",
                       "t_ms":  35104
                   },
                   {
@@ -213,7 +213,7 @@
                   },
                   {
                       "step":  "shot:08-dialog-closed",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\08-dialog-closed.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\08-dialog-closed.png",
                       "t_ms":  36154
                   },
                   {
@@ -228,7 +228,7 @@
                   },
                   {
                       "step":  "shot:09-approval-1",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\09-approval-1.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\09-approval-1.png",
                       "t_ms":  37452
                   },
                   {
@@ -243,7 +243,7 @@
                   },
                   {
                       "step":  "shot:10-approval-2",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\10-approval-2.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\10-approval-2.png",
                       "t_ms":  38770
                   },
                   {
@@ -258,7 +258,7 @@
                   },
                   {
                       "step":  "shot:11-approval-3",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\11-approval-3.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\11-approval-3.png",
                       "t_ms":  40070
                   },
                   {
@@ -273,7 +273,7 @@
                   },
                   {
                       "step":  "shot:12-approval-human-review",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\12-approval-human-review.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\12-approval-human-review.png",
                       "t_ms":  41570
                   },
                   {
@@ -288,7 +288,7 @@
                   },
                   {
                       "step":  "shot:13-approval-card",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\13-approval-card.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\13-approval-card.png",
                       "t_ms":  44019
                   },
                   {
@@ -303,12 +303,12 @@
                   },
                   {
                       "step":  "shot:14-approved",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\14-approved.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\14-approved.png",
                       "t_ms":  46121
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p7-apply"
 }

@@ -56,13 +56,13 @@
 
 ### 2.2 截图逐张比对
 
-`e:\codex_ws\ai-diff-rs\spikes\gpui-validate\`：
+`<repo>\spikes\gpui-validate\`：
 
 - `shot-default.png`：深色双栏、原生标题栏；header `SYNC:ON scale=1.00 h_offset=0 top_row=0 hunk=-9 timers=5/5 bg 50M sum=... in 29 ms`；Original / Version A 各 `100,000 rows · Cascadia Mono 13px`；固定 gutter 行号；左 2/5 行中文 `这里应该使用异步处理` / `// 中文注释：读取配置文件并校验` + ✅/🚀 彩色 emoji、右 2/5 行同样渲染；第 6–7 行右侧绿色 added + `fetch_remote` 高亮；第 10 行左侧红色 deleted + `legacy_call` 高亮；第 3/11/26 行两侧琥珀色 modified + `compute`/`compute_async` 高亮；第 11 行超长行被裁剪并带横向滚动条；底部 blue scrollbar thumb 在顶部。报告的每个视觉断言均可确认。
 - `shot-longline.png`：header `h_offset=9000 top_row=4990`；两栏 gutter 均为 4991..5027；第 5001 行均为 `ijabcdef...TOKEN_NEAR_OFFSET_1200abcdefghij...`，黄色高亮 token 在左右两栏相对内容起点的同一 x 位置；底部滚动条 thumb 约 37.5%。确认。
 - `shot-release.png`：与 default 版式一致，header 显示 `in 24 ms`（release），其余渲染一致。确认。
 
-`e:\codex_ws\ai-diff-rs\spikes\gpuikit-validate\shots\`：
+`<repo>\spikes\gpuikit-validate\shots\`：
 
 - `diff-split-v2.png`：深色主题 3-pane；左 `Changed Files 33 files` 树带折叠箭头和 A/M/D/R 彩色 badge；中 `src/review/engine.rs +181 -75`，`@@ -1,4995 +1,5101 @@`，Rust 语法着色，第 2 行中文注释可见，新增绿底/删除红底/行内强调；右 Review Panel 含 `AI 批注 中等置信度 src/review/engine.rs:42`、预填 textarea `这里应该使用异步处理`、三个中文按钮、决策框；底部 StatusBar `main · working tree Added 13 Deleted 2 Modified 15 Renamed 3`、`Review Progress 0 / 33 UTF-8 · LF · Rust`。确认。
 - `diff-unified.png`：顶部切换为 `Unified · Word inline diff · Syntect Rust` / `Switch to Split`；双列行号、`+`/`-` 行、绿/红背景。确认。
@@ -74,7 +74,7 @@
 
 ### 2.3 源码/上游/许可证抽查
 
-- `e:\codex_ws\_upstream\gpui-kit\Cargo.toml:62-63`：`gpui = "=0.3.0"`；`gpui_platform = "=0.3.0", default-features=false, features=["font-kit","wayland","runtime_shaders"]`。确认。
+- `<upstream>\gpui-kit\Cargo.toml:62-63`：`gpui = "=0.3.0"`；`gpui_platform = "=0.3.0", default-features=false, features=["font-kit","wayland","runtime_shaders"]`。确认。
 - `gpui_platform-0.3.0/Cargo.toml:40-42`：`runtime_shaders` 仅映射到 `gpui_platform_macos/ios`。确认；`fxc.exe` 存在于 `C:\Program Files (x86)\Windows Kits\10\bin\10.0.18362.0\x64\fxc.exe`。确认。
 - `gpui-kit/crates/component/src/diff/*.rs` 合计 11,159 行；`DiffFile::new` 为 `pub(crate)`（`document.rs:450`），公开入口是 `parse` / `parse_with`（`:437/:444`）；`horizontal_scroll`/`split_offset` 为单一共享滚动（`mod.rs:661-682`）；无 `accept_hunk`/`reject_hunk`/`apply_hunk`/`undo_hunk` 等 API；只有 `resolve_conflict`/`resolved_text`。确认报告 02 的能力边界描述。
 - `gpui-component-1.0.0/Cargo.toml`：`similar = "2.7"`、`syntect = "5.3.0"`（features 含 `parsing`, `default-syntaxes`, `regex-fancy`）、`two-face = "0.4.5"`（`syntect-fancy`），确认报告中的版本与双份依赖风险；gpuikit 实际 lock 为 `similar 2.7.0 / syntect 5.3.0 / two-face 0.4.5`。
@@ -404,10 +404,10 @@
 
 ## 7. 复现命令与核查产物
 
-- 本次复跑命令与关键输出已按 §2 记录；未构建的 clone：`e:\codex_ws\_upstream\diffie-rs`（按任务要求与 `spikes/04-diffie-rs/attempt.log`）。
+- 本次复跑命令与关键输出已按 §2 记录；未构建的 clone：`<upstream>\diffie-rs`（按任务要求与 `spikes/04-diffie-rs/attempt.log`）。
 - 重跑截图与日志：
-  - `e:\codex_ws\ai-diff-rs\docs\research\crosscheck\gpui-validate-rerun.png` / `.stdout.txt` / `.stderr.txt`
-  - `e:\codex_ws\ai-diff-rs\docs\research\crosscheck\gpuikit-validate-rerun.png` / `.stdout.txt` / `.stderr.txt`
+  - `<repo>\docs\research\crosscheck\gpui-validate-rerun.png` / `.stdout.txt` / `.stderr.txt`
+  - `<repo>\docs\research\crosscheck\gpuikit-validate-rerun.png` / `.stdout.txt` / `.stderr.txt`
 - 关键既有证据路径：`spikes/gpui-validate/{selftest5.log,selftest-release.log,stress-debug.log,stress-release.log,shot-*.png,build-*.log,Cargo.lock}`；`spikes/gpuikit-validate/{build*.log,shots/*.png,Cargo.lock}`；`spikes/diff-libs/{git-parity.log,bench-*.log,compat-syntax-probe.log,Cargo.lock}`；`spikes/git-store/{test-run.log,test-run-detail.log,env-info.txt,build-clean-*.log,Cargo.lock}`；`spikes/lenz-engine-probe/{test-run.log,bench-run.log,examples/probe_api.rs,NOTICE,LICENSE*}`；`spikes/04-diffie-rs/attempt.log`。
 - 临时验证状态：根目录产品脚手架（19:16–19:18 出现）未由本核查修改；`target/` 在根目录已存在（由 lead/其他进程生成），本核查未在根 workspace 执行构建以免与 lead 并发冲突；`docs/research/crosscheck/` 仅含本核查重跑证据。
 

@@ -1,6 +1,6 @@
 {
     "pid":  48728,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  1.07,
     "title":  "AI Code Review Workbench",
@@ -53,12 +53,12 @@
                   },
                   {
                       "step":  "shot:29-relation-conflict",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\29-relation-conflict.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment\\29-relation-conflict.png",
                       "t_ms":  12873
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment"
 }

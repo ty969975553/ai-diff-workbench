@@ -1,6 +1,6 @@
 {
     "pid":  50648,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  1.07,
     "title":  "AI Code Review Workbench",
@@ -13,7 +13,7 @@
                   },
                   {
                       "step":  "shot:before-quit",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p0-quit\\before-quit.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p0-quit\\before-quit.png",
                       "t_ms":  4356
                   },
                   {
@@ -30,5 +30,5 @@
     "exited_on_its_own":  true,
     "exit_code":  0,
     "stopped_by_script":  false,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p0-quit"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p0-quit"
 }

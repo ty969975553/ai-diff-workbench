@@ -1,7 +1,7 @@
 {
     "name":  "p1-enc-mixed-eol",
     "timestamp":  "2026-12-16T01:39:45",
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "args":  "\"{FIXDIR}\\mixed_eol.txt\" \"{FIXDIR}\\utf8_lf.txt\"",
     "steps_file":  "p1-enc-mixed-eol.txt",
     "input_mode":  "posted",

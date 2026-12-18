@@ -1,14 +1,14 @@
-2026-12-15T17:41:21.830902Z  INFO workbench: review-workbench starting: pid=33116 version=0.0.1 data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p2-history-commit-changes-3a9aba87\data human=Acceptance Bot
-2026-12-15T17:41:21.833189Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\Temp\rw-accept-p2-history-commit-changes-3a9aba87\data\logs\workbench.log
+2026-12-15T17:41:21.830902Z  INFO workbench: review-workbench starting: pid=33116 version=0.0.1 data_dir=%TEMP%\rw-accept-p2-history-commit-changes-3a9aba87\data human=Acceptance Bot
+2026-12-15T17:41:21.833189Z  INFO workbench: log file: %TEMP%\rw-accept-p2-history-commit-changes-3a9aba87\data\logs\workbench.log
 2026-12-15T17:41:21.837829Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
 2026-12-15T17:41:21.914727Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
 2026-12-15T17:41:22.145159Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
 2026-12-15T17:41:22.390168Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
 2026-12-15T17:41:22.431588Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
-2026-12-15T17:41:22.431829Z  INFO workbench: workbench initialized: mode=repo path=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p2-history-commit-changes-3a9aba87\repo data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p2-history-commit-changes-3a9aba87\data human=Acceptance Bot
+2026-12-15T17:41:22.431829Z  INFO workbench: workbench initialized: mode=repo path=%TEMP%\rw-accept-p2-history-commit-changes-3a9aba87\repo data_dir=%TEMP%\rw-accept-p2-history-commit-changes-3a9aba87\data human=Acceptance Bot
 2026-12-15T17:41:22.444844Z  INFO workbench: first frame rendered: elapsed_ms=614.0 scale_factor=1.00
-2026-12-15T17:41:22.510611Z  INFO workbench: service ready: data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p2-history-commit-changes-3a9aba87\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
-2026-12-15T17:41:22.511001Z  INFO workbench: repo open started: gen=1 path=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p2-history-commit-changes-3a9aba87\repo
+2026-12-15T17:41:22.510611Z  INFO workbench: service ready: data_dir=%TEMP%\rw-accept-p2-history-commit-changes-3a9aba87\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
+2026-12-15T17:41:22.511001Z  INFO workbench: repo open started: gen=1 path=%TEMP%\rw-accept-p2-history-commit-changes-3a9aba87\repo
 2026-12-15T17:41:22.581986Z  INFO workbench: repo opened: project=repo changes=6 commits=4 head=main
 2026-12-15T17:41:22.582299Z  INFO workbench: repo diff started: gen=2 target=head-index:README.md
 2026-12-15T17:41:22.685996Z  INFO workbench: diff loaded: path=README.md left=HEAD right=暂存区 status=Modified binary=false stats="+1 -0 ~2 · 1 Hunk" left_meta="UTF-8 LF" right_meta="UTF-8 LF" eol_note=false

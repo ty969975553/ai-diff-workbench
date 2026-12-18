@@ -1,6 +1,6 @@
 # 主题 C：Lenz（aantoniadis/lenz @ 49b4143, v0.0.32）调研报告
 
-- 调研对象：`e:\codex_ws\_upstream\lenz`（只读克隆），`git rev-parse HEAD = 49b41436084afc996e8cee8f79f627079e701023`，提交日期 2026-12-09，`release: finalize 0.0.32 publication and distribution metadata`。
+- 调研对象：`<upstream>\lenz`（只读克隆），`git rev-parse HEAD = 49b41436084afc996e8cee8f79f627079e701023`，提交日期 2026-12-09，`release: finalize 0.0.32 publication and distribution metadata`。
 - 本机：Windows 11 Enterprise x64，i7-10700（16 线程），32 GB RAM，`rustc 1.100.1 (20ddd0171 2026-11-25)` / `cargo 1.100.1 (3acc79c0b 2026-11-05)`，MSVC 工具链。
 - 证据约定：本文中「实测」= 本机运行过命令并看到输出；「源码」= 直接读取上游文件并给出行号；「上游文档」= 引用 Lenz 自己文档中的测量/声明（未在本机复现）；「未验证」= 明确假设或未做。
 
@@ -71,7 +71,7 @@
 
 ### 2.2 我们的独立 `lenz-engine` Windows 探针（实测）
 
-位置：`e:\codex_ws\ai-diff-rs\spikes\lenz-engine-probe\`
+位置：`<repo>\spikes\lenz-engine-probe\`
 
 做法：
 1. 复制 `crates/engine`（含 `LICENSE`, `NOTICE`, `tests/corpus` 及其 licenses、`tests/snapshots`、`benches/engine.rs`、`examples`）。
@@ -368,7 +368,7 @@ split_lines 50 MB                median  45.0 ms  min  38.4 ms (11 runs)
   ```
   另 patch `async-task`、`calloop`、`khronos-egl`、`tree-sitter-ruby` 的 git rev。
 - `Cargo.lock:2479-2481`：`name = "gpui"`, `version = "0.2.2"`, `source = "git+https://github.com/zed-industries/zed?tag=v1.29.2#2de9e435a5d98657f35c260b5f4dd0979df659e6"`。即 **zed v1.29.2 的 Cargo 包版本号是 0.2.2**（不是 crates.io 那个 2025-10 的 0.2.2；是同版本号不同来源）。Lenz 用 `Cargo.lock` 钉死 commit。`gpui_platform` 在同一 zed tag。
-- 当前 crates.io：`gpui 0.3.0`（本机 registry 已 fetch：`~/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/gpui-0.3.0/`，`license = "Apache-2.0"`，edition 2024），`gpui_platform 0.3.0` + 各平台后端 `gpui_platform_windows 0.3.0`、`gpui_platform_macos`、`gpui_platform_linux`、`gpui_platform_web`、`gpui_platform_ios`、渲染器 `gpui_renderer_d3d11 0.3.0`、`gpui_renderer_wgpu 0.3.0`、`gpui_scheduler`、`gpui_util`、`gpui_shared_string`、`gpui_macros` 等（均在本地 registry 目录）。
+- 当前 crates.io：`gpui 0.3.0`（本机 registry 已 fetch：`~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.3.0/`，`license = "Apache-2.0"`，edition 2024），`gpui_platform 0.3.0` + 各平台后端 `gpui_platform_windows 0.3.0`、`gpui_platform_macos`、`gpui_platform_linux`、`gpui_platform_web`、`gpui_platform_ios`、渲染器 `gpui_renderer_d3d11 0.3.0`、`gpui_renderer_wgpu 0.3.0`、`gpui_scheduler`、`gpui_util`、`gpui_shared_string`、`gpui_macros` 等（均在本地 registry 目录）。
 - gpui 0.3.0 的 `gpui` 默认 features：`font-kit`, `wayland`, `x11`, `windows-manifest`；`gpui_platform 0.3.0` 默认 `multithreaded`，Windows 分支使用 `gpui_platform_windows::WindowsPlatform::new(headless)`（`gpui_platform-0.3.0/src/gpui_platform.rs:13` `application()`, `:68-75` `current_platform` cfg_select）；`gpui_platform_windows 0.3.0` 默认 features 含 `gpui/default`, `d3d11`，依赖 `gpui = "=0.3.0"`（本地 registry `Cargo.toml`）。Windows 端已有 Direct3D 11 渲染器（`gpui_renderer_d3d11`）。gpui-kit 1.0.0 固定 `gpui =0.3.0`、`gpui_platform =0.3.0`（features font-kit,wayland,runtime_shaders），所以用 crates.io 0.3.0 与 GPUI Kit 生态版本一致。
 
 ### 4.2 Lenz 用到的 GPUI API vs `gpui 0.3.0` 源码核对（读源码核对，未编译）
@@ -461,7 +461,7 @@ Lenz 自己的 `crates/gpui`（`lenz-gpui`）只用了上表中有数的低层 A
 
 ### 6.1 探针目录与命令（均已执行）
 
-- 目录：`e:\codex_ws\ai-diff-rs\spikes\lenz-engine-probe\`
+- 目录：`<repo>\spikes\lenz-engine-probe\`
   - `Cargo.toml`（独立 `[workspace]` + 具体版本；`gix-imara-diff = "0.3"` 解析 0.3.4；`insta = "1.48.0"` 解析 1.49.0）
   - `src/`（从上游原样复制）、`tests/`、`benches/engine.rs`（仅改 support 路径为 `../benches/support.rs`）、`benches/support.rs`（从根 `benches/support.rs` 复制）
   - `LICENSE`（Apache-2.0 上游原文）、`NOTICE`、`LICENSE-MIT`（上游根）
@@ -469,7 +469,7 @@ Lenz 自己的 `crates/gpui`（`lenz-gpui`）只用了上表中有数的低层 A
   - `test-run.log`、`bench-run.log`、`Cargo.lock`、`target/`（探针本地）
 - 命令：
   ```powershell
-  cd E:\codex_ws\ai-diff-rs\spikes\lenz-engine-probe
+  cd <repo>\spikes\lenz-engine-probe
   cargo test --locked          # 33 passed, 0 failed
   cargo bench --bench engine   # 结果见 3.6
   cargo run --example probe_api
@@ -542,11 +542,11 @@ undocumented_unsafe_blocks = "deny"
 
 ### 6.4 gpui 0.3.0 兼容性核对片段（源码读验证，非编译验证）
 
-- `~/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/gpui-0.3.0/src/text_system.rs:1186`：`TextRun` 字段与 Lenz 构造一致（`len`, `font`, `color`, `background_color`, `underline`, `strikethrough`）；`shape_line` 在 `:784`。
-- `~/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/gpui-0.3.0/src/text_system/line.rs:107`（`ShapedLine::paint`）、`:158`（`paint_background`）；`src/text_system/line_layout.rs:267/297`（`closest_index_for_x`/`x_for_index`，经 `#[deref] layout: Arc<LineLayout>` 暴露）。
-- `~/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/gpui-0.3.0/src/path_builder.rs:185`（`cubic_bezier_to(to, control_a, control_b)`）、`:137 fill`、`:126 stroke`、`:166/172/240/284 move_to/line_to/close/build`。
-- `~/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/gpui-0.3.0/src/window.rs:5605`（`paint_path(&mut self, path: Path, color: impl Into<Background>)`）、`:5493 paint_quad`、`:4972 with_content_mask`、`:8838-8862 quad(...)`。
-- `~/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/gpui_platform-0.3.0/src/gpui_platform.rs:13/68-75`：`application()` 与 `target_os = "windows"` 选择 `gpui_platform_windows::WindowsPlatform`；`gpui_platform_windows-0.3.0/Cargo.toml` 默认 features 含 `d3d11`，依赖 `gpui = "=0.3.0"`；`gpui_renderer_d3d11-0.3.0` 存在。
+- `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.3.0/src/text_system.rs:1186`：`TextRun` 字段与 Lenz 构造一致（`len`, `font`, `color`, `background_color`, `underline`, `strikethrough`）；`shape_line` 在 `:784`。
+- `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.3.0/src/text_system/line.rs:107`（`ShapedLine::paint`）、`:158`（`paint_background`）；`src/text_system/line_layout.rs:267/297`（`closest_index_for_x`/`x_for_index`，经 `#[deref] layout: Arc<LineLayout>` 暴露）。
+- `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.3.0/src/path_builder.rs:185`（`cubic_bezier_to(to, control_a, control_b)`）、`:137 fill`、`:126 stroke`、`:166/172/240/284 move_to/line_to/close/build`。
+- `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.3.0/src/window.rs:5605`（`paint_path(&mut self, path: Path, color: impl Into<Background>)`）、`:5493 paint_quad`、`:4972 with_content_mask`、`:8838-8862 quad(...)`。
+- `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui_platform-0.3.0/src/gpui_platform.rs:13/68-75`：`application()` 与 `target_os = "windows"` 选择 `gpui_platform_windows::WindowsPlatform`；`gpui_platform_windows-0.3.0/Cargo.toml` 默认 features 含 `d3d11`，依赖 `gpui = "=0.3.0"`；`gpui_renderer_d3d11-0.3.0` 存在。
 
 > 再次强调：以上 gpui 0.3.0 结论来自读 registry 源码与 Cargo.toml，**未在本主题内编译 GPUI 应用**；实际移植时需要在我们的 GPUI 验证 spike/工程中编译确认。
 

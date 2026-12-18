@@ -1,6 +1,6 @@
 {
     "pid":  36876,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  1.12,
     "title":  "AI Code Review Workbench",
@@ -33,7 +33,7 @@
                   },
                   {
                       "step":  "shot:17-assessments-loaded",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\17-assessments-loaded.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment\\17-assessments-loaded.png",
                       "t_ms":  10575
                   },
                   {
@@ -58,7 +58,7 @@
                   },
                   {
                       "step":  "shot:18-verdict-accepted",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\18-verdict-accepted.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment\\18-verdict-accepted.png",
                       "t_ms":  12886
                   },
                   {
@@ -73,12 +73,12 @@
                   },
                   {
                       "step":  "shot:19-decision-agreed",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\19-decision-agreed.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment\\19-decision-agreed.png",
                       "t_ms":  14983
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment"
 }

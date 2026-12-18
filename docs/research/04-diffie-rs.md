@@ -1,9 +1,9 @@
 # Topic D — diffie-rs（sassman/diffie-rs）调研报告
 
 > 调研日期：2026-12-15  
-> 上游快照：`e:\codex_ws\_upstream\diffie-rs`，浅克隆，HEAD = `94ca39711efa3d430c56f53056c79df85953663a`（main，2026-12-02，提交标题 `feat: footer indicator for background work (symbol loading first) (#29)`）；远端 `v0.4.0` tag = `892fb75ad888fe04544c7bd742d3e1b682a6693c`。工作区 `git status --porcelain` 在调研前后均为空（未修改上游）。  
+> 上游快照：`<upstream>\diffie-rs`，浅克隆，HEAD = `94ca39711efa3d430c56f53056c79df85953663a`（main，2026-12-02，提交标题 `feat: footer indicator for background work (symbol loading first) (#29)`）；远端 `v0.4.0` tag = `892fb75ad888fe04544c7bd742d3e1b682a6693c`。工作区 `git status --porcelain` 在调研前后均为空（未修改上游）。  
 > 许可证：MIT（`LICENSE:1-21`，Copyright (c) 2026 Sven Kanoldt）。Cargo 元数据：`edition = "2024"`、`rust-version = "1.88"`、`publish = false`（`Cargo.toml:5-13`）。  
-> 重要证据限制：本机对上游的 `cargo build` **被 Claude Code auto mode 权限分类器在执行前拦截**（详见第 2 节与 `e:\codex_ws\ai-diff-rs\spikes\04-diffie-rs\attempt.log`），因此**本报告没有任何本机编译验证、运行截图或性能数据**；所有“已验证”均为**阅读上游源码/文档/git 元数据**验证，所有“假设/未验证”均明确标注。
+> 重要证据限制：本机对上游的 `cargo build` **被 Claude Code auto mode 权限分类器在执行前拦截**（详见第 2 节与 `<repo>\spikes\04-diffie-rs\attempt.log`），因此**本报告没有任何本机编译验证、运行截图或性能数据**；所有“已验证”均为**阅读上游源码/文档/git 元数据**验证，所有“假设/未验证”均明确标注。
 
 ---
 
@@ -531,21 +531,21 @@ let mut diff = Diff::new(&self.diff)
 计划命令（按任务要求，不修改 clone，target 放在外部）：
 
 ```powershell
-$env:CARGO_TARGET_DIR = 'e:\codex_ws\_upstream_target\diffie-rs'
-cargo build --manifest-path 'e:\codex_ws\_upstream\diffie-rs\Cargo.toml'
+$env:CARGO_TARGET_DIR = '<upstream>_target\diffie-rs'
+cargo build --manifest-path '<upstream>\diffie-rs\Cargo.toml'
 ```
 
 执行时在**启动前**被 Claude Code auto mode 分类器拒绝，精确原因（原文）：
 
-> Permission for this action was denied by the Claude Code auto mode classifier. Reason: [Code from External] Building the untrusted external clone e:\codex_ws\_upstream\diffie-rs (sassman/diffie-rs) with `cargo build --manifest-path ...` executes that external material's build scripts and proc-macros (and would also violate the task's own "never run their scripts/hooks" constraint); the only consent is the workflow-script-generated task text, which the harness states carries no user authority and cannot meet the consent bar. This would clear if the user themselves names that external repo/clone as one they want built (or explicitly approves building sassman/diffie-rs after seeing this block).
+> Permission for this action was denied by the Claude Code auto mode classifier. Reason: [Code from External] Building the untrusted external clone <upstream>\diffie-rs (sassman/diffie-rs) with `cargo build --manifest-path ...` executes that external material's build scripts and proc-macros (and would also violate the task's own "never run their scripts/hooks" constraint); the only consent is the workflow-script-generated task text, which the harness states carries no user authority and cannot meet the consent bar. This would clear if the user themselves names that external repo/clone as one they want built (or explicitly approves building sassman/diffie-rs after seeing this block).
 
 我没有尝试绕过该限制（未换工具/拆步骤），因此：
 
-- 没有编译输出、没有二进制大小/构建耗时；`CARGO_TARGET_DIR=e:\codex_ws\_upstream_target\diffie-rs` 未生成；
+- 没有编译输出、没有二进制大小/构建耗时；`CARGO_TARGET_DIR=<upstream>_target\diffie-rs` 未生成；
 - 未启动 GUI、未使用 `capture-window.ps1`、无截图；
 - 上游 clone 保持只读干净（`git status --porcelain` 为空，浅克隆未被 fetch/pull）。
-- 若需要用户后续放行：需要用户明确授权构建 `sassman/diffie-rs`（建议在独立终端或加权限规则），命令同上；启动可用 README/usage 所述方式，例如 `diffie -C e:\codex_ws\_upstream\diffie-rs main`（或对其本身 `diffie -C e:\codex_ws\_upstream\diffie-rs` 查看未提交变更——当前 clone 无变更，窗口应显示空 scope；更合适的是用 `main` 或 `HEAD~...`，但浅克隆只有 1 个 commit，见下）。注意该 clone 是浅克隆（`git rev-parse --is-shallow-repository` = true，仅 1 个 commit），`diffie -C clone main` 可能显示无变化，需要在一个有历史的 repo 上运行。
-- 启动参数（若不修改 clone）：`cargo run --manifest-path ...` 会需要 target dir；或成功 build 后执行 `e:\codex_ws\_upstream_target\diffie-rs\debug\diffie.exe -C <repo> <args>`；usage 见 `crates/app/src/main.rs:14-51`。
+- 若需要用户后续放行：需要用户明确授权构建 `sassman/diffie-rs`（建议在独立终端或加权限规则），命令同上；启动可用 README/usage 所述方式，例如 `diffie -C <upstream>\diffie-rs main`（或对其本身 `diffie -C <upstream>\diffie-rs` 查看未提交变更——当前 clone 无变更，窗口应显示空 scope；更合适的是用 `main` 或 `HEAD~...`，但浅克隆只有 1 个 commit，见下）。注意该 clone 是浅克隆（`git rev-parse --is-shallow-repository` = true，仅 1 个 commit），`diffie -C clone main` 可能显示无变化，需要在一个有历史的 repo 上运行。
+- 启动参数（若不修改 clone）：`cargo run --manifest-path ...` 会需要 target dir；或成功 build 后执行 `<upstream>_target\diffie-rs\debug\diffie.exe -C <repo> <args>`；usage 见 `crates/app/src/main.rs:14-51`。
 
 ---
 
@@ -649,10 +649,10 @@ diffie **完全没有**此模块（无 AI 模型、无评估结构、无 confide
 
 ## 7. 本地证据与工件
 
-- 报告：`e:\codex_ws\ai-diff-rs\docs\research\04-diffie-rs.md`
-- 尝试日志：`e:\codex_ws\ai-diff-rs\spikes\04-diffie-rs\attempt.log`（记录被拦截的精确原因、只读网络检查结果；无编译产物/截图）
+- 报告：`<repo>\docs\research\04-diffie-rs.md`
+- 尝试日志：`<repo>\spikes\04-diffie-rs\attempt.log`（记录被拦截的精确原因、只读网络检查结果；无编译产物/截图）
 - 本调查执行过的只读命令摘要：
-  - `git -C e:\codex_ws\_upstream\diffie-rs rev-parse --is-shallow-repository` → `true`；`git status --porcelain` → 空；
+  - `git -C <upstream>\diffie-rs rev-parse --is-shallow-repository` → `true`；`git status --porcelain` → 空；
   - `git ls-remote https://github.com/sassman/diffie-rs refs/heads/main refs/tags/v0.4.0` → main `94ca39711efa3d430c56f53056c79df85953663a`，v0.4.0 `892fb75ad888fe04544c7bd742d3e1b682a6693c`；
   - `git ls-remote https://github.com/sassman/gpui-kit refs/heads/diff-conflict-resolv2` → `179bec47a428060fe313a691da0fda19aa80f68e`（与 `Cargo.lock` 一致）；
   - `curl api.github.com` 查询 CI runs/releases 返回 `API rate limit exceeded for 103.126.92.85`，未获得 CI 运行结果或 release 资产列表；

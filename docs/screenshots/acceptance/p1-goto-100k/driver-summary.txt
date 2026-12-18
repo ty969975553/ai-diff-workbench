@@ -1,6 +1,6 @@
 {
     "pid":  32280,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  1.09,
     "title":  "AI Code Review Workbench",
@@ -13,7 +13,7 @@
                   },
                   {
                       "step":  "shot:loaded-top",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-goto-100k\\loaded-top.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-goto-100k\\loaded-top.png",
                       "t_ms":  5692
                   },
                   {
@@ -28,7 +28,7 @@
                   },
                   {
                       "step":  "shot:after-scroll",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-goto-100k\\after-scroll.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-goto-100k\\after-scroll.png",
                       "t_ms":  7254
                   },
                   {
@@ -63,7 +63,7 @@
                   },
                   {
                       "step":  "shot:goto-98765",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-goto-100k\\goto-98765.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-goto-100k\\goto-98765.png",
                       "t_ms":  9673
                   },
                   {
@@ -98,7 +98,7 @@
                   },
                   {
                       "step":  "shot:goto-invalid",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-goto-100k\\goto-invalid.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-goto-100k\\goto-invalid.png",
                       "t_ms":  11873
                   },
                   {
@@ -113,14 +113,14 @@
                   },
                   {
                       "step":  "shot:after-escape",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-goto-100k\\after-escape.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-goto-100k\\after-escape.png",
                       "t_ms":  12510
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-goto-100k"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p1-goto-100k"
 }
 
 driver_exit=0

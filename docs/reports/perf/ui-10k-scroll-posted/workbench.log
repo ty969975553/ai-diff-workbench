@@ -1,18 +1,18 @@
-2026-12-15T16:35:20.713485Z  INFO workbench: review-workbench starting: pid=39296 version=0.0.1 data_dir=E:\codex_ws\ai-diff-rs\target\perf\runs\10k-scroll-posted\data human=tengyang
-2026-12-15T16:35:20.716399Z  INFO workbench: log file: E:\codex_ws\ai-diff-rs\target\perf\runs\10k-scroll-posted\data\logs\workbench.log
+2026-12-15T16:35:20.713485Z  INFO workbench: review-workbench starting: pid=39296 version=0.0.1 data_dir=<repo>\target\perf\runs\10k-scroll-posted\data human=user
+2026-12-15T16:35:20.716399Z  INFO workbench: log file: <repo>\target\perf\runs\10k-scroll-posted\data\logs\workbench.log
 2026-12-15T16:35:20.724786Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
 2026-12-15T16:35:20.833565Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
 2026-12-15T16:35:21.141850Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
 2026-12-15T16:35:21.562231Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
 2026-12-15T16:35:21.611401Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
-2026-12-15T16:35:21.611639Z  INFO workbench: workbench initialized: mode=compare left=E:\codex_ws\ai-diff-rs\target\perf\pairs\demo_10000_left.rs right=E:\codex_ws\ai-diff-rs\target\perf\pairs\demo_10000_right.rs data_dir=E:\codex_ws\ai-diff-rs\target\perf\runs\10k-scroll-posted\data human=tengyang
-2026-12-15T16:35:21.611857Z  INFO workbench: compare started: gen=1 left=file:E:\codex_ws\ai-diff-rs\target\perf\pairs\demo_10000_left.rs right=file:E:\codex_ws\ai-diff-rs\target\perf\pairs\demo_10000_right.rs
+2026-12-15T16:35:21.611639Z  INFO workbench: workbench initialized: mode=compare left=<repo>\target\perf\pairs\demo_10000_left.rs right=<repo>\target\perf\pairs\demo_10000_right.rs data_dir=<repo>\target\perf\runs\10k-scroll-posted\data human=user
+2026-12-15T16:35:21.611857Z  INFO workbench: compare started: gen=1 left=file:<repo>\target\perf\pairs\demo_10000_left.rs right=file:<repo>\target\perf\pairs\demo_10000_right.rs
 2026-12-15T16:35:21.612049Z  INFO workbench: frame stats: enabled (RW_FRAME_STATS=1) window_frames=120 window_max_ms=2000 slow_frame_ms=100 launch_elapsed_ms=1401.9
 2026-12-15T16:35:21.624844Z  INFO workbench: first frame rendered: elapsed_ms=911.4 scale_factor=1.00
 2026-12-15T16:35:21.625093Z  INFO workbench: frame stats: first frame callback elapsed_ms=1415.0 since_loop_start_ms=13.1
-2026-12-15T16:35:21.685067Z  INFO workbench: service ready: data_dir=E:\codex_ws\ai-diff-rs\target\perf\runs\10k-scroll-posted\data human=tengyang recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
+2026-12-15T16:35:21.685067Z  INFO workbench: service ready: data_dir=<repo>\target\perf\runs\10k-scroll-posted\data human=user recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
 2026-12-15T16:35:23.635788Z  INFO workbench: frame stats: window=1 frames=119 span_ms=2010.4 avg_fps=59.2 avg_ms=16.89 p50_ms=16.66 p95_ms=17.89 p99_ms=36.65 min_ms=12.19 max_ms=37.29 over33ms=2 over100ms=0
-2026-12-15T16:35:24.155210Z  INFO workbench: diff loaded: path=E:\codex_ws\ai-diff-rs\target\perf\pairs\demo_10000_right.rs left=demo_10000_left.rs right=demo_10000_right.rs status=Modified binary=false stats="+200 -200 ~300 · 500 Hunk" left_meta="UTF-8 LF" right_meta="UTF-8 LF" eol_note=false
+2026-12-15T16:35:24.155210Z  INFO workbench: diff loaded: path=<repo>\target\perf\pairs\demo_10000_right.rs left=demo_10000_left.rs right=demo_10000_right.rs status=Modified binary=false stats="+200 -200 ~300 · 500 Hunk" left_meta="UTF-8 LF" right_meta="UTF-8 LF" eol_note=false
 2026-12-15T16:35:24.219304Z  INFO workbench: frame stats: first diff rendered: render_elapsed_ms=3958.8 next_frame_callback_elapsed_ms=4009.1 frames_since_launch=152
 2026-12-15T16:35:25.652063Z  INFO workbench: frame stats: window=2 frames=118 span_ms=2014.9 avg_fps=58.6 avg_ms=17.08 p50_ms=16.66 p95_ms=17.22 p99_ms=49.32 min_ms=6.89 max_ms=50.44 over33ms=2 over100ms=0
 2026-12-15T16:35:27.669219Z  INFO workbench: frame stats: window=3 frames=118 span_ms=2016.5 avg_fps=58.5 avg_ms=17.09 p50_ms=16.65 p95_ms=17.36 p99_ms=47.10 min_ms=2.67 max_ms=50.28 over33ms=2 over100ms=0

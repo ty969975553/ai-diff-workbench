@@ -1,6 +1,6 @@
 {
     "pid":  49652,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  0.91,
     "title":  "AI Code Review Workbench",
@@ -93,7 +93,7 @@
                   },
                   {
                       "step":  "shot:01-a-dir-opened",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p6-agent-loop\\01-a-dir-opened.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p6-agent-loop\\01-a-dir-opened.png",
                       "t_ms":  20779
                   },
                   {
@@ -108,12 +108,12 @@
                   },
                   {
                       "step":  "shot:02-ingested-a2",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p6-agent-loop\\02-ingested-a2.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p6-agent-loop\\02-ingested-a2.png",
                       "t_ms":  24599
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p6-agent-loop"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p6-agent-loop"
 }

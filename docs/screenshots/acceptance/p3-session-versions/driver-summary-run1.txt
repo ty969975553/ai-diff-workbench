@@ -1,6 +1,6 @@
 {
     "pid":  38296,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  1.09,
     "title":  "AI Code Review Workbench",
@@ -13,7 +13,7 @@
                   },
                   {
                       "step":  "shot:01-repo-opened",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\01-repo-opened.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p3-session-versions\\01-repo-opened.png",
                       "t_ms":  5678
                   },
                   {
@@ -28,7 +28,7 @@
                   },
                   {
                       "step":  "shot:02-picker-open",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\02-picker-open.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p3-session-versions\\02-picker-open.png",
                       "t_ms":  6908
                   },
                   {
@@ -43,7 +43,7 @@
                   },
                   {
                       "step":  "shot:03-new-session-form",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\03-new-session-form.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p3-session-versions\\03-new-session-form.png",
                       "t_ms":  7905
                   },
                   {
@@ -58,7 +58,7 @@
                   },
                   {
                       "step":  "shot:04-title-typed",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\04-title-typed.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p3-session-versions\\04-title-typed.png",
                       "t_ms":  8722
                   },
                   {
@@ -73,7 +73,7 @@
                   },
                   {
                       "step":  "shot:05-session-created",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\05-session-created.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p3-session-versions\\05-session-created.png",
                       "t_ms":  13976
                   },
                   {
@@ -88,7 +88,7 @@
                   },
                   {
                       "step":  "shot:06-version-form",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\06-version-form.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p3-session-versions\\06-version-form.png",
                       "t_ms":  14974
                   },
                   {
@@ -113,7 +113,7 @@
                   },
                   {
                       "step":  "shot:07-version-a-created",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\07-version-a-created.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p3-session-versions\\07-version-a-created.png",
                       "t_ms":  18405
                   },
                   {
@@ -148,7 +148,7 @@
                   },
                   {
                       "step":  "shot:08-version-b-created",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\08-version-b-created.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p3-session-versions\\08-version-b-created.png",
                       "t_ms":  22891
                   },
                   {
@@ -163,7 +163,7 @@
                   },
                   {
                       "step":  "shot:09-version-a-selected",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\09-version-a-selected.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p3-session-versions\\09-version-a-selected.png",
                       "t_ms":  24791
                   },
                   {
@@ -178,7 +178,7 @@
                   },
                   {
                       "step":  "shot:10-a-dir-opened-edited",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\10-a-dir-opened-edited.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p3-session-versions\\10-a-dir-opened-edited.png",
                       "t_ms":  27688
                   },
                   {
@@ -193,7 +193,7 @@
                   },
                   {
                       "step":  "shot:11-after-ingest-a2",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\11-after-ingest-a2.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p3-session-versions\\11-after-ingest-a2.png",
                       "t_ms":  31474
                   },
                   {
@@ -208,7 +208,7 @@
                   },
                   {
                       "step":  "shot:12-a3-form",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\12-a3-form.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p3-session-versions\\12-a3-form.png",
                       "t_ms":  32473
                   },
                   {
@@ -233,14 +233,14 @@
                   },
                   {
                       "step":  "shot:13-version-a3-created",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\13-version-a3-created.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p3-session-versions\\13-version-a3-created.png",
                       "t_ms":  36192
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p3-session-versions"
 }
 
 driver_exit=0

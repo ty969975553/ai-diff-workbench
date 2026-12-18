@@ -1,21 +1,21 @@
-2026-12-15T19:20:04.501457Z  INFO workbench: review-workbench starting: pid=49652 version=0.0.1 data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
-2026-12-15T19:20:04.504103Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data\logs\workbench.log
+2026-12-15T19:20:04.501457Z  INFO workbench: review-workbench starting: pid=49652 version=0.0.1 data_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
+2026-12-15T19:20:04.504103Z  INFO workbench: log file: %TEMP%\rw-p37-p6-agent-loop-e690f6ab\data\logs\workbench.log
 2026-12-15T19:20:04.508647Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
 2026-12-15T19:20:04.608451Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
 2026-12-15T19:20:04.824029Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
 2026-12-15T19:20:05.069102Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
 2026-12-15T19:20:05.107707Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
-2026-12-15T19:20:05.107919Z  INFO workbench: workbench initialized: mode=repo path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
+2026-12-15T19:20:05.107919Z  INFO workbench: workbench initialized: mode=repo path=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo data_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
 2026-12-15T19:20:05.123561Z  INFO workbench: first frame rendered: elapsed_ms=622.1 scale_factor=1.00
-2026-12-15T19:20:05.174068Z  INFO workbench: service ready: data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
-2026-12-15T19:20:05.174364Z  INFO workbench: repo open started: gen=1 path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo
+2026-12-15T19:20:05.174068Z  INFO workbench: service ready: data_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
+2026-12-15T19:20:05.174364Z  INFO workbench: repo open started: gen=1 path=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo
 2026-12-15T19:20:05.229748Z  INFO workbench: repo opened: project=repo changes=0 commits=2 head=main
 2026-12-15T19:20:09.780720Z  INFO workbench: repo sessions loaded: count=0
 2026-12-15T19:20:10.944240Z  INFO workbench: new session form opened
-2026-12-15T19:20:12.493684Z  INFO workbench: session create started: gen=2 repo=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo title="Agent 闭环验收"
+2026-12-15T19:20:12.493684Z  INFO workbench: session create started: gen=2 repo=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo title="Agent 闭环验收"
 2026-12-15T19:20:12.619475Z  INFO workbench: session created: id=01a27b25-ec19-738b-a932-5cd5dda5df4c title="Agent 闭环验收"
 2026-12-15T19:20:12.619754Z  INFO workbench: session open started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c
-2026-12-15T19:20:12.630288Z  INFO workbench: session opened: id=01a27b25-ec19-738b-a932-5cd5dda5df4c title="Agent 闭环验收" repo=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo versions=0
+2026-12-15T19:20:12.630288Z  INFO workbench: session opened: id=01a27b25-ec19-738b-a932-5cd5dda5df4c title="Agent 闭环验收" repo=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo versions=0
 2026-12-15T19:20:12.630622Z  INFO workbench: review snapshot load started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c epoch=2
 2026-12-15T19:20:12.630892Z  INFO workbench: session compare started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c comparison=Original ↔ 当前工作区
 2026-12-15T19:20:12.631437Z  INFO workbench: review snapshot loaded: session=01a27b25-ec19-738b-a932-5cd5dda5df4c annotations=0 relations=0
@@ -29,7 +29,7 @@
 2026-12-15T19:20:22.175611Z  INFO workbench: opening version directory: version=A
 2026-12-15T19:20:22.175860Z  INFO workbench: version job started: gen=3 task=读取版本目录 session=01a27b25-ec19-738b-a932-5cd5dda5df4c
 2026-12-15T19:20:22.176259Z ERROR gpui_platform_windows::clipboard: Failed to open clipboard: 拒绝访问。 (0x80070005)
-2026-12-15T19:20:22.195251Z  INFO workbench: version directory opened: path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data\versions\01a27b25-ec19-738b-a932-5cd5dda5df4c\A
+2026-12-15T19:20:22.195251Z  INFO workbench: version directory opened: path=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data\versions\01a27b25-ec19-738b-a932-5cd5dda5df4c\A
 2026-12-15T19:20:25.087201Z  INFO workbench: ingesting version directory: version=A
 2026-12-15T19:20:25.087507Z  INFO workbench: version job started: gen=4 task=回收目录修改 session=01a27b25-ec19-738b-a932-5cd5dda5df4c
 2026-12-15T19:20:25.116425Z  INFO workbench: version created: session=01a27b25-ec19-738b-a932-5cd5dda5df4c label=A2 description="基于版本 A 物化目录导入的修改"
@@ -42,21 +42,21 @@
 2026-12-15T19:20:25.119975Z  INFO workbench: session compare loaded: session=01a27b25-ec19-738b-a932-5cd5dda5df4c comparison=版本 A ↔ 版本 A2 changed=1 selected=Some("src/main.rs")
 2026-12-15T19:20:25.120197Z  INFO workbench: session diff started: gen=6 session=01a27b25-ec19-738b-a932-5cd5dda5df4c left=Version(VersionId(01a27b26-064b-7394-b7b3-79b8207d00f0)) right=Version(VersionId(01a27b26-1d10-768e-8004-51292d783eae)) path=src/main.rs kind=Modified keep_scroll=false
 2026-12-15T19:20:25.161863Z  INFO workbench: diff loaded: path=src/main.rs left=版本 A right=版本 A2 status=Modified binary=false stats="+0 -0 ~2 · 1 Hunk" left_meta="UTF-8 LF" right_meta="UTF-8 LF" eol_note=false
-2026-12-15T19:20:30.738232Z  INFO workbench: review-workbench starting: pid=28408 version=0.0.1 data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
-2026-12-15T19:20:30.738791Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data\logs\workbench.log
+2026-12-15T19:20:30.738232Z  INFO workbench: review-workbench starting: pid=28408 version=0.0.1 data_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
+2026-12-15T19:20:30.738791Z  INFO workbench: log file: %TEMP%\rw-p37-p6-agent-loop-e690f6ab\data\logs\workbench.log
 2026-12-15T19:20:30.743373Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
 2026-12-15T19:20:30.824547Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
 2026-12-15T19:20:31.048004Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
 2026-12-15T19:20:31.281582Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
 2026-12-15T19:20:31.320545Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
-2026-12-15T19:20:31.320755Z  INFO workbench: workbench initialized: mode=repo path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
+2026-12-15T19:20:31.320755Z  INFO workbench: workbench initialized: mode=repo path=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo data_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
 2026-12-15T19:20:31.326501Z  INFO workbench: first frame rendered: elapsed_ms=588.3 scale_factor=1.00
-2026-12-15T19:20:31.390253Z  INFO workbench: service ready: data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
-2026-12-15T19:20:31.390504Z  INFO workbench: repo open started: gen=1 path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo
+2026-12-15T19:20:31.390253Z  INFO workbench: service ready: data_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
+2026-12-15T19:20:31.390504Z  INFO workbench: repo open started: gen=1 path=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo
 2026-12-15T19:20:31.421806Z  INFO workbench: repo opened: project=repo changes=0 commits=2 head=main
 2026-12-15T19:20:35.997105Z  INFO workbench: repo sessions loaded: count=1
 2026-12-15T19:20:37.155134Z  INFO workbench: session open started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c
-2026-12-15T19:20:37.165414Z  INFO workbench: session opened: id=01a27b25-ec19-738b-a932-5cd5dda5df4c title="Agent 闭环验收" repo=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo versions=2
+2026-12-15T19:20:37.165414Z  INFO workbench: session opened: id=01a27b25-ec19-738b-a932-5cd5dda5df4c title="Agent 闭环验收" repo=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo versions=2
 2026-12-15T19:20:37.165625Z  INFO workbench: review snapshot load started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c epoch=2
 2026-12-15T19:20:37.165812Z  INFO workbench: session compare started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c comparison=Original ↔ 版本 A2
 2026-12-15T19:20:37.166361Z  INFO workbench: review snapshot loaded: session=01a27b25-ec19-738b-a932-5cd5dda5df4c annotations=0 relations=0
@@ -78,21 +78,21 @@
 2026-12-15T19:20:55.867051Z  INFO workbench: annotation created: id=01a27b26-9538-7324-90ef-dee8df2152c2 kind=line location=src/main.rs:8
 2026-12-15T19:20:55.867271Z  INFO workbench: review snapshot load started: gen=4 session=01a27b25-ec19-738b-a932-5cd5dda5df4c epoch=2
 2026-12-15T19:20:55.867686Z  INFO workbench: review snapshot loaded: session=01a27b25-ec19-738b-a932-5cd5dda5df4c annotations=2 relations=0
-2026-12-15T19:21:00.673207Z  INFO workbench: review-workbench starting: pid=25752 version=0.0.1 data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
-2026-12-15T19:21:00.673694Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data\logs\workbench.log
+2026-12-15T19:21:00.673207Z  INFO workbench: review-workbench starting: pid=25752 version=0.0.1 data_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
+2026-12-15T19:21:00.673694Z  INFO workbench: log file: %TEMP%\rw-p37-p6-agent-loop-e690f6ab\data\logs\workbench.log
 2026-12-15T19:21:00.678924Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
 2026-12-15T19:21:00.762102Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
 2026-12-15T19:21:00.971281Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
 2026-12-15T19:21:01.201913Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
 2026-12-15T19:21:01.241174Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
-2026-12-15T19:21:01.241403Z  INFO workbench: workbench initialized: mode=repo path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
+2026-12-15T19:21:01.241403Z  INFO workbench: workbench initialized: mode=repo path=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo data_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
 2026-12-15T19:21:01.256788Z  INFO workbench: first frame rendered: elapsed_ms=583.6 scale_factor=1.00
-2026-12-15T19:21:01.316446Z  INFO workbench: service ready: data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
-2026-12-15T19:21:01.316864Z  INFO workbench: repo open started: gen=1 path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo
+2026-12-15T19:21:01.316446Z  INFO workbench: service ready: data_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
+2026-12-15T19:21:01.316864Z  INFO workbench: repo open started: gen=1 path=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo
 2026-12-15T19:21:01.348382Z  INFO workbench: repo opened: project=repo changes=0 commits=2 head=main
 2026-12-15T19:21:05.926738Z  INFO workbench: repo sessions loaded: count=1
 2026-12-15T19:21:07.088674Z  INFO workbench: session open started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c
-2026-12-15T19:21:07.099164Z  INFO workbench: session opened: id=01a27b25-ec19-738b-a932-5cd5dda5df4c title="Agent 闭环验收" repo=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo versions=2
+2026-12-15T19:21:07.099164Z  INFO workbench: session opened: id=01a27b25-ec19-738b-a932-5cd5dda5df4c title="Agent 闭环验收" repo=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo versions=2
 2026-12-15T19:21:07.099386Z  INFO workbench: review snapshot load started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c epoch=2
 2026-12-15T19:21:07.099512Z  INFO workbench: session compare started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c comparison=Original ↔ 版本 A2
 2026-12-15T19:21:07.100170Z  INFO workbench: review snapshot loaded: session=01a27b25-ec19-738b-a932-5cd5dda5df4c annotations=2 relations=0
@@ -105,21 +105,21 @@
 2026-12-15T19:21:12.928549Z  INFO workbench: decision recorded: id=01a27b26-7151-735c-a23d-03377f935fba decision=接受 AI 建议 status=Decided
 2026-12-15T19:21:12.928744Z  INFO workbench: review snapshot load started: gen=3 session=01a27b25-ec19-738b-a932-5cd5dda5df4c epoch=2
 2026-12-15T19:21:12.929219Z  INFO workbench: review snapshot loaded: session=01a27b25-ec19-738b-a932-5cd5dda5df4c annotations=2 relations=0
-2026-12-15T19:21:16.927613Z  INFO workbench: review-workbench starting: pid=49116 version=0.0.1 data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
-2026-12-15T19:21:16.928046Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data\logs\workbench.log
+2026-12-15T19:21:16.927613Z  INFO workbench: review-workbench starting: pid=49116 version=0.0.1 data_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
+2026-12-15T19:21:16.928046Z  INFO workbench: log file: %TEMP%\rw-p37-p6-agent-loop-e690f6ab\data\logs\workbench.log
 2026-12-15T19:21:16.933771Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
 2026-12-15T19:21:17.049784Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
 2026-12-15T19:21:17.266160Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
 2026-12-15T19:21:17.493862Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
 2026-12-15T19:21:17.533441Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
-2026-12-15T19:21:17.533683Z  INFO workbench: workbench initialized: mode=repo path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
+2026-12-15T19:21:17.533683Z  INFO workbench: workbench initialized: mode=repo path=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo data_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
 2026-12-15T19:21:17.540030Z  INFO workbench: first frame rendered: elapsed_ms=612.4 scale_factor=1.00
-2026-12-15T19:21:17.612259Z  INFO workbench: service ready: data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
-2026-12-15T19:21:17.612635Z  INFO workbench: repo open started: gen=1 path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo
+2026-12-15T19:21:17.612259Z  INFO workbench: service ready: data_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
+2026-12-15T19:21:17.612635Z  INFO workbench: repo open started: gen=1 path=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo
 2026-12-15T19:21:17.644302Z  INFO workbench: repo opened: project=repo changes=0 commits=2 head=main
 2026-12-15T19:21:22.384720Z  INFO workbench: repo sessions loaded: count=1
 2026-12-15T19:21:23.549096Z  INFO workbench: session open started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c
-2026-12-15T19:21:23.559320Z  INFO workbench: session opened: id=01a27b25-ec19-738b-a932-5cd5dda5df4c title="Agent 闭环验收" repo=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo versions=2
+2026-12-15T19:21:23.559320Z  INFO workbench: session opened: id=01a27b25-ec19-738b-a932-5cd5dda5df4c title="Agent 闭环验收" repo=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo versions=2
 2026-12-15T19:21:23.559557Z  INFO workbench: review snapshot load started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c epoch=2
 2026-12-15T19:21:23.559699Z  INFO workbench: session compare started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c comparison=Original ↔ 版本 A2
 2026-12-15T19:21:23.560357Z  INFO workbench: review snapshot loaded: session=01a27b25-ec19-738b-a932-5cd5dda5df4c annotations=2 relations=0
@@ -132,21 +132,21 @@
 2026-12-15T19:21:29.401525Z  INFO workbench: decision recorded: id=01a27b26-9538-7324-90ef-dee8df2152c2 decision=接受 AI 建议 status=Decided
 2026-12-15T19:21:29.401685Z  INFO workbench: review snapshot load started: gen=3 session=01a27b25-ec19-738b-a932-5cd5dda5df4c epoch=2
 2026-12-15T19:21:29.402255Z  INFO workbench: review snapshot loaded: session=01a27b25-ec19-738b-a932-5cd5dda5df4c annotations=2 relations=0
-2026-12-15T19:21:33.385885Z  INFO workbench: review-workbench starting: pid=30120 version=0.0.1 data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
-2026-12-15T19:21:33.386369Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data\logs\workbench.log
+2026-12-15T19:21:33.385885Z  INFO workbench: review-workbench starting: pid=30120 version=0.0.1 data_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
+2026-12-15T19:21:33.386369Z  INFO workbench: log file: %TEMP%\rw-p37-p6-agent-loop-e690f6ab\data\logs\workbench.log
 2026-12-15T19:21:33.392501Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
 2026-12-15T19:21:33.476017Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
 2026-12-15T19:21:33.691348Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
 2026-12-15T19:21:33.918245Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
 2026-12-15T19:21:33.957107Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
-2026-12-15T19:21:33.957324Z  INFO workbench: workbench initialized: mode=repo path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
+2026-12-15T19:21:33.957324Z  INFO workbench: workbench initialized: mode=repo path=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo data_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
 2026-12-15T19:21:33.972664Z  INFO workbench: first frame rendered: elapsed_ms=586.8 scale_factor=1.00
-2026-12-15T19:21:34.024772Z  INFO workbench: service ready: data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
-2026-12-15T19:21:34.025036Z  INFO workbench: repo open started: gen=1 path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo
+2026-12-15T19:21:34.024772Z  INFO workbench: service ready: data_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
+2026-12-15T19:21:34.025036Z  INFO workbench: repo open started: gen=1 path=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo
 2026-12-15T19:21:34.060365Z  INFO workbench: repo opened: project=repo changes=0 commits=2 head=main
 2026-12-15T19:21:38.625936Z  INFO workbench: repo sessions loaded: count=1
 2026-12-15T19:21:39.775271Z  INFO workbench: session open started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c
-2026-12-15T19:21:39.785710Z  INFO workbench: session opened: id=01a27b25-ec19-738b-a932-5cd5dda5df4c title="Agent 闭环验收" repo=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo versions=2
+2026-12-15T19:21:39.785710Z  INFO workbench: session opened: id=01a27b25-ec19-738b-a932-5cd5dda5df4c title="Agent 闭环验收" repo=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo versions=2
 2026-12-15T19:21:39.786020Z  INFO workbench: review snapshot load started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c epoch=2
 2026-12-15T19:21:39.786259Z  INFO workbench: session compare started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c comparison=Original ↔ 版本 A2
 2026-12-15T19:21:39.792559Z  INFO workbench: review snapshot loaded: session=01a27b25-ec19-738b-a932-5cd5dda5df4c annotations=2 relations=0
@@ -160,25 +160,25 @@
 2026-12-15T19:21:45.308606Z  INFO workbench: versions reloaded: session=01a27b25-ec19-738b-a932-5cd5dda5df4c count=3
 2026-12-15T19:21:45.308900Z  INFO workbench: export plan built: session=01a27b25-ec19-738b-a932-5cd5dda5df4c plan_id=1 source=A2 target=A3 tasks=2
 2026-12-15T19:21:50.039771Z  INFO workbench: export plan confirm started: gen=5 session=01a27b25-ec19-738b-a932-5cd5dda5df4c plan_id=1 source=A2 target=A3
-2026-12-15T19:21:50.059470Z  INFO workbench: export package done: session=01a27b25-ec19-738b-a932-5cd5dda5df4c kind=修改任务 package_id=pkg-01a27b27-68db-71d3-bdd2-e301e838b32d directory=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data\packages\pkg-01a27b27-68db-71d3-bdd2-e301e838b32d prompt_lines=178
+2026-12-15T19:21:50.059470Z  INFO workbench: export package done: session=01a27b25-ec19-738b-a932-5cd5dda5df4c kind=修改任务 package_id=pkg-01a27b27-68db-71d3-bdd2-e301e838b32d directory=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data\packages\pkg-01a27b27-68db-71d3-bdd2-e301e838b32d prompt_lines=178
 2026-12-15T19:21:55.993843Z ERROR gpui_platform_windows::clipboard: Failed to open clipboard: 拒绝访问。 (0x80070005)
 2026-12-15T19:21:55.997372Z  INFO workbench: export prompt copied: package_id=pkg-01a27b27-68db-71d3-bdd2-e301e838b32d
 2026-12-15T19:21:57.105870Z  INFO workbench: export dialog closed
-2026-12-15T19:22:01.720822Z  INFO workbench: review-workbench starting: pid=52820 version=0.0.1 data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
-2026-12-15T19:22:01.721473Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data\logs\workbench.log
+2026-12-15T19:22:01.720822Z  INFO workbench: review-workbench starting: pid=52820 version=0.0.1 data_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
+2026-12-15T19:22:01.721473Z  INFO workbench: log file: %TEMP%\rw-p37-p6-agent-loop-e690f6ab\data\logs\workbench.log
 2026-12-15T19:22:01.724798Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
 2026-12-15T19:22:01.808494Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
 2026-12-15T19:22:02.019112Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
 2026-12-15T19:22:02.250009Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
 2026-12-15T19:22:02.293510Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
-2026-12-15T19:22:02.293744Z  INFO workbench: workbench initialized: mode=repo path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
+2026-12-15T19:22:02.293744Z  INFO workbench: workbench initialized: mode=repo path=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo data_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
 2026-12-15T19:22:02.305915Z  INFO workbench: first frame rendered: elapsed_ms=585.1 scale_factor=1.00
-2026-12-15T19:22:02.371218Z  INFO workbench: service ready: data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
-2026-12-15T19:22:02.371454Z  INFO workbench: repo open started: gen=1 path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo
+2026-12-15T19:22:02.371218Z  INFO workbench: service ready: data_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
+2026-12-15T19:22:02.371454Z  INFO workbench: repo open started: gen=1 path=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo
 2026-12-15T19:22:02.402669Z  INFO workbench: repo opened: project=repo changes=0 commits=2 head=main
 2026-12-15T19:22:06.964777Z  INFO workbench: repo sessions loaded: count=1
 2026-12-15T19:22:08.121908Z  INFO workbench: session open started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c
-2026-12-15T19:22:08.132251Z  INFO workbench: session opened: id=01a27b25-ec19-738b-a932-5cd5dda5df4c title="Agent 闭环验收" repo=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo versions=3
+2026-12-15T19:22:08.132251Z  INFO workbench: session opened: id=01a27b25-ec19-738b-a932-5cd5dda5df4c title="Agent 闭环验收" repo=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo versions=3
 2026-12-15T19:22:08.132526Z  INFO workbench: review snapshot load started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c epoch=2
 2026-12-15T19:22:08.132704Z  INFO workbench: session compare started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c comparison=Original ↔ 版本 A3
 2026-12-15T19:22:08.133235Z  INFO workbench: review snapshot loaded: session=01a27b25-ec19-738b-a932-5cd5dda5df4c annotations=2 relations=0
@@ -186,21 +186,21 @@
 2026-12-15T19:22:08.148550Z  INFO workbench: session diff started: gen=4 session=01a27b25-ec19-738b-a932-5cd5dda5df4c left=Original right=Version(VersionId(01a27b27-564b-72b5-ad3e-5fa88d59bb02)) path=src/main.rs kind=Modified keep_scroll=false
 2026-12-15T19:22:08.190483Z  INFO workbench: diff loaded: path=src/main.rs left=Original right=版本 A3 status=Modified binary=false stats="+0 -0 ~2 · 1 Hunk" left_meta="UTF-8 LF" right_meta="UTF-8 LF" eol_note=false
 2026-12-15T19:22:11.773029Z  INFO workbench: agent result import dialog opened: session=01a27b25-ec19-738b-a932-5cd5dda5df4c
-2026-12-15T19:22:26.412008Z  INFO workbench: review-workbench starting: pid=52412 version=0.0.1 data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
-2026-12-15T19:22:26.412427Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data\logs\workbench.log
+2026-12-15T19:22:26.412008Z  INFO workbench: review-workbench starting: pid=52412 version=0.0.1 data_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
+2026-12-15T19:22:26.412427Z  INFO workbench: log file: %TEMP%\rw-p37-p6-agent-loop-e690f6ab\data\logs\workbench.log
 2026-12-15T19:22:26.416605Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
 2026-12-15T19:22:26.511200Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
 2026-12-15T19:22:26.729351Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
 2026-12-15T19:22:26.976787Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
 2026-12-15T19:22:27.018947Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
-2026-12-15T19:22:27.019211Z  INFO workbench: workbench initialized: mode=repo path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
+2026-12-15T19:22:27.019211Z  INFO workbench: workbench initialized: mode=repo path=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo data_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
 2026-12-15T19:22:27.025697Z  INFO workbench: first frame rendered: elapsed_ms=613.7 scale_factor=1.00
-2026-12-15T19:22:27.093190Z  INFO workbench: service ready: data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
-2026-12-15T19:22:27.093536Z  INFO workbench: repo open started: gen=1 path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo
+2026-12-15T19:22:27.093190Z  INFO workbench: service ready: data_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
+2026-12-15T19:22:27.093536Z  INFO workbench: repo open started: gen=1 path=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo
 2026-12-15T19:22:27.127302Z  INFO workbench: repo opened: project=repo changes=0 commits=2 head=main
 2026-12-15T19:22:31.713357Z  INFO workbench: repo sessions loaded: count=1
 2026-12-15T19:22:32.872125Z  INFO workbench: session open started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c
-2026-12-15T19:22:32.883332Z  INFO workbench: session opened: id=01a27b25-ec19-738b-a932-5cd5dda5df4c title="Agent 闭环验收" repo=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo versions=3
+2026-12-15T19:22:32.883332Z  INFO workbench: session opened: id=01a27b25-ec19-738b-a932-5cd5dda5df4c title="Agent 闭环验收" repo=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo versions=3
 2026-12-15T19:22:32.883547Z  INFO workbench: review snapshot load started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c epoch=2
 2026-12-15T19:22:32.883678Z  INFO workbench: session compare started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c comparison=Original ↔ 版本 A3
 2026-12-15T19:22:32.884349Z  INFO workbench: review snapshot loaded: session=01a27b25-ec19-738b-a932-5cd5dda5df4c annotations=2 relations=0

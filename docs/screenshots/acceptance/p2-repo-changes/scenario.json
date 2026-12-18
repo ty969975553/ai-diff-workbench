@@ -1,7 +1,7 @@
 {
     "name":  "p2-repo-changes",
     "timestamp":  "2026-12-16T01:40:25",
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "args":  "\"{REPO}\"",
     "steps_file":  "p2-repo-changes.txt",
     "input_mode":  "posted",

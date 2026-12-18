@@ -1,6 +1,6 @@
 ﻿{
     "pid":  39296,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  5.78,
     "title":  "AI Code Review Workbench",
@@ -13,7 +13,7 @@
                   },
                   {
                       "step":  "shot:10k-before",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\reports\\perf\\ui-10k-scroll-posted\\10k-before.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\reports\\perf\\ui-10k-scroll-posted\\10k-before.png",
                       "t_ms":  21437
                   },
                   {
@@ -63,12 +63,12 @@
                   },
                   {
                       "step":  "shot:10k-after",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\reports\\perf\\ui-10k-scroll-posted\\10k-after.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\reports\\perf\\ui-10k-scroll-posted\\10k-after.png",
                       "t_ms":  38501
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\reports\\perf\\ui-10k-scroll-posted"
+    "out_dir":  "<repo>\\docs\\reports\\perf\\ui-10k-scroll-posted"
 }

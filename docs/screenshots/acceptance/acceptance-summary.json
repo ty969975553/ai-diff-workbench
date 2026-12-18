@@ -1,6 +1,6 @@
 {
     "timestamp":  "2026-12-16T03:26:35",
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "desktop_locked":  true,
     "foreground_process":  "LockApp",
     "input_mode_requested":  "auto",
@@ -14,7 +14,7 @@
                       {
                           "name":  "p0-welcome",
                           "timestamp":  "2026-12-16T01:36:51",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "",
                           "steps_file":  "p0-welcome.txt",
                           "input_mode":  "posted",
@@ -39,7 +39,7 @@
                       {
                           "name":  "p0-dpi",
                           "timestamp":  "2026-12-16T01:36:57",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "--samples",
                           "steps_file":  "p0-dpi.txt",
                           "input_mode":  "posted",
@@ -64,7 +64,7 @@
                       {
                           "name":  "p0-gpu",
                           "timestamp":  "2026-12-16T01:37:03",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "--samples",
                           "steps_file":  "p0-gpu.txt",
                           "input_mode":  "posted",
@@ -89,7 +89,7 @@
                       {
                           "name":  "p0-window",
                           "timestamp":  "2026-12-16T01:37:13",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "--samples",
                           "steps_file":  "p0-window.txt",
                           "input_mode":  "posted",
@@ -114,7 +114,7 @@
                       {
                           "name":  "p0-quit",
                           "timestamp":  "2026-12-16T01:37:20",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "--samples",
                           "steps_file":  "p0-quit.txt",
                           "input_mode":  "posted",
@@ -139,7 +139,7 @@
                       {
                           "name":  "p0-no-console",
                           "timestamp":  "2026-12-16T01:37:28",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "--samples",
                           "steps_file":  "p0-no-console.txt",
                           "input_mode":  "posted",
@@ -164,7 +164,7 @@
                       {
                           "name":  "p1-sync-scroll",
                           "timestamp":  "2026-12-16T01:37:37",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "--samples",
                           "steps_file":  "p1-sync-scroll.txt",
                           "input_mode":  "posted",
@@ -190,7 +190,7 @@
                       {
                           "name":  "p1-independent",
                           "timestamp":  "2026-12-16T01:37:46",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "--samples",
                           "steps_file":  "p1-independent.txt",
                           "input_mode":  "posted",
@@ -216,7 +216,7 @@
                       {
                           "name":  "p1-unified",
                           "timestamp":  "2026-12-16T01:37:54",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "--samples",
                           "steps_file":  "p1-unified.txt",
                           "input_mode":  "posted",
@@ -241,7 +241,7 @@
                       {
                           "name":  "p1-inline",
                           "timestamp":  "2026-12-16T01:38:06",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "\"{FIXDIR}\\inline-before.txt\" \"{FIXDIR}\\inline-after.txt\"",
                           "steps_file":  "p1-inline.txt",
                           "input_mode":  "posted",
@@ -266,7 +266,7 @@
                       {
                           "name":  "p1-whitespace",
                           "timestamp":  "2026-12-16T01:38:16",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "\"{FIXDIR}\\ws-before.txt\" \"{FIXDIR}\\ws-after.txt\"",
                           "steps_file":  "p1-whitespace.txt",
                           "input_mode":  "posted",
@@ -291,7 +291,7 @@
                       {
                           "name":  "p1-hunk-nav",
                           "timestamp":  "2026-12-16T01:38:28",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "--samples",
                           "steps_file":  "p1-hunk-nav.txt",
                           "input_mode":  "posted",
@@ -320,7 +320,7 @@
                       {
                           "name":  "p1-find-chinese",
                           "timestamp":  "2026-12-16T01:38:40",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "--samples",
                           "steps_file":  "p1-find-chinese.txt",
                           "input_mode":  "posted",
@@ -351,7 +351,7 @@
                       {
                           "name":  "p1-goto-100k",
                           "timestamp":  "2026-12-16T01:38:55",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "\"{FIXDIR}\\before.rs\" \"{FIXDIR}\\after.rs\"",
                           "steps_file":  "p1-goto-100k.txt",
                           "input_mode":  "posted",
@@ -383,7 +383,7 @@
                       {
                           "name":  "p1-hover-copy",
                           "timestamp":  "2026-12-16T01:39:05",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "--samples",
                           "steps_file":  "p1-hover-copy.txt",
                           "input_mode":  "posted",
@@ -408,7 +408,7 @@
                       {
                           "name":  "p1-hunk-decision",
                           "timestamp":  "2026-12-16T01:39:18",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "--samples",
                           "steps_file":  "p1-hunk-decision.txt",
                           "input_mode":  "posted",
@@ -436,7 +436,7 @@
                       {
                           "name":  "p1-font-size",
                           "timestamp":  "2026-12-16T01:39:27",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "--samples",
                           "steps_file":  "p1-font-size.txt",
                           "input_mode":  "posted",
@@ -464,7 +464,7 @@
                       {
                           "name":  "p1-enc-utf8-bom-crlf",
                           "timestamp":  "2026-12-16T01:39:33",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "\"{FIXDIR}\\utf8_bom_crlf.txt\" \"{FIXDIR}\\utf8_lf.txt\"",
                           "steps_file":  "p1-enc-utf8-bom-crlf.txt",
                           "input_mode":  "posted",
@@ -489,7 +489,7 @@
                       {
                           "name":  "p1-enc-gbk-utf16",
                           "timestamp":  "2026-12-16T01:39:39",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "\"{FIXDIR}\\gbk_chinese.txt\" \"{FIXDIR}\\utf16le_bom.txt\"",
                           "steps_file":  "p1-enc-gbk-utf16.txt",
                           "input_mode":  "posted",
@@ -514,7 +514,7 @@
                       {
                           "name":  "p1-enc-mixed-eol",
                           "timestamp":  "2026-12-16T01:39:45",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "\"{FIXDIR}\\mixed_eol.txt\" \"{FIXDIR}\\utf8_lf.txt\"",
                           "steps_file":  "p1-enc-mixed-eol.txt",
                           "input_mode":  "posted",
@@ -539,7 +539,7 @@
                       {
                           "name":  "p1-enc-binary",
                           "timestamp":  "2026-12-16T01:39:51",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "\"{FIXDIR}\\binary_nul.bin\"",
                           "steps_file":  "p1-enc-binary.txt",
                           "input_mode":  "posted",
@@ -564,7 +564,7 @@
                       {
                           "name":  "p2-repo-changes",
                           "timestamp":  "2026-12-16T01:40:25",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "\"{REPO}\"",
                           "steps_file":  "p2-repo-changes.txt",
                           "input_mode":  "posted",
@@ -589,7 +589,7 @@
                       {
                           "name":  "p2-scopes",
                           "timestamp":  "2026-12-16T01:40:58",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "\"{REPO}\"",
                           "steps_file":  "p2-scopes.txt",
                           "input_mode":  "posted",
@@ -614,7 +614,7 @@
                       {
                           "name":  "p2-history-commit-changes",
                           "timestamp":  "2026-12-16T01:41:30",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "\"{REPO}\"",
                           "steps_file":  "p2-history-commit-changes.txt",
                           "input_mode":  "posted",
@@ -639,7 +639,7 @@
                       {
                           "name":  "p2-file-history",
                           "timestamp":  "2026-12-16T01:42:02",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "\"{REPO}\"",
                           "steps_file":  "p2-file-history.txt",
                           "input_mode":  "posted",
@@ -664,7 +664,7 @@
                       {
                           "name":  "p2-commit-compare",
                           "timestamp":  "2026-12-16T01:42:38",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "\"{REPO}\"",
                           "steps_file":  "p2-commit-compare.txt",
                           "input_mode":  "posted",
@@ -689,7 +689,7 @@
                       {
                           "name":  "p2-f5-refresh",
                           "timestamp":  "2026-12-16T01:43:14",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "\"{REPO}\"",
                           "steps_file":  "p2-f5-refresh.txt",
                           "input_mode":  "posted",
@@ -714,7 +714,7 @@
                       {
                           "name":  "env-real-input-probe",
                           "timestamp":  "2026-12-16T01:43:26",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "--samples",
                           "steps_file":  "env-real-input-probe.txt",
                           "input_mode":  "real",
@@ -740,7 +740,7 @@
                       {
                           "name":  "p3-session-versions",
                           "timestamp":  "2026-12-16T03:14:37",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "repo + --data-dir (fresh temp; per-run step files steps-*.txt)",
                           "input_mode":  "posted (locked desktop; click/drag/wheel/postchar/postkey/step files)",
                           "mapped_steps":  [
@@ -756,7 +756,7 @@
                                        ],
                           "notes":  [
                                         "external edit of version A directory applied by helper after 打开目录",
-                                        "version A directory path: C:\\Users\\tengyang\\AppData\\Local\\Temp\\rw-p37-p3-session-versions-2bb9857e\\data\\versions\\01a27b20-13c3-73d8-9b6a-f1b245821768\\A",
+                                        "version A directory path: %USERPROFILE%\\AppData\\Local\\Temp\\rw-p37-p3-session-versions-2bb9857e\\data\\versions\\01a27b20-13c3-73d8-9b6a-f1b245821768\\A",
                                         "isolation: B directory fingerprint unchanged (4 files) after A edit/ingest/A3",
                                         "run2: session reopened from picker with persisted versions",
                                         "DEFECT UB-01: preset bar shows bogus self/duplicate presets (A vs A, B vs A) when a lineage has multiple rounds; clicking \"A vs B\" compares stale round A2 with B (comparison=版本 A2 ↔ 版本 B)",
@@ -770,7 +770,7 @@
                       {
                           "name":  "p4-annotations-stale",
                           "timestamp":  "2026-12-16T03:16:23",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "repo + --data-dir (fresh temp; per-run step files steps-*.txt)",
                           "input_mode":  "posted (locked desktop; click/drag/wheel/postchar/postkey/step files)",
                           "mapped_steps":  [
@@ -799,7 +799,7 @@
                       {
                           "name":  "p5-ai-assessment",
                           "timestamp":  "2026-12-16T03:19:51",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "repo + --data-dir (fresh temp; per-run step files steps-*.txt)",
                           "input_mode":  "posted (locked desktop; click/drag/wheel/postchar/postkey/step files)",
                           "mapped_steps":  [
@@ -838,7 +838,7 @@
                       {
                           "name":  "p6-agent-loop",
                           "timestamp":  "2026-12-16T03:22:36",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "repo + --data-dir (fresh temp; per-run step files steps-*.txt)",
                           "input_mode":  "posted (locked desktop; click/drag/wheel/postchar/postkey/step files)",
                           "mapped_steps":  [
@@ -863,13 +863,13 @@
                                     ],
                           "extra":  {
                                         "package_id":  "pkg-01a27b27-68db-71d3-bdd2-e301e838b32d",
-                                        "package_dir":  "C:\\Users\\tengyang\\AppData\\Local\\Temp\\rw-p37-p6-agent-loop-e690f6ab\\data\\packages\\pkg-01a27b27-68db-71d3-bdd2-e301e838b32d",
+                                        "package_dir":  "%USERPROFILE%\\AppData\\Local\\Temp\\rw-p37-p6-agent-loop-e690f6ab\\data\\packages\\pkg-01a27b27-68db-71d3-bdd2-e301e838b32d",
                                         "manifest_source_version":  "01a27b26-1d10-768e-8004-51292d783eae",
                                         "manifest_target_version":  "01a27b27-564b-72b5-ad3e-5fa88d59bb02",
                                         "manifest_target_label":  "A3",
-                                        "manifest_working_directory":  "C:\\Users\\tengyang\\AppData\\Local\\Temp\\rw-p37-p6-agent-loop-e690f6ab\\data\\versions\\01a27b25-ec19-738b-a932-5cd5dda5df4c\\A3",
-                                        "agent_result_path":  "C:\\Users\\tengyang\\AppData\\Local\\Temp\\rw-p37-p6-agent-loop-e690f6ab\\data\\packages\\pkg-01a27b27-68db-71d3-bdd2-e301e838b32d\\results\\agent-result.json",
-                                        "package_evidence_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p6-agent-loop\\package",
+                                        "manifest_working_directory":  "%USERPROFILE%\\AppData\\Local\\Temp\\rw-p37-p6-agent-loop-e690f6ab\\data\\versions\\01a27b25-ec19-738b-a932-5cd5dda5df4c\\A3",
+                                        "agent_result_path":  "%USERPROFILE%\\AppData\\Local\\Temp\\rw-p37-p6-agent-loop-e690f6ab\\data\\packages\\pkg-01a27b27-68db-71d3-bdd2-e301e838b32d\\results\\agent-result.json",
+                                        "package_evidence_dir":  "<repo>\\docs\\screenshots\\acceptance\\p6-agent-loop\\package",
                                         "agent_import_ui":  "blocked by locked-desktop native picker; import executed via rw-service helper (same API as UI job); UI summary dialog not reachable",
                                         "picker_attempt_screenshot":  "14-import-picker-blocked.png",
                                         "a3_snapshot_after_import":  "b5ce2c7b46cb97d7850ed98a222ecce2518f0182",
@@ -882,7 +882,7 @@
                       {
                           "name":  "p7-apply",
                           "timestamp":  "2026-12-16T03:25:57",
-                          "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+                          "exe":  "<repo>\\target\\release\\review-workbench.exe",
                           "args":  "repo + --data-dir (fresh temp; per-run step files steps-*.txt)",
                           "input_mode":  "posted (locked desktop; click/drag/wheel/postchar/postkey/step files)",
                           "mapped_steps":  [

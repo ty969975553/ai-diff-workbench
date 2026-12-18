@@ -1,6 +1,6 @@
 {
     "pid":  26496,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  0.89,
     "title":  "AI Code Review Workbench",
@@ -43,7 +43,7 @@
                   },
                   {
                       "step":  "shot:30-import-picker-blocked",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\30-import-picker-blocked.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment\\30-import-picker-blocked.png",
                       "t_ms":  11986
                   },
                   {
@@ -55,7 +55,7 @@
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment"
 }
 
 driver_exit=0

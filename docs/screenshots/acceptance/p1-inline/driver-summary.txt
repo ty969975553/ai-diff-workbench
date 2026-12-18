@@ -1,6 +1,6 @@
 {
     "pid":  29660,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  1.09,
     "title":  "AI Code Review Workbench",
@@ -13,7 +13,7 @@
                   },
                   {
                       "step":  "shot:word",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-inline\\word.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-inline\\word.png",
                       "t_ms":  4408
                   },
                   {
@@ -33,7 +33,7 @@
                   },
                   {
                       "step":  "shot:char",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-inline\\char.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-inline\\char.png",
                       "t_ms":  5818
                   },
                   {
@@ -53,7 +53,7 @@
                   },
                   {
                       "step":  "shot:off",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-inline\\off.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-inline\\off.png",
                       "t_ms":  7168
                   },
                   {
@@ -73,14 +73,14 @@
                   },
                   {
                       "step":  "shot:word-again",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-inline\\word-again.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-inline\\word-again.png",
                       "t_ms":  8518
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-inline"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p1-inline"
 }
 
 driver_exit=0

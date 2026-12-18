@@ -1,6 +1,6 @@
 {
     "timestamp":  "2026-12-15T20:38:51",
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "passed":  true,
     "failed":  [
 
@@ -12,7 +12,7 @@
                           "Failures":  [
 
                                        ],
-                          "Directory":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\startup"
+                          "Directory":  "<repo>\\docs\\screenshots\\phase0\\startup"
                       },
                       {
                           "Name":  "independent-scroll",
@@ -20,7 +20,7 @@
                           "Failures":  [
 
                                        ],
-                          "Directory":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\independent-scroll"
+                          "Directory":  "<repo>\\docs\\screenshots\\phase0\\independent-scroll"
                       },
                       {
                           "Name":  "keyboard",
@@ -28,7 +28,7 @@
                           "Failures":  [
 
                                        ],
-                          "Directory":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\keyboard"
+                          "Directory":  "<repo>\\docs\\screenshots\\phase0\\keyboard"
                       },
                       {
                           "Name":  "goto-demo",
@@ -36,7 +36,7 @@
                           "Failures":  [
 
                                        ],
-                          "Directory":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\goto-demo"
+                          "Directory":  "<repo>\\docs\\screenshots\\phase0\\goto-demo"
                       },
                       {
                           "Name":  "find-chinese",
@@ -44,7 +44,7 @@
                           "Failures":  [
 
                                        ],
-                          "Directory":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\find-chinese"
+                          "Directory":  "<repo>\\docs\\screenshots\\phase0\\find-chinese"
                       },
                       {
                           "Name":  "font-size",
@@ -52,7 +52,7 @@
                           "Failures":  [
 
                                        ],
-                          "Directory":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\font-size"
+                          "Directory":  "<repo>\\docs\\screenshots\\phase0\\font-size"
                       },
                       {
                           "Name":  "long-line",
@@ -60,7 +60,7 @@
                           "Failures":  [
 
                                        ],
-                          "Directory":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\long-line"
+                          "Directory":  "<repo>\\docs\\screenshots\\phase0\\long-line"
                       },
                       {
                           "Name":  "window",
@@ -68,7 +68,7 @@
                           "Failures":  [
 
                                        ],
-                          "Directory":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\window"
+                          "Directory":  "<repo>\\docs\\screenshots\\phase0\\window"
                       },
                       {
                           "Name":  "virtualization",
@@ -76,7 +76,7 @@
                           "Failures":  [
 
                                        ],
-                          "Directory":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\virtualization"
+                          "Directory":  "<repo>\\docs\\screenshots\\phase0\\virtualization"
                       },
                       {
                           "Name":  "quit",
@@ -84,7 +84,7 @@
                           "Failures":  [
 
                                        ],
-                          "Directory":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\quit"
+                          "Directory":  "<repo>\\docs\\screenshots\\phase0\\quit"
                       },
                       {
                           "Name":  "cli-source-files",
@@ -92,7 +92,7 @@
                           "Failures":  [
 
                                        ],
-                          "Directory":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\cli-source-files"
+                          "Directory":  "<repo>\\docs\\screenshots\\phase0\\cli-source-files"
                       },
                       {
                           "Name":  "cli-gbk-utf16",
@@ -100,7 +100,7 @@
                           "Failures":  [
 
                                        ],
-                          "Directory":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\cli-gbk-utf16"
+                          "Directory":  "<repo>\\docs\\screenshots\\phase0\\cli-gbk-utf16"
                       },
                       {
                           "Name":  "cli-binary",
@@ -108,7 +108,7 @@
                           "Failures":  [
 
                                        ],
-                          "Directory":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\cli-binary"
+                          "Directory":  "<repo>\\docs\\screenshots\\phase0\\cli-binary"
                       },
                       {
                           "Name":  "cli-help",
@@ -116,7 +116,7 @@
                           "Failures":  [
 
                                        ],
-                          "Directory":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\cli-help"
+                          "Directory":  "<repo>\\docs\\screenshots\\phase0\\cli-help"
                       },
                       {
                           "Name":  "cli-invalid-args",
@@ -124,7 +124,7 @@
                           "Failures":  [
 
                                        ],
-                          "Directory":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\cli-invalid-args"
+                          "Directory":  "<repo>\\docs\\screenshots\\phase0\\cli-invalid-args"
                       }
                   ]
 }

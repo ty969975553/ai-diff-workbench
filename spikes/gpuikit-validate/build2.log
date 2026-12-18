@@ -1,4 +1,4 @@
-   Compiling gpuikit-validate v0.1.0 (E:\codex_ws\ai-diff-rs\spikes\gpuikit-validate)
+   Compiling gpuikit-validate v0.1.0 (<repo>\spikes\gpuikit-validate)
 warning: unused import: `WindowExt as _`
  --> src\main.rs:6:81
   |

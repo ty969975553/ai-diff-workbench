@@ -1,6 +1,6 @@
 {
     "pid":  34956,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  1.07,
     "title":  "AI Code Review Workbench",
@@ -13,7 +13,7 @@
                   },
                   {
                       "step":  "shot:size-13",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-font-size\\size-13.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-font-size\\size-13.png",
                       "t_ms":  4350
                   },
                   {
@@ -38,7 +38,7 @@
                   },
                   {
                       "step":  "shot:size-15",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-font-size\\size-15.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-font-size\\size-15.png",
                       "t_ms":  5797
                   },
                   {
@@ -53,7 +53,7 @@
                   },
                   {
                       "step":  "shot:size-14",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-font-size\\size-14.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-font-size\\size-14.png",
                       "t_ms":  6596
                   },
                   {
@@ -68,14 +68,14 @@
                   },
                   {
                       "step":  "shot:size-13-reset",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-font-size\\size-13-reset.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-font-size\\size-13-reset.png",
                       "t_ms":  7412
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-font-size"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p1-font-size"
 }
 
 driver_exit=0

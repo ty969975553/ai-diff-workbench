@@ -3,8 +3,8 @@
 - 日期：2026-12-15
 - 机器：Windows 11 Enterprise，i7-10700（16 线程），32 GB RAM
 - 工具链：`rustc 1.100.1 (20ddd0171 2026-11-25)` / `cargo 1.100.1 (3acc79c0c 2026-11-05)`，host `x86_64-pc-windows-msvc`；git 2.56.1.windows.1；Python 3.11.9
-- Spike：`E:\codex_ws\ai-diff-rs\spikes\git-store`（独立 Cargo 工程，`[workspace]` 为空）
-- C 工具链探针：`E:\codex_ws\ai-diff-rs\spikes\git-store\toolchain-probe`
+- Spike：`<repo>\spikes\git-store`（独立 Cargo 工程，`[workspace]` 为空）
+- C 工具链探针：`<repo>\spikes\git-store\toolchain-probe`
 - 证据日志：`env-info.txt`、`test-run-detail.log`、`build-clean-*.log` 均位于 spike 根目录
 
 ## 0. 结论摘要
@@ -54,7 +54,7 @@ Windows SDK：仅 `10.0.18362.0` 等旧版（`C:\Program Files (x86)\Windows Kit
 测试夹具采用 `git` CLI 创建，但通过 `GIT_CONFIG_GLOBAL=NUL`、`GIT_CONFIG_NOSYSTEM=1` 隔离开发者全局配置（gix 也会读取这两个环境变量，已在 `tests/common/mod.rs` 验证）。所有测试命令：
 
 ```powershell
-cd E:\codex_ws\ai-diff-rs\spikes\git-store
+cd <repo>\spikes\git-store
 cargo test -- --nocapture --test-threads=1
 ```
 
@@ -83,7 +83,7 @@ opt-level = 1
 命令与结果（`toolchain-probe/build-plain.log`）：
 
 ```text
-$ cd E:\codex_ws\ai-diff-rs\spikes\git-store\toolchain-probe
+$ cd <repo>\spikes\git-store\toolchain-probe
 $ cargo build
 ...
    Compiling libsqlite3-sys v0.41.0
@@ -854,13 +854,13 @@ pub struct SnapshotStore { /* app_data/stores/<repo-id>/snapshot.git; 独立 obj
 
 ```powershell
 # 1) C 工具链探针（普通 shell，无 vcvars）
-cd E:\codex_ws\ai-diff-rs\spikes\git-store\toolchain-probe
+cd <repo>\spikes\git-store\toolchain-probe
 cargo build
 .\target\debug\toolchain-probe.exe
 cargo run --quiet --bin find_cc   # 需设置 OPT_LEVEL/TARGET/HOST/DEBUG/CARGO_CFG_TARGET_*，见 env-info.txt
 
 # 2) 主 spike 测试（默认启用 gix + sqlite + fs-tx）
-cd E:\codex_ws\ai-diff-rs\spikes\git-store
+cd <repo>\spikes\git-store
 cargo test -- --nocapture --test-threads=1
 
 # 3) 干净编译耗时（独立 target 目录）
@@ -872,7 +872,7 @@ $env:CARGO_TARGET_DIR = 'target-clean-full'
 cargo build --lib
 ```
 
-产物清单（均在 `E:\codex_ws\ai-diff-rs` 下）：
+产物清单（均在 `<repo>` 下）：
 
 - 报告：`docs\research\06-gix-sqlite-fs.md`
 - Spike：`spikes\git-store\Cargo.toml`、`spikes\git-store\src\{lib,git_probe,snapshot_store,fs_tx,db}.rs`

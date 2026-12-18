@@ -1,7 +1,7 @@
 {
     "name":  "p2-file-history",
     "timestamp":  "2026-12-16T01:42:02",
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "args":  "\"{REPO}\"",
     "steps_file":  "p2-file-history.txt",
     "input_mode":  "posted",

@@ -2,14 +2,14 @@
 -ExecutionPolicy
 Bypass
 -File
-"E:\codex_ws\ai-diff-rs\tools\acceptance\modify-after-log.ps1"
+"<repo>\tools\acceptance\modify-after-log.ps1"
 -LogFile
-"C:\Users\tengyang\AppData\Local\Temp\rw-accept-p2-f5-refresh-2efb12e8\data\logs\workbench.log"
+"%TEMP%\rw-accept-p2-f5-refresh-2efb12e8\data\logs\workbench.log"
 -Marker
 "change file selected: path=src/main.rs"
 -FilePath
-"C:\Users\tengyang\AppData\Local\Temp\rw-accept-p2-f5-refresh-2efb12e8\repo\src\main.rs"
+"%TEMP%\rw-accept-p2-f5-refresh-2efb12e8\repo\src\main.rs"
 -AppendText
 "// external change after diff loaded"
 -DoneFile
-"E:\codex_ws\ai-diff-rs\docs\screenshots\acceptance\p2-f5-refresh\modify-done.txt"
+"<repo>\docs\screenshots\acceptance\p2-f5-refresh\modify-done.txt"

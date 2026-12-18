@@ -1,6 +1,6 @@
 {
     "pid":  29468,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  1.09,
     "title":  "AI Code Review Workbench",
@@ -43,7 +43,7 @@
                   },
                   {
                       "step":  "shot:picks-set",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-commit-compare\\picks-set.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p2-commit-compare\\picks-set.png",
                       "t_ms":  7599
                   },
                   {
@@ -58,7 +58,7 @@
                   },
                   {
                       "step":  "shot:commit-pair-list",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-commit-compare\\commit-pair-list.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p2-commit-compare\\commit-pair-list.png",
                       "t_ms":  9209
                   },
                   {
@@ -73,7 +73,7 @@
                   },
                   {
                       "step":  "shot:renamed-identical",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-commit-compare\\renamed-identical.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p2-commit-compare\\renamed-identical.png",
                       "t_ms":  10609
                   },
                   {
@@ -88,12 +88,12 @@
                   },
                   {
                       "step":  "shot:deleted-file-diff",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-commit-compare\\deleted-file-diff.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p2-commit-compare\\deleted-file-diff.png",
                       "t_ms":  12037
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p2-commit-compare"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p2-commit-compare"
 }

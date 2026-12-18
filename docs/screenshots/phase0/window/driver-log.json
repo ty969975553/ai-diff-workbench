@@ -1,6 +1,6 @@
 {
     "pid":  33308,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  0.67,
     "title":  "AI Code Review Workbench",
@@ -23,7 +23,7 @@
                   },
                   {
                       "step":  "shot:01-resized-1100x720",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\window\\01-resized-1100x720.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\phase0\\window\\01-resized-1100x720.png",
                       "t_ms":  4259
                   },
                   {
@@ -38,7 +38,7 @@
                   },
                   {
                       "step":  "shot:02-maximized",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\window\\02-maximized.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\phase0\\window\\02-maximized.png",
                       "t_ms":  5635
                   },
                   {
@@ -53,12 +53,12 @@
                   },
                   {
                       "step":  "shot:03-restored",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\window\\03-restored.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\phase0\\window\\03-restored.png",
                       "t_ms":  6833
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\window"
+    "out_dir":  "<repo>\\docs\\screenshots\\phase0\\window"
 }

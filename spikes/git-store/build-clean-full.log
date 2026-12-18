@@ -125,5 +125,5 @@
    Compiling gix-worktree-state v0.38.0
    Compiling gix-status v0.38.0
    Compiling gix v0.91.0
-   Compiling git-store v0.1.0 (E:\codex_ws\ai-diff-rs\spikes\git-store)
+   Compiling git-store v0.1.0 (<repo>\spikes\git-store)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 22s

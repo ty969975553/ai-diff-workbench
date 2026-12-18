@@ -1,6 +1,6 @@
 ﻿{
     "pid":  25768,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  0.91,
     "title":  "AI Code Review Workbench",
@@ -13,12 +13,12 @@
                   },
                   {
                       "step":  "shot:10k-loaded",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\reports\\perf\\ui-10k-load-2\\10k-loaded.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\reports\\perf\\ui-10k-load-2\\10k-loaded.png",
                       "t_ms":  16506
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\reports\\perf\\ui-10k-load-2"
+    "out_dir":  "<repo>\\docs\\reports\\perf\\ui-10k-load-2"
 }

@@ -1,5 +1,5 @@
 timestamp=2026-12-16T03:13:27
-exe=E:\codex_ws\ai-diff-rs\target\release\review-workbench.exe
+exe=<repo>\target\release\review-workbench.exe
 input_mode_requested=auto
 foreground_process=LockApp
 foreground_title=Windows 默认锁屏界面

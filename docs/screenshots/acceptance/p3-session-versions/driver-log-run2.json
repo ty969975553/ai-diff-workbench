@@ -1,6 +1,6 @@
 {
     "pid":  31508,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  0.87,
     "title":  "AI Code Review Workbench",
@@ -23,7 +23,7 @@
                   },
                   {
                       "step":  "shot:14-picker-with-session",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\14-picker-with-session.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p3-session-versions\\14-picker-with-session.png",
                       "t_ms":  6664
                   },
                   {
@@ -38,7 +38,7 @@
                   },
                   {
                       "step":  "shot:15-session-reopened",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\15-session-reopened.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p3-session-versions\\15-session-reopened.png",
                       "t_ms":  10160
                   },
                   {
@@ -53,7 +53,7 @@
                   },
                   {
                       "step":  "shot:16-preset-original-a2",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\16-preset-original-a2.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p3-session-versions\\16-preset-original-a2.png",
                       "t_ms":  12294
                   },
                   {
@@ -68,7 +68,7 @@
                   },
                   {
                       "step":  "shot:17-preset-a-b",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\17-preset-a-b.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p3-session-versions\\17-preset-a-b.png",
                       "t_ms":  14394
                   },
                   {
@@ -83,7 +83,7 @@
                   },
                   {
                       "step":  "shot:18-preset-a2-a3",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\18-preset-a2-a3.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p3-session-versions\\18-preset-a2-a3.png",
                       "t_ms":  16511
                   },
                   {
@@ -98,12 +98,12 @@
                   },
                   {
                       "step":  "shot:19-preset-a-a-bogus",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions\\19-preset-a-a-bogus.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p3-session-versions\\19-preset-a-a-bogus.png",
                       "t_ms":  18612
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p3-session-versions"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p3-session-versions"
 }

@@ -4,7 +4,7 @@
 
 - Session ID：`01a27b25-ec19-738b-a932-5cd5dda5df4c`
 - 标题：Agent 闭环验收
-- 仓库根：`C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo`
+- 仓库根：`%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo`
 - 创建时间：2026-12-15T19:20:12.563Z
 - 会话状态：active
 - Base Snapshot ID：`01a27b25-ec19-738b-a932-5cd4962a9721`
@@ -112,7 +112,7 @@
 - 保留现有代码风格：是
 - 保留编码 / BOM / 换行符：是
 - 禁止无关代码修改：是
-- 唯一可写目录：`C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data\versions\01a27b25-ec19-738b-a932-5cd5dda5df4c\A3`
+- 唯一可写目录：`%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data\versions\01a27b25-ec19-738b-a932-5cd5dda5df4c\A3`
 - 结构化结果路径：`results/agent-result.json`
 - 说明：只修改目标版本工作目录中与任务相关的文件，不得修改无关代码。
 - 说明：修改后提供实际执行的测试命令、退出码 exit_code 与输出摘要。

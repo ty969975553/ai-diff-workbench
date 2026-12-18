@@ -1,6 +1,6 @@
 {
     "pid":  39412,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  1.07,
     "title":  "AI Code Review Workbench",
@@ -40,5 +40,5 @@
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\env-real-input-probe"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\env-real-input-probe"
 }

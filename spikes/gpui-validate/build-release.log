@@ -263,7 +263,7 @@ Tue Dec 15 18:45:39     2026
    Compiling accesskit_windows v0.34.0
    Compiling gpui_platform_windows v0.3.0
    Compiling gpui_platform v0.3.0
-   Compiling gpui-validate v0.1.0 (E:\codex_ws\ai-diff-rs\spikes\gpui-validate)
+   Compiling gpui-validate v0.1.0 (<repo>\spikes\gpui-validate)
     Finished `release` profile [optimized] target(s) in 4m 42s
 
 real	4m42.790s

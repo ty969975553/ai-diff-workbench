@@ -1,7 +1,7 @@
 {
     "name":  "p2-f5-refresh",
     "timestamp":  "2026-12-16T01:43:14",
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "args":  "\"{REPO}\"",
     "steps_file":  "p2-f5-refresh.txt",
     "input_mode":  "posted",

@@ -36,7 +36,7 @@
 - Base Snapshot（Original，只读）: `a4c051f1e51fed6939124252174e98d0087bad41`；commit: d0c352299b048ef09cbe3f44595ee30d90e050c5；branch: main
 - Source Version: `01a27b26-1d10-768e-8004-51292d783eae`（标签 `A2`；快照 `4f0149d5e833efc37350f7ae33d7aa870c9a1a72`）
 - Target Version: `01a27b27-564b-72b5-ad3e-5fa88d59bb02`（标签 `A3`；快照 `4f0149d5e833efc37350f7ae33d7aa870c9a1a72`）
-- 目标工作目录（唯一可修改的代码目录）: `C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data\versions\01a27b25-ec19-738b-a932-5cd5dda5df4c\A3`
+- 目标工作目录（唯一可修改的代码目录）: `%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data\versions\01a27b25-ec19-738b-a932-5cd5dda5df4c\A3`
 - 结构化结果路径（包内相对路径）: `results/agent-result.json`
 - 导出时间: 2026-12-15T19:21:50.043Z
 
@@ -49,7 +49,7 @@
 - 保留现有代码风格：是
 - 保留编码 / BOM / 换行符：是
 - 禁止无关代码修改：是
-- 唯一可写目录：`C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data\versions\01a27b25-ec19-738b-a932-5cd5dda5df4c\A3`
+- 唯一可写目录：`%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data\versions\01a27b25-ec19-738b-a932-5cd5dda5df4c\A3`
 - 结构化结果路径：`results/agent-result.json`
 - 说明：只修改目标版本工作目录中与任务相关的文件，不得修改无关代码。
 - 说明：修改后提供实际执行的测试命令、退出码 exit_code 与输出摘要。
@@ -126,7 +126,7 @@
 
 ## 输出要求（必须遵守）
 
-1. 在目标工作目录 `C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data\versions\01a27b25-ec19-738b-a932-5cd5dda5df4c\A3` 中完成代码修改；禁止修改该目录之外的文件。
+1. 在目标工作目录 `%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data\versions\01a27b25-ec19-738b-a932-5cd5dda5df4c\A3` 中完成代码修改；禁止修改该目录之外的文件。
 2. 把结构化结果写入 `results/agent-result.json`（UTF-8 无 BOM JSON 对象），顶层 `schema` 必须为 `rw.agent-result/v1`。
 3. `changes[]` 每项包含 `annotation_id`（包内批注 UUID）、`status`（只能是 `modified` / `skipped` / `failed` / `needs_clarification`）、`description`，可选 `files`。同一批注只能出现一次。
 4. 禁止在结果中出现 `resolved`、`approved`、`human_decision`、`approval`、`implementation_status` 等状态或字段；Agent 永远不能把批注标为 Resolved 或把代码标为 Approved。

@@ -1,6 +1,6 @@
 {
     "pid":  36584,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  0.88,
     "title":  "AI Code Review Workbench",
@@ -33,7 +33,7 @@
                   },
                   {
                       "step":  "shot:04-reopened-for-annotations",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\04-reopened-for-annotations.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p4-annotations-stale\\04-reopened-for-annotations.png",
                       "t_ms":  10132
                   },
                   {
@@ -58,7 +58,7 @@
                   },
                   {
                       "step":  "shot:05-hover-line8",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\05-hover-line8.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p4-annotations-stale\\05-hover-line8.png",
                       "t_ms":  13122
                   },
                   {
@@ -73,7 +73,7 @@
                   },
                   {
                       "step":  "shot:06-composer1",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\06-composer1.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p4-annotations-stale\\06-composer1.png",
                       "t_ms":  14823
                   },
                   {
@@ -98,7 +98,7 @@
                   },
                   {
                       "step":  "shot:07-composer1-typed",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\07-composer1-typed.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p4-annotations-stale\\07-composer1-typed.png",
                       "t_ms":  16507
                   },
                   {
@@ -113,7 +113,7 @@
                   },
                   {
                       "step":  "shot:08-annotation1-created",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\08-annotation1-created.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p4-annotations-stale\\08-annotation1-created.png",
                       "t_ms":  19293
                   },
                   {
@@ -128,7 +128,7 @@
                   },
                   {
                       "step":  "shot:09-drag-selection",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\09-drag-selection.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p4-annotations-stale\\09-drag-selection.png",
                       "t_ms":  20605
                   },
                   {
@@ -153,7 +153,7 @@
                   },
                   {
                       "step":  "shot:10-composer2-scrolled",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\10-composer2-scrolled.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p4-annotations-stale\\10-composer2-scrolled.png",
                       "t_ms":  24306
                   },
                   {
@@ -178,7 +178,7 @@
                   },
                   {
                       "step":  "shot:11-composer2-typed",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\11-composer2-typed.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p4-annotations-stale\\11-composer2-typed.png",
                       "t_ms":  26056
                   },
                   {
@@ -193,7 +193,7 @@
                   },
                   {
                       "step":  "shot:12-annotation2-created",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\12-annotation2-created.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p4-annotations-stale\\12-annotation2-created.png",
                       "t_ms":  28840
                   },
                   {
@@ -205,7 +205,7 @@
     "exited_on_its_own":  true,
     "exit_code":  -1,
     "stopped_by_script":  false,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p4-annotations-stale"
 }
 
 driver_exit=0

@@ -1,5 +1,5 @@
 service-bench: start os=windows arch=x86_64 session_runs=3 compare_runs=3 diagnose=true
-service-diag: repo label=ai-diff-rs path=\\?\E:\codex_ws\ai-diff-rs
+service-diag: repo label=ai-diff-rs path=\\?\<repo>
 service-diag: git_open label=ai-diff-rs ms=6.72
 service-diag: git_head_tree_files label=ai-diff-rs ms=268.45 files=548 bytes=12460833
 service-diag: git_index_files label=ai-diff-rs ms=160.16 files=548 bytes=12460833
@@ -8,7 +8,7 @@ service-diag: snapshot_store_open label=ai-diff-rs ms=34.11
 service-diag: snapshot_write_tree_from_files label=ai-diff-rs files=548 ms=1601.63 store_bytes=7624759 store_files=634
 service-diag: snapshot_commit label=ai-diff-rs ms=2.781
 service-diag: snapshot_read_file_repeat label=ai-diff-rs path="Cargo.lock" runs=5 median_ms=1.652 min_ms=1.557 max_ms=7.165
-service-diag: repo label=lenz path=\\?\E:\codex_ws\_upstream\lenz
+service-diag: repo label=lenz path=\\?\<upstream>\lenz
 service-diag: git_open label=lenz ms=6.17
 service-diag: git_head_tree_files label=lenz ms=76.41 files=1023 bytes=29048975
 service-diag: git_index_files label=lenz ms=48.55 files=1023 bytes=29048975

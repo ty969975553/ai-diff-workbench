@@ -1,6 +1,6 @@
 {
     "pid":  39820,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  1.06,
     "title":  "AI Code Review Workbench",
@@ -13,14 +13,14 @@
                   },
                   {
                       "step":  "shot:release-startup",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p0-no-console\\release-startup.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p0-no-console\\release-startup.png",
                       "t_ms":  4164
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p0-no-console"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p0-no-console"
 }
 
 driver_exit=0

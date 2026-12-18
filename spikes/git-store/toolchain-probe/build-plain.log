@@ -32,5 +32,5 @@
    Compiling regex-automata v0.4.19
    Compiling regex v1.13.2
    Compiling rusqlite v0.44.0
-   Compiling toolchain-probe v0.1.0 (E:\codex_ws\ai-diff-rs\spikes\git-store\toolchain-probe)
+   Compiling toolchain-probe v0.1.0 (<repo>\spikes\git-store\toolchain-probe)
     Finished `dev` profile [optimized + debuginfo] target(s) in 42.34s

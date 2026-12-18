@@ -1,7 +1,7 @@
 {
     "name":  "p1-goto-100k",
     "timestamp":  "2026-12-16T01:38:55",
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "args":  "\"{FIXDIR}\\before.rs\" \"{FIXDIR}\\after.rs\"",
     "steps_file":  "p1-goto-100k.txt",
     "input_mode":  "posted",

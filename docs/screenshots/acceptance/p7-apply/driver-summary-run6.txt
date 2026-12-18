@@ -1,6 +1,6 @@
 {
     "pid":  54800,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  0.87,
     "title":  "AI Code Review Workbench",
@@ -63,7 +63,7 @@
                   },
                   {
                       "step":  "shot:26-hunk-accepted-again",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\26-hunk-accepted-again.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\26-hunk-accepted-again.png",
                       "t_ms":  14450
                   },
                   {
@@ -88,7 +88,7 @@
                   },
                   {
                       "step":  "shot:27-apply-preview-hunks",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\27-apply-preview-hunks.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\27-apply-preview-hunks.png",
                       "t_ms":  20620
                   },
                   {
@@ -103,7 +103,7 @@
                   },
                   {
                       "step":  "shot:28-apply-result-hunks",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\28-apply-result-hunks.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\28-apply-result-hunks.png",
                       "t_ms":  23716
                   },
                   {
@@ -115,7 +115,7 @@
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p7-apply"
 }
 
 driver_exit=0

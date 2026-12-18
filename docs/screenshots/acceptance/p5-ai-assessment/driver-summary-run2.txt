@@ -1,6 +1,6 @@
 {
     "pid":  30812,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  0.89,
     "title":  "AI Code Review Workbench",
@@ -33,7 +33,7 @@
                   },
                   {
                       "step":  "shot:03-reopened",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\03-reopened.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment\\03-reopened.png",
                       "t_ms":  10111
                   },
                   {
@@ -48,7 +48,7 @@
                   },
                   {
                       "step":  "shot:04-main-diff",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\04-main-diff.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment\\04-main-diff.png",
                       "t_ms":  12221
                   },
                   {
@@ -63,7 +63,7 @@
                   },
                   {
                       "step":  "shot:05-hover-line3",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\05-hover-line3.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment\\05-hover-line3.png",
                       "t_ms":  12938
                   },
                   {
@@ -78,7 +78,7 @@
                   },
                   {
                       "step":  "shot:06-composer-acc",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\06-composer-acc.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment\\06-composer-acc.png",
                       "t_ms":  14637
                   },
                   {
@@ -103,7 +103,7 @@
                   },
                   {
                       "step":  "shot:07-typed-acc",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\07-typed-acc.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment\\07-typed-acc.png",
                       "t_ms":  16457
                   },
                   {
@@ -118,7 +118,7 @@
                   },
                   {
                       "step":  "shot:08-created-acc",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\08-created-acc.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment\\08-created-acc.png",
                       "t_ms":  19371
                   },
                   {
@@ -183,7 +183,7 @@
                   },
                   {
                       "step":  "shot:09-created-part",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\09-created-part.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment\\09-created-part.png",
                       "t_ms":  28672
                   },
                   {
@@ -248,7 +248,7 @@
                   },
                   {
                       "step":  "shot:10-created-rej",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\10-created-rej.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment\\10-created-rej.png",
                       "t_ms":  37938
                   },
                   {
@@ -313,7 +313,7 @@
                   },
                   {
                       "step":  "shot:11-created-need",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\11-created-need.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment\\11-created-need.png",
                       "t_ms":  47187
                   },
                   {
@@ -378,7 +378,7 @@
                   },
                   {
                       "step":  "shot:12-created-conf1",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\12-created-conf1.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment\\12-created-conf1.png",
                       "t_ms":  56337
                   },
                   {
@@ -403,7 +403,7 @@
                   },
                   {
                       "step":  "shot:13-drag-conflict-selection",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\13-drag-conflict-selection.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment\\13-drag-conflict-selection.png",
                       "t_ms":  58336
                   },
                   {
@@ -428,7 +428,7 @@
                   },
                   {
                       "step":  "shot:14-composer-conf2",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\14-composer-conf2.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment\\14-composer-conf2.png",
                       "t_ms":  62454
                   },
                   {
@@ -453,7 +453,7 @@
                   },
                   {
                       "step":  "shot:15-typed-conf2",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\15-typed-conf2.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment\\15-typed-conf2.png",
                       "t_ms":  64154
                   },
                   {
@@ -468,14 +468,14 @@
                   },
                   {
                       "step":  "shot:16-created-conf2",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment\\16-created-conf2.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment\\16-created-conf2.png",
                       "t_ms":  67107
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p5-ai-assessment"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p5-ai-assessment"
 }
 
 driver_exit=0

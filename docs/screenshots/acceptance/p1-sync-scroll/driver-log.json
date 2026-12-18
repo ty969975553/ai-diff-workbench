@@ -1,6 +1,6 @@
 {
     "pid":  52460,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  1.06,
     "title":  "AI Code Review Workbench",
@@ -13,7 +13,7 @@
                   },
                   {
                       "step":  "shot:before-scroll",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-sync-scroll\\before-scroll.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-sync-scroll\\before-scroll.png",
                       "t_ms":  4337
                   },
                   {
@@ -28,7 +28,7 @@
                   },
                   {
                       "step":  "shot:after-left-wheel",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-sync-scroll\\after-left-wheel.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-sync-scroll\\after-left-wheel.png",
                       "t_ms":  5631
                   },
                   {
@@ -43,12 +43,12 @@
                   },
                   {
                       "step":  "shot:after-right-wheel",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-sync-scroll\\after-right-wheel.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-sync-scroll\\after-right-wheel.png",
                       "t_ms":  6864
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-sync-scroll"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p1-sync-scroll"
 }

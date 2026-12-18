@@ -1,7 +1,7 @@
 {
     "name":  "p1-hunk-nav",
     "timestamp":  "2026-12-16T01:38:28",
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "args":  "--samples",
     "steps_file":  "p1-hunk-nav.txt",
     "input_mode":  "posted",

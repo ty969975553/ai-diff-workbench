@@ -1,6 +1,6 @@
 {
     "pid":  55820,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  1.07,
     "title":  "AI Code Review Workbench",
@@ -33,7 +33,7 @@
                   },
                   {
                       "step":  "shot:hunk-selected",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-decision\\hunk-selected.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-hunk-decision\\hunk-selected.png",
                       "t_ms":  6061
                   },
                   {
@@ -48,7 +48,7 @@
                   },
                   {
                       "step":  "shot:accepted",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-decision\\accepted.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-hunk-decision\\accepted.png",
                       "t_ms":  6977
                   },
                   {
@@ -63,7 +63,7 @@
                   },
                   {
                       "step":  "shot:undo",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-decision\\undo.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-hunk-decision\\undo.png",
                       "t_ms":  7791
                   },
                   {
@@ -78,7 +78,7 @@
                   },
                   {
                       "step":  "shot:redo",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-decision\\redo.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-hunk-decision\\redo.png",
                       "t_ms":  8606
                   },
                   {
@@ -93,7 +93,7 @@
                   },
                   {
                       "step":  "shot:rejected",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-decision\\rejected.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-hunk-decision\\rejected.png",
                       "t_ms":  9506
                   },
                   {
@@ -108,7 +108,7 @@
                   },
                   {
                       "step":  "shot:undo-button",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-decision\\undo-button.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-hunk-decision\\undo-button.png",
                       "t_ms":  10405
                   },
                   {
@@ -123,12 +123,12 @@
                   },
                   {
                       "step":  "shot:redo-key",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-decision\\redo-key.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-hunk-decision\\redo-key.png",
                       "t_ms":  11228
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-decision"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p1-hunk-decision"
 }

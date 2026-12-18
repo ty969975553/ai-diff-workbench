@@ -1,6 +1,6 @@
 {
     "pid":  28500,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  0.88,
     "title":  "AI Code Review Workbench",
@@ -43,7 +43,7 @@
                   },
                   {
                       "step":  "shot:29-history-three-rows",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\29-history-three-rows.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\29-history-three-rows.png",
                       "t_ms":  12966
                   },
                   {
@@ -58,7 +58,7 @@
                   },
                   {
                       "step":  "shot:30-history-three-confirm",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\30-history-three-confirm.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\30-history-three-confirm.png",
                       "t_ms":  14158
                   },
                   {
@@ -73,7 +73,7 @@
                   },
                   {
                       "step":  "shot:31-history-three-undone",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\31-history-three-undone.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\31-history-three-undone.png",
                       "t_ms":  17057
                   },
                   {
@@ -85,7 +85,7 @@
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p7-apply"
 }
 
 driver_exit=0

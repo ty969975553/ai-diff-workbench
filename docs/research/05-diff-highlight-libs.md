@@ -4,7 +4,7 @@
 >
 > 环境：Windows 11 Enterprise x64，i7-10700（16 线程），32 GB RAM，rustc/cargo 1.100.1 stable `x86_64-pc-windows-msvc`，git 2.56。所有依赖通过 rsproxy.cn sparse 镜像拉取。
 >
-> Spike：`e:\codex_ws\ai-diff-rs\spikes\diff-libs`（独立 cargo 项目，`[workspace]` 为空表；lib + 单元测试 + 集成测试 + release bench binary）。本报告中的代码片段均来自该 spike 中实际编译/测试通过的代码；命令与输出见 `artifacts`。
+> Spike：`<repo>\spikes\diff-libs`（独立 cargo 项目，`[workspace]` 为空表；lib + 单元测试 + 集成测试 + release bench binary）。本报告中的代码片段均来自该 spike 中实际编译/测试通过的代码；命令与输出见 `artifacts`。
 
 ---
 
@@ -38,9 +38,9 @@
 依赖链核对：`gix 0.91.0` 的 `Cargo.toml` 依赖 `gix-diff = "^0.71.0"`；`gix-diff 0.71.0` 中 `imara-diff` 依赖实际为 `{ package = "gix-imara-diff", version = "^0.3.4", optional = true }`。因此产品启用 gix-diff 相关 feature 时，选用 `gix-imara-diff` 可直接版本统一，避免同时拉入两套 diff 引擎。
 
 参考项目探测（只读）：
-- **Lenz**（`e:\codex_ws\_upstream\lenz`）：`crates/engine/Cargo.toml` `license = "Apache-2.0"`，依赖 `gix-imara-diff = "0.3"`，把 IntelliJ IDEA 的 ByLine/ByWord/ByChar 算法移植为 Rust（文件头注明 JetBrains Apache-2.0 版权）；根仓库其它 crate 为 MIT（`LICENSE-MIT`）。`crates/content` 使用 `encoding_rs 0.8.42` + `chardetng 1.0.0` + `tree-sitter 0.27`（约 27 种语言 grammar，MIT），不使用 syntect；highlighter 为 tree-sitter 查询。
-- **diffie-rs**（`e:\codex_ws\_upstream\diffie-rs`）：MIT。`crates/core/src/git_cli.rs` 目前通过调用 `git` CLI 获取 patch（注释明确“meant to be replaced by a `gix` + `imara-diff` backend”）；前端 `gpui-kit = "=0.9.1"` 开启 `syntect` feature；`crates/symbols` 使用 `tree-sitter 0.26.13` / `tree-sitter-rust 0.24.0`。
-- **gpui-kit**（`e:\codex_ws\_upstream\gpui-kit`，Apache-2.0）：`crates/component` 的 `syntect` feature 使用 `syntect 5.3.0`（`default-features = false, features = ["parsing","default-syntaxes","regex-fancy"]`）+ `two-face`（^0.4.5，`syntect-fancy`）；`syntect_backend.rs` 把 TextMate scope 映射成语义高亮名（`keyword`/`string`/`comment` 等）交给应用主题着色，而不是直接使用 syntect 主题色。另有可选 `tree-sitter` feature。另核对 registry：`gpui-component 1.0.0` 仍依赖 `two-face ^0.4.5`。
+- **Lenz**（`<upstream>\lenz`）：`crates/engine/Cargo.toml` `license = "Apache-2.0"`，依赖 `gix-imara-diff = "0.3"`，把 IntelliJ IDEA 的 ByLine/ByWord/ByChar 算法移植为 Rust（文件头注明 JetBrains Apache-2.0 版权）；根仓库其它 crate 为 MIT（`LICENSE-MIT`）。`crates/content` 使用 `encoding_rs 0.8.42` + `chardetng 1.0.0` + `tree-sitter 0.27`（约 27 种语言 grammar，MIT），不使用 syntect；highlighter 为 tree-sitter 查询。
+- **diffie-rs**（`<upstream>\diffie-rs`）：MIT。`crates/core/src/git_cli.rs` 目前通过调用 `git` CLI 获取 patch（注释明确“meant to be replaced by a `gix` + `imara-diff` backend”）；前端 `gpui-kit = "=0.9.1"` 开启 `syntect` feature；`crates/symbols` 使用 `tree-sitter 0.26.13` / `tree-sitter-rust 0.24.0`。
+- **gpui-kit**（`<upstream>\gpui-kit`，Apache-2.0）：`crates/component` 的 `syntect` feature 使用 `syntect 5.3.0`（`default-features = false, features = ["parsing","default-syntaxes","regex-fancy"]`）+ `two-face`（^0.4.5，`syntect-fancy`）；`syntect_backend.rs` 把 TextMate scope 映射成语义高亮名（`keyword`/`string`/`comment` 等）交给应用主题着色，而不是直接使用 syntect 主题色。另有可选 `tree-sitter` feature。另核对 registry：`gpui-component 1.0.0` 仍依赖 `two-face ^0.4.5`。
 
 ---
 
@@ -668,8 +668,8 @@ let (encoded, used, had_errors): (Cow<'_, [u8]>, &'static Encoding, bool) = GB18
 
 ## 8. 产物（Artifacts）
 
-- 报告：`e:\codex_ws\ai-diff-rs\docs\research\05-diff-highlight-libs.md`
-- Spike 工程：`e:\codex_ws\ai-diff-rs\spikes\diff-libs`
+- 报告：`<repo>\docs\research\05-diff-highlight-libs.md`
+- Spike 工程：`<repo>\spikes\diff-libs`
   - `Cargo.toml`, `Cargo.lock`, `.gitignore`
   - `src/lib.rs`, `src/model.rs`, `src/text.rs`, `src/lines.rs`, `src/align.rs`, `src/inline.rs`, `src/hunk_id.rs`, `src/syntax.rs`, `src/compat.rs`, `src/testgen.rs`, `src/bin/bench.rs`
   - `tests/git_parity.rs`

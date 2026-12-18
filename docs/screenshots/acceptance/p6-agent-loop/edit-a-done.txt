@@ -1,3 +1,3 @@
-target_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data\versions\01a27b25-ec19-738b-a932-5cd5dda5df4c\A
+target_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data\versions\01a27b25-ec19-738b-a932-5cd5dda5df4c\A
 wrote=src/main.rs
 done=1

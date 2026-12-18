@@ -1,7 +1,7 @@
 {
     "name":  "p1-enc-utf8-bom-crlf",
     "timestamp":  "2026-12-16T01:39:33",
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "args":  "\"{FIXDIR}\\utf8_bom_crlf.txt\" \"{FIXDIR}\\utf8_lf.txt\"",
     "steps_file":  "p1-enc-utf8-bom-crlf.txt",
     "input_mode":  "posted",

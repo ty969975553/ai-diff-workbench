@@ -61,7 +61,7 @@
 
 每个仓库使用独立 `tempfile::tempdir()` 临时数据根（不触碰真实 `%LOCALAPPDATA%\ReviewWorkbench`，不写入被测仓库）；`create_session`/`compare` 各重复 3 次取中位数，`load_pair` 遍历会话全部 Original 文件一次。
 
-### 4.1 仓库（a）`e:\codex_ws\ai-diff-rs`
+### 4.1 仓库（a）`<repo>`
 
 - 会话文件：601 个（548 个 tracked + **53 个并发未跟踪文件**）、`original_bytes=13,891,317`；HEAD/Index/Original 三层均存在。
 - 快照体积：`store/snapshots.git` **8,823,453 字节 / 896 文件**；`workbench.db`（含 WAL/SHM）650,776 字节；临时数据根共 8,860,349 字节 / 899 文件。
@@ -79,7 +79,7 @@
 | 不存在的路径 `__perf_missing_file__` | 重复 5 次中位 1.899 ms（1.774–1.929） |
 | `get_session`（SQLite 读取+解析） | 5 次中位 0.331 ms（0.240–0.432） |
 
-### 4.2 仓库（b）`e:\codex_ws\_upstream\lenz`（只读上游数据，1023 文件）
+### 4.2 仓库（b）`<upstream>\lenz`（只读上游数据，1023 文件）
 
 - 会话文件：1,023 个、untracked=0、`original_bytes=29,424,310`。
 - 快照体积：`store/snapshots.git` **23,796,174 字节 / 2,261 文件**；`workbench.db` 893,856 字节；临时数据根共 23,833,070 字节 / 2,264 文件。

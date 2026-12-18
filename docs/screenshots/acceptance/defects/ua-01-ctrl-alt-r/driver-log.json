@@ -1,6 +1,6 @@
 {
     "pid":  15016,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  1.13,
     "title":  "AI Code Review Workbench",
@@ -23,12 +23,12 @@
                   },
                   {
                       "step":  "shot:ctrl-alt-r-refused",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\defects\\ua-01-ctrl-alt-r\\ctrl-alt-r-refused.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\defects\\ua-01-ctrl-alt-r\\ctrl-alt-r-refused.png",
                       "t_ms":  5424
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\defects\\ua-01-ctrl-alt-r"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\defects\\ua-01-ctrl-alt-r"
 }

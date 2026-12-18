@@ -1,6 +1,6 @@
     Blocking waiting for file lock on package cache
     Updating `rsproxy-sparse` index
-error: cannot create the lock file E:\codex_ws\ai-diff-rs\spikes\lenz-engine-probe\Cargo.lock because --locked was passed to prevent this
+error: cannot create the lock file <repo>\spikes\lenz-engine-probe\Cargo.lock because --locked was passed to prevent this
 help: to generate the lock file without accessing the network, remove the --locked flag and use --offline instead.
     Blocking waiting for file lock on package cache
     Updating `rsproxy-sparse` index
@@ -27,7 +27,7 @@ help: to generate the lock file without accessing the network, remove the --lock
    Compiling gix-imara-diff v0.3.4
    Compiling tempfile v3.27.0
    Compiling console v0.16.8
-   Compiling lenz-engine v0.0.32 (E:\codex_ws\ai-diff-rs\spikes\lenz-engine-probe)
+   Compiling lenz-engine v0.0.32 (<repo>\spikes\lenz-engine-probe)
    Compiling insta v1.49.0
     Finished `test` profile [unoptimized + debuginfo] target(s) in 15.70s
      Running unittests src\lib.rs (target\debug\build\lenz-engine/52ff1d7cdd2631c9\out\lenz_engine-52ff1d7cdd2631c9.exe)

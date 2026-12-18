@@ -1,5 +1,5 @@
-target_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\data\versions\01a27b20-13c3-73d8-9b6a-f1b245821768\A
-sibling=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\data\versions\01a27b20-13c3-73d8-9b6a-f1b245821768\B
+target_dir=%TEMP%\rw-p37-p3-session-versions-2bb9857e\data\versions\01a27b20-13c3-73d8-9b6a-f1b245821768\A
+sibling=%TEMP%\rw-p37-p3-session-versions-2bb9857e\data\versions\01a27b20-13c3-73d8-9b6a-f1b245821768\B
 sibling_files=4
 wrote=src/main.rs
 wrote=src/added.txt

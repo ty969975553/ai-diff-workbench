@@ -4,7 +4,7 @@
 - 测试范围：spec §16 的 23 项真实 Git 仓库场景，以及 spec §16 末尾的 AI 评估固定案例集。
 - 测试代码：`crates/service/tests/spec16_matrix.rs`（前缀 `MX` 仅用于缺陷编号）。
 - 被测层：`rw-service`（会话 / 快照 / 版本 / 对比 / 批注 / AI 评估 / 冲突 / Apply / 恢复）、`rw-diff-engine`（Diff 模型与行 / 行内差异）、`rw-apply`（journal / 回滚结构只读断言）、`rw-git-backend`（经 `ReviewService::open_repo` 的提交对比）。未启动 GUI，所有 UI 展示 / 交互部分另见验收（acceptance）代理结果。
-- 环境：Windows 11 Enterprise x64，仓库根 `e:\codex_ws\ai-diff-rs`；每个测试用 `tempfile` 创建独立临时 Git 仓库（`git` CLI 初始化、提交）与临时应用数据根目录，不触碰真实 `%LOCALAPPDATA%\ReviewWorkbench`，不写用户仓库（测试仓库仅作为被测对象）。
+- 环境：Windows 11 Enterprise x64，仓库根 `<repo>`；每个测试用 `tempfile` 创建独立临时 Git 仓库（`git` CLI 初始化、提交）与临时应用数据根目录，不触碰真实 `%LOCALAPPDATA%\ReviewWorkbench`，不写用户仓库（测试仓库仅作为被测对象）。
 
 ## 运行方法
 

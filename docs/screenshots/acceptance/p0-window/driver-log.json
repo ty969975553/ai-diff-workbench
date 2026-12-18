@@ -1,6 +1,6 @@
 {
     "pid":  25476,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  1.08,
     "title":  "AI Code Review Workbench",
@@ -13,7 +13,7 @@
                   },
                   {
                       "step":  "shot:default-1400x900",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p0-window\\default-1400x900.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p0-window\\default-1400x900.png",
                       "t_ms":  4381
                   },
                   {
@@ -28,7 +28,7 @@
                   },
                   {
                       "step":  "shot:resized-1000x700",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p0-window\\resized-1000x700.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p0-window\\resized-1000x700.png",
                       "t_ms":  5431
                   },
                   {
@@ -43,7 +43,7 @@
                   },
                   {
                       "step":  "shot:maximized",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p0-window\\maximized.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p0-window\\maximized.png",
                       "t_ms":  6886
                   },
                   {
@@ -58,12 +58,12 @@
                   },
                   {
                       "step":  "shot:restored-1000x700",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p0-window\\restored-1000x700.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p0-window\\restored-1000x700.png",
                       "t_ms":  8282
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p0-window"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p0-window"
 }

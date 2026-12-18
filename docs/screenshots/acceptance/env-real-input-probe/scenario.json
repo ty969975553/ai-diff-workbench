@@ -1,7 +1,7 @@
 {
     "name":  "env-real-input-probe",
     "timestamp":  "2026-12-16T01:43:26",
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "args":  "--samples",
     "steps_file":  "env-real-input-probe.txt",
     "input_mode":  "real",

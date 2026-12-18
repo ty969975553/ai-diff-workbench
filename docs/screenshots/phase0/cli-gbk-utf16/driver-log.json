@@ -1,6 +1,6 @@
 {
     "pid":  53912,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  0.66,
     "title":  "AI Code Review Workbench",
@@ -13,12 +13,12 @@
                   },
                   {
                       "step":  "shot:gbk-utf16",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\cli-gbk-utf16\\gbk-utf16.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\phase0\\cli-gbk-utf16\\gbk-utf16.png",
                       "t_ms":  3444
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\cli-gbk-utf16"
+    "out_dir":  "<repo>\\docs\\screenshots\\phase0\\cli-gbk-utf16"
 }

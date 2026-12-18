@@ -1,18 +1,18 @@
-2026-12-15T19:21:33.385885Z  INFO workbench: review-workbench starting: pid=30120 version=0.0.1 data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
-2026-12-15T19:21:33.386369Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data\logs\workbench.log
+2026-12-15T19:21:33.385885Z  INFO workbench: review-workbench starting: pid=30120 version=0.0.1 data_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
+2026-12-15T19:21:33.386369Z  INFO workbench: log file: %TEMP%\rw-p37-p6-agent-loop-e690f6ab\data\logs\workbench.log
 2026-12-15T19:21:33.392501Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
 2026-12-15T19:21:33.476017Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
 2026-12-15T19:21:33.691348Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
 2026-12-15T19:21:33.918245Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
 2026-12-15T19:21:33.957107Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
-2026-12-15T19:21:33.957324Z  INFO workbench: workbench initialized: mode=repo path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
+2026-12-15T19:21:33.957324Z  INFO workbench: workbench initialized: mode=repo path=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo data_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot
 2026-12-15T19:21:33.972664Z  INFO workbench: first frame rendered: elapsed_ms=586.8 scale_factor=1.00
-2026-12-15T19:21:34.024772Z  INFO workbench: service ready: data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
-2026-12-15T19:21:34.025036Z  INFO workbench: repo open started: gen=1 path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo
+2026-12-15T19:21:34.024772Z  INFO workbench: service ready: data_dir=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
+2026-12-15T19:21:34.025036Z  INFO workbench: repo open started: gen=1 path=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo
 2026-12-15T19:21:34.060365Z  INFO workbench: repo opened: project=repo changes=0 commits=2 head=main
 2026-12-15T19:21:38.625936Z  INFO workbench: repo sessions loaded: count=1
 2026-12-15T19:21:39.775271Z  INFO workbench: session open started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c
-2026-12-15T19:21:39.785710Z  INFO workbench: session opened: id=01a27b25-ec19-738b-a932-5cd5dda5df4c title="Agent 闭环验收" repo=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\repo versions=2
+2026-12-15T19:21:39.785710Z  INFO workbench: session opened: id=01a27b25-ec19-738b-a932-5cd5dda5df4c title="Agent 闭环验收" repo=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\repo versions=2
 2026-12-15T19:21:39.786020Z  INFO workbench: review snapshot load started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c epoch=2
 2026-12-15T19:21:39.786259Z  INFO workbench: session compare started: gen=2 session=01a27b25-ec19-738b-a932-5cd5dda5df4c comparison=Original ↔ 版本 A2
 2026-12-15T19:21:39.792559Z  INFO workbench: review snapshot loaded: session=01a27b25-ec19-738b-a932-5cd5dda5df4c annotations=2 relations=0
@@ -26,7 +26,7 @@
 2026-12-15T19:21:45.308606Z  INFO workbench: versions reloaded: session=01a27b25-ec19-738b-a932-5cd5dda5df4c count=3
 2026-12-15T19:21:45.308900Z  INFO workbench: export plan built: session=01a27b25-ec19-738b-a932-5cd5dda5df4c plan_id=1 source=A2 target=A3 tasks=2
 2026-12-15T19:21:50.039771Z  INFO workbench: export plan confirm started: gen=5 session=01a27b25-ec19-738b-a932-5cd5dda5df4c plan_id=1 source=A2 target=A3
-2026-12-15T19:21:50.059470Z  INFO workbench: export package done: session=01a27b25-ec19-738b-a932-5cd5dda5df4c kind=修改任务 package_id=pkg-01a27b27-68db-71d3-bdd2-e301e838b32d directory=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p6-agent-loop-e690f6ab\data\packages\pkg-01a27b27-68db-71d3-bdd2-e301e838b32d prompt_lines=178
+2026-12-15T19:21:50.059470Z  INFO workbench: export package done: session=01a27b25-ec19-738b-a932-5cd5dda5df4c kind=修改任务 package_id=pkg-01a27b27-68db-71d3-bdd2-e301e838b32d directory=%TEMP%\rw-p37-p6-agent-loop-e690f6ab\data\packages\pkg-01a27b27-68db-71d3-bdd2-e301e838b32d prompt_lines=178
 2026-12-15T19:21:55.993843Z ERROR gpui_platform_windows::clipboard: Failed to open clipboard: 拒绝访问。 (0x80070005)
 2026-12-15T19:21:55.997372Z  INFO workbench: export prompt copied: package_id=pkg-01a27b27-68db-71d3-bdd2-e301e838b32d
 2026-12-15T19:21:57.105870Z  INFO workbench: export dialog closed

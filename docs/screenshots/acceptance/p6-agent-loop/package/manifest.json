@@ -26,7 +26,7 @@
     "label": "A3",
     "snapshot_ref": "4f0149d5e833efc37350f7ae33d7aa870c9a1a72",
     "description": "导出 Review 包「修改任务」的占位目标版本（源版本 A2）",
-    "working_directory": "C:\\Users\\tengyang\\AppData\\Local\\Temp\\rw-p37-p6-agent-loop-e690f6ab\\data\\versions\\01a27b25-ec19-738b-a932-5cd5dda5df4c\\A3"
+    "working_directory": "%USERPROFILE%\\AppData\\Local\\Temp\\rw-p37-p6-agent-loop-e690f6ab\\data\\versions\\01a27b25-ec19-738b-a932-5cd5dda5df4c\\A3"
   },
   "constraints": {
     "only_target_version_modifiable": true,
@@ -36,7 +36,7 @@
     "preserve_code_style": true,
     "preserve_encoding_eol": true,
     "forbid_unrelated_changes": true,
-    "writable_directory": "C:\\Users\\tengyang\\AppData\\Local\\Temp\\rw-p37-p6-agent-loop-e690f6ab\\data\\versions\\01a27b25-ec19-738b-a932-5cd5dda5df4c\\A3",
+    "writable_directory": "%USERPROFILE%\\AppData\\Local\\Temp\\rw-p37-p6-agent-loop-e690f6ab\\data\\versions\\01a27b25-ec19-738b-a932-5cd5dda5df4c\\A3",
     "expected_result_path": "results/agent-result.json",
     "notes": [
       "只修改目标版本工作目录中与任务相关的文件，不得修改无关代码。",

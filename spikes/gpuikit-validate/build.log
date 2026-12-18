@@ -389,7 +389,7 @@
    Compiling gpui_platform_windows v0.3.0
    Compiling gpui_platform v0.3.0
    Compiling gpui-kit v1.0.0
-   Compiling gpuikit-validate v0.1.0 (E:\codex_ws\ai-diff-rs\spikes\gpuikit-validate)
+   Compiling gpuikit-validate v0.1.0 (<repo>\spikes\gpuikit-validate)
 warning: unused import: `WindowExt as _`
  --> src\main.rs:6:65
   |
@@ -410,7 +410,7 @@ error[E0599]: no method named `font_semibold` found for struct `gpui::Div` in th
 277 |                     .child(div().text_sm().font_semibold().child("Changed Files"))
     |                                            ^^^^^^^^^^^^^
     |
-   ::: C:\Users\tengyang\.cargo\registry\src\rsproxy.cn-e3de039b2554c837\gpui-base-1.0.0\src\styled.rs:194:18
+   ::: %USERPROFILE%\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\gpui-base-1.0.0\src\styled.rs:194:18
     |
 194 |     font_weight!(font_semibold, SEMIBOLD);
     |                  ------------- the method is available for `gpui::Div` here
@@ -432,7 +432,7 @@ error[E0599]: no method named `font_semibold` found for struct `gpui::Div` in th
 410 |                     .child(div().text_sm().font_semibold().child("Review Panel")),
     |                                            ^^^^^^^^^^^^^
     |
-   ::: C:\Users\tengyang\.cargo\registry\src\rsproxy.cn-e3de039b2554c837\gpui-base-1.0.0\src\styled.rs:194:18
+   ::: %USERPROFILE%\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\gpui-base-1.0.0\src\styled.rs:194:18
     |
 194 |     font_weight!(font_semibold, SEMIBOLD);
     |                  ------------- the method is available for `gpui::Div` here
@@ -470,7 +470,7 @@ error[E0599]: no method named `font_semibold` found for struct `gpui::Div` in th
 430 | ...                   .child(div().text_sm().font_semibold().child("AI 批注"))
     |                                              ^^^^^^^^^^^^^
     |
-   ::: C:\Users\tengyang\.cargo\registry\src\rsproxy.cn-e3de039b2554c837\gpui-base-1.0.0\src\styled.rs:194:18
+   ::: %USERPROFILE%\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\gpui-base-1.0.0\src\styled.rs:194:18
     |
 194 |     font_weight!(font_semibold, SEMIBOLD);
     |                  ------------- the method is available for `gpui::Div` here
@@ -492,7 +492,7 @@ error[E0599]: no method named `font_semibold` found for struct `gpui::Div` in th
 467 | ...                   .child(div().text_xs().font_semibold().child("批注内容（多行输入）"))
     |                                              ^^^^^^^^^^^^^
     |
-   ::: C:\Users\tengyang\.cargo\registry\src\rsproxy.cn-e3de039b2554c837\gpui-base-1.0.0\src\styled.rs:194:18
+   ::: %USERPROFILE%\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\gpui-base-1.0.0\src\styled.rs:194:18
     |
 194 |     font_weight!(font_semibold, SEMIBOLD);
     |                  ------------- the method is available for `gpui::Div` here
@@ -514,7 +514,7 @@ error[E0599]: no method named `font_semibold` found for struct `gpui::Div` in th
 548 |                     .child(div().text_base().font_semibold().child("AI Code Review Workbench"))
     |                                              ^^^^^^^^^^^^^
     |
-   ::: C:\Users\tengyang\.cargo\registry\src\rsproxy.cn-e3de039b2554c837\gpui-base-1.0.0\src\styled.rs:194:18
+   ::: %USERPROFILE%\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\gpui-base-1.0.0\src\styled.rs:194:18
     |
 194 |     font_weight!(font_semibold, SEMIBOLD);
     |                  ------------- the method is available for `gpui::Div` here

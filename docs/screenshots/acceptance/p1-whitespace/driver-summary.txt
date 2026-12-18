@@ -1,6 +1,6 @@
 {
     "pid":  35268,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  1.11,
     "title":  "AI Code Review Workbench",
@@ -13,7 +13,7 @@
                   },
                   {
                       "step":  "shot:default",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-whitespace\\default.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-whitespace\\default.png",
                       "t_ms":  4410
                   },
                   {
@@ -28,7 +28,7 @@
                   },
                   {
                       "step":  "shot:whitespace-toggle-hovered",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-whitespace\\whitespace-toggle-hovered.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-whitespace\\whitespace-toggle-hovered.png",
                       "t_ms":  5253
                   },
                   {
@@ -43,7 +43,7 @@
                   },
                   {
                       "step":  "shot:whitespace-shown",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-whitespace\\whitespace-shown.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-whitespace\\whitespace-shown.png",
                       "t_ms":  5971
                   },
                   {
@@ -63,14 +63,14 @@
                   },
                   {
                       "step":  "shot:ignore-whitespace",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-whitespace\\ignore-whitespace.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-whitespace\\ignore-whitespace.png",
                       "t_ms":  7737
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-whitespace"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p1-whitespace"
 }
 
 driver_exit=0

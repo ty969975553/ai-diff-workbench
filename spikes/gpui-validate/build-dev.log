@@ -262,14 +262,14 @@
    Compiling accesskit_windows v0.34.0
    Compiling gpui_platform_windows v0.3.0
    Compiling gpui_platform v0.3.0
-   Compiling gpui-validate v0.1.0 (E:\codex_ws\ai-diff-rs\spikes\gpui-validate)
+   Compiling gpui-validate v0.1.0 (<repo>\spikes\gpui-validate)
 error[E0599]: no method named `is_zero` found for struct `gpui::Pixels` in the current scope
     --> src\main.rs:482:16
      |
  482 |         if !dx.is_zero() {
      |                ^^^^^^^ method not found in `gpui::Pixels`
      |
-    ::: C:\Users\tengyang\.cargo\registry\src\rsproxy.cn-e3de039b2554c837\gpui-0.3.0\src\geometry.rs:3997:8
+    ::: %USERPROFILE%\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\gpui-0.3.0\src\geometry.rs:3997:8
      |
 3997 |     fn is_zero(&self) -> bool;
      |        ------- the method is available for `gpui::Pixels` here

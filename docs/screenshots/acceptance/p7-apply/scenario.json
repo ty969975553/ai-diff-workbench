@@ -1,7 +1,7 @@
 {
     "name":  "p7-apply",
     "timestamp":  "2026-12-16T03:25:57",
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "args":  "repo + --data-dir (fresh temp; per-run step files steps-*.txt)",
     "input_mode":  "posted (locked desktop; click/drag/wheel/postchar/postkey/step files)",
     "mapped_steps":  [

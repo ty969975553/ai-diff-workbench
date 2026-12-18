@@ -1,6 +1,6 @@
 {
     "pid":  16848,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  1.07,
     "title":  "AI Code Review Workbench",
@@ -33,7 +33,7 @@
                   },
                   {
                       "step":  "shot:15-before-new-round",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\15-before-new-round.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p4-annotations-stale\\15-before-new-round.png",
                       "t_ms":  10320
                   },
                   {
@@ -48,7 +48,7 @@
                   },
                   {
                       "step":  "shot:16-stale-relocation",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\16-stale-relocation.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p4-annotations-stale\\16-stale-relocation.png",
                       "t_ms":  15148
                   },
                   {
@@ -63,12 +63,12 @@
                   },
                   {
                       "step":  "shot:17-stale-detail",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale\\17-stale-detail.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p4-annotations-stale\\17-stale-detail.png",
                       "t_ms":  16346
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p4-annotations-stale"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p4-annotations-stale"
 }

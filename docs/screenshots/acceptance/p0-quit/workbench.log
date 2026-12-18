@@ -1,13 +1,13 @@
-2026-12-15T17:37:15.651333Z  INFO workbench: review-workbench starting: pid=50648 version=0.0.1 data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p0-quit-a7ea2f0f\data human=tengyang
-2026-12-15T17:37:15.654856Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\Temp\rw-accept-p0-quit-a7ea2f0f\data\logs\workbench.log
+2026-12-15T17:37:15.651333Z  INFO workbench: review-workbench starting: pid=50648 version=0.0.1 data_dir=%TEMP%\rw-accept-p0-quit-a7ea2f0f\data human=user
+2026-12-15T17:37:15.654856Z  INFO workbench: log file: %TEMP%\rw-accept-p0-quit-a7ea2f0f\data\logs\workbench.log
 2026-12-15T17:37:15.659172Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
 2026-12-15T17:37:15.731955Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
 2026-12-15T17:37:15.955929Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
 2026-12-15T17:37:16.201781Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
 2026-12-15T17:37:16.243158Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
-2026-12-15T17:37:16.243362Z  INFO workbench: workbench initialized: mode=builtin-samples data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p0-quit-a7ea2f0f\data human=tengyang
+2026-12-15T17:37:16.243362Z  INFO workbench: workbench initialized: mode=builtin-samples data_dir=%TEMP%\rw-accept-p0-quit-a7ea2f0f\data human=user
 2026-12-15T17:37:16.243523Z  INFO workbench: compare started: gen=1 left=sample:original.rs right=sample:modified.rs
 2026-12-15T17:37:16.251388Z  INFO workbench: first frame rendered: elapsed_ms=600.1 scale_factor=1.00
-2026-12-15T17:37:16.317710Z  INFO workbench: service ready: data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-accept-p0-quit-a7ea2f0f\data human=tengyang recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
+2026-12-15T17:37:16.317710Z  INFO workbench: service ready: data_dir=%TEMP%\rw-accept-p0-quit-a7ea2f0f\data human=user recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
 2026-12-15T17:37:16.996337Z  INFO workbench: diff loaded: path=modified.rs left=original.rs right=modified.rs status=Modified binary=false stats="+106 -0 ~75 · 85 Hunk" left_meta="UTF-8 LF" right_meta="UTF-8 LF" eol_note=false
 2026-12-15T17:37:19.688847Z  INFO workbench: quit requested

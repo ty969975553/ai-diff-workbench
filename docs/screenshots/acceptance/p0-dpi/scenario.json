@@ -1,7 +1,7 @@
 {
     "name":  "p0-dpi",
     "timestamp":  "2026-12-16T01:36:57",
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "args":  "--samples",
     "steps_file":  "p0-dpi.txt",
     "input_mode":  "posted",

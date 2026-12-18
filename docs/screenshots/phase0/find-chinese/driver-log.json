@@ -1,6 +1,6 @@
 {
     "pid":  54036,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  0.67,
     "title":  "AI Code Review Workbench",
@@ -53,7 +53,7 @@
                   },
                   {
                       "step":  "shot:find-chinese",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\find-chinese\\find-chinese.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\phase0\\find-chinese\\find-chinese.png",
                       "t_ms":  5583
                   },
                   {
@@ -68,7 +68,7 @@
                   },
                   {
                       "step":  "shot:find-previous",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\find-chinese\\find-previous.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\phase0\\find-chinese\\find-previous.png",
                       "t_ms":  6113
                   },
                   {
@@ -83,12 +83,12 @@
                   },
                   {
                       "step":  "shot:find-closed",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\find-chinese\\find-closed.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\phase0\\find-chinese\\find-closed.png",
                       "t_ms":  6631
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\find-chinese"
+    "out_dir":  "<repo>\\docs\\screenshots\\phase0\\find-chinese"
 }

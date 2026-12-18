@@ -1,6 +1,6 @@
 {
     "pid":  52784,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  0.67,
     "title":  "AI Code Review Workbench",
@@ -13,7 +13,7 @@
                   },
                   {
                       "step":  "shot:01-start",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\independent-scroll\\01-start.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\phase0\\independent-scroll\\01-start.png",
                       "t_ms":  3473
                   },
                   {
@@ -28,7 +28,7 @@
                   },
                   {
                       "step":  "shot:02-left-scrolled",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\independent-scroll\\02-left-scrolled.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\phase0\\independent-scroll\\02-left-scrolled.png",
                       "t_ms":  4486
                   },
                   {
@@ -43,12 +43,12 @@
                   },
                   {
                       "step":  "shot:03-right-scrolled",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\independent-scroll\\03-right-scrolled.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\phase0\\independent-scroll\\03-right-scrolled.png",
                       "t_ms":  5520
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\phase0\\independent-scroll"
+    "out_dir":  "<repo>\\docs\\screenshots\\phase0\\independent-scroll"
 }

@@ -4,8 +4,8 @@
 > 机器：Windows 11 Enterprise x64，i7-10700（16 线程），32 GB RAM，2560×1440 主屏（96 DPI，scale_factor = 1.0）
 > 工具链：rustc/cargo 1.100.1 stable x86_64-pc-windows-msvc；Visual Studio Community 2026 (v18) MSVC；Windows SDK 10.0.18362.0（唯一带 x64 `fxc.exe`/`rc.exe` 的 SDK）
 > 依赖来源：rsproxy.cn sparse mirror（`~/.cargo/config.toml`）
-> Spike：`e:\codex_ws\ai-diff-rs\spikes\gpui-validate`（独立 cargo 项目，`[workspace]` 空表，单文件 `src/main.rs` 1455 行）
-> 报告文件：`e:\codex_ws\ai-diff-rs\docs\research\01-gpui-windows.md`
+> Spike：`<repo>\spikes\gpui-validate`（独立 cargo 项目，`[workspace]` 空表，单文件 `src/main.rs` 1455 行）
+> 报告文件：`<repo>\docs\research\01-gpui-windows.md`
 
 ---
 
@@ -33,7 +33,7 @@
 
 ### 1.1 Spike Cargo.toml（实际文件）
 
-`e:\codex_ws\ai-diff-rs\spikes\gpui-validate\Cargo.toml`：
+`<repo>\spikes\gpui-validate\Cargo.toml`：
 
 ```toml
 [package]
@@ -54,7 +54,7 @@ opt-level = 1
 opt-level = 2
 ```
 
-说明：`gpui-kit 1.0.0` 的 workspace 依赖（`e:\codex_ws\_upstream\gpui-kit\Cargo.toml` 第 62-63 行）写的是：
+说明：`gpui-kit 1.0.0` 的 workspace 依赖（`<upstream>\gpui-kit\Cargo.toml` 第 62-63 行）写的是：
 
 ```toml
 gpui = { version = "=0.3.0" }
@@ -73,7 +73,7 @@ gpui_platform = { package = "gpui_platform", version = "=0.3.0", default-feature
 
 ## 2. 上游源码审读（gpui / gpui_platform 0.3.0）
 
-crate 源码位于 `C:\Users\tengyang\.cargo\registry\src\rsproxy.cn-e3de039b2554c837\`。以下 `file:line` 均为实际读取位置。
+crate 源码位于 `%USERPROFILE%\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\`。以下 `file:line` 均为实际读取位置。
 
 ### 2.1 0.3.0 的架构拆分（和许多旧文档/旧示例不同）
 
@@ -157,7 +157,7 @@ const SHADER_STAGES: [(&str, &str); 2] = [("vertex", "vs"), ("fragment", "ps")];
 | `gpui_platform` | 0.3.0 | Apache-2.0 |
 | `gpui_platform_windows` | 0.3.0 | Apache-2.0 |
 | `gpui_renderer_d3d11` | 0.3.0 | Apache-2.0 |
-| `gpui-kit` / `gpui-base` / `gpui-component` | 1.0.0 | Apache-2.0（`e:\codex_ws\_upstream\gpui-kit\LICENSE-APACHE`，Copyright 2024-2026 Longbridge） |
+| `gpui-kit` / `gpui-base` / `gpui-component` | 1.0.0 | Apache-2.0（`<upstream>\gpui-kit\LICENSE-APACHE`，Copyright 2024-2026 Longbridge） |
 
 均为 Apache-2.0：可商用、可修改、可再分发，需保留 NOTICE/LICENSE 与变更声明；无 copyleft 传染。
 
@@ -171,7 +171,7 @@ const SHADER_STAGES: [(&str, &str); 2] = [("vertex", "vs"), ("fragment", "ps")];
 
 ## 3. Spike 设计与实现（逐项对照需求）
 
-源码：`e:\codex_ws\ai-diff-rs\spikes\gpui-validate\src\main.rs`（1455 行，单文件）。命令行：
+源码：`<repo>\spikes\gpui-validate\src\main.rs`（1455 行，单文件）。命令行：
 
 ```
 gpui-validate [--selftest] [--stress] [--scroll-row N] [--hscroll PX]
@@ -739,7 +739,7 @@ cx.open_window(WindowOptions { titlebar: Some(...), window_bounds: Some(...), ..
 
 ### 7.1 版本与结构
 
-- `e:\codex_ws\_upstream\gpui-kit` @ `a7abe7b`，包版本 1.0.0，Apache-2.0（Longbridge）；`crates/kit` 聚合 `gpui-base`（无样式行为/基础设施）+ `gpui-component`（75+ 样式组件）+ `gpui-kit-assets`。
+- `<upstream>\gpui-kit` @ `a7abe7b`，包版本 1.0.0，Apache-2.0（Longbridge）；`crates/kit` 聚合 `gpui-base`（无样式行为/基础设施）+ `gpui-component`（75+ 样式组件）+ `gpui-kit-assets`。
 - `crates/kit/Cargo.toml` 的 `[features] default = ["gpui-pre", "component", "assets", "x11", "web-threads"]`；`gpui-pre` 即官方 `gpui 0.3.0` + `gpui_platform 0.3.0`（features `font-kit, wayland, runtime_shaders`）。也支持 `gpui-fast` 引擎（另一套 `gpui-fast 0.1.23` crate）通过关闭默认 features + 打开 `gpui-fast` 切换；本项目若只用官方 GPUI 应保持默认。
 - `x11` / `web-threads` 在 Windows 上是空操作（只映射到 `gpui_platform?/x11`、`gpui_platform?/multithreaded`）。语法高亮可选 `syntect` / `tree-sitter` feature（`crates/component/Cargo.toml`）。
 
@@ -764,8 +764,8 @@ cx.open_window(WindowOptions { titlebar: Some(...), window_bounds: Some(...), ..
 
 ### 7.3 参考项目对照（仅 Cargo.toml/源码读取）
 
-- **Lenz**（`e:\codex_ws\_upstream\lenz`）：使用 **git 依赖** `gpui = { git = "https://github.com/zed-industries/zed", tag = "v1.29.2" }` + `gpui_platform`（同 tag），不是 crates.io 0.3.0；且自带 `crates/gpui`（scroll/tree 等封装）与 `vendor/gpui_linux`。其 UI 代码与 API 用法不能直接搬到 crates.io 0.3.0，需要按版本适配；参考其双栏 Diff 交互与组件划分即可（另有 investigator 负责 Lenz 细节）。
-- **diffie-rs**（`e:\codex_ws\_upstream\diffie-rs`）：依赖 `gpui-kit = "=0.9.1"`（较老 GPUI API）+ `[patch.crates-io]` 指向作者 fork 分支 `sassman/gpui-kit#diff-conflict-resolv2`，`features = ["syntect"]`，`profile.dev` 同样设置 `opt-level = 1` 与依赖 opt-level 2。其 diff/annotation UI 代码基于 gpui-kit 0.9.x（GPUI 快照不同），迁移到 gpui-kit 1.0.0 + gpui 0.3.0 需要 API 适配，不能直接粘贴。
+- **Lenz**（`<upstream>\lenz`）：使用 **git 依赖** `gpui = { git = "https://github.com/zed-industries/zed", tag = "v1.29.2" }` + `gpui_platform`（同 tag），不是 crates.io 0.3.0；且自带 `crates/gpui`（scroll/tree 等封装）与 `vendor/gpui_linux`。其 UI 代码与 API 用法不能直接搬到 crates.io 0.3.0，需要按版本适配；参考其双栏 Diff 交互与组件划分即可（另有 investigator 负责 Lenz 细节）。
+- **diffie-rs**（`<upstream>\diffie-rs`）：依赖 `gpui-kit = "=0.9.1"`（较老 GPUI API）+ `[patch.crates-io]` 指向作者 fork 分支 `sassman/gpui-kit#diff-conflict-resolv2`，`features = ["syntect"]`，`profile.dev` 同样设置 `opt-level = 1` 与依赖 opt-level 2。其 diff/annotation UI 代码基于 gpui-kit 0.9.x（GPUI 快照不同），迁移到 gpui-kit 1.0.0 + gpui 0.3.0 需要 API 适配，不能直接粘贴。
 - **imara-diff / similar**：本 spike 未触及（由其他 investigator 验证）；gpui-kit Diff 源码使用 `similar` 做 word/char inline diff，与 spec 技术栈一致。
 
 ---
@@ -794,7 +794,7 @@ cx.open_window(WindowOptions { titlebar: Some(...), window_bounds: Some(...), ..
 
 产物（绝对路径）：
 
-- Spike 项目：`e:\codex_ws\ai-diff-rs\spikes\gpui-validate\`
+- Spike 项目：`<repo>\spikes\gpui-validate\`
   - `Cargo.toml`、`Cargo.lock`、`src\main.rs`
   - `target\debug\gpui-validate.exe`
   - `shot-default.png` + `shot-default.stdout.txt` / `.stderr.txt`（debug）
@@ -803,28 +803,28 @@ cx.open_window(WindowOptions { titlebar: Some(...), window_bounds: Some(...), ..
   - `selftest.log`（初版、含已知水平重映射 FAIL）、`selftest2.log`、`selftest3.log`、`selftest4.log`、`selftest5.log`（debug 最终全 PASS）、`selftest-release.log`
   - `stress-debug.log`、`stress-release.log`、`build-dev.log`、`build-dev2.log`、`build-release.log`
   - `gpui-ce-index.jsonl`（gpui-ce 元数据原始索引）
-- 本报告：`e:\codex_ws\ai-diff-rs\docs\research\01-gpui-windows.md`
-- 截图辅助工具：`e:\codex_ws\ai-diff-rs\tools\capture-window.ps1`
+- 本报告：`<repo>\docs\research\01-gpui-windows.md`
+- 截图辅助工具：`<repo>\tools\capture-window.ps1`
 
 复现：
 
 ```powershell
 # 构建（debug）
-cd e:\codex_ws\ai-diff-rs\spikes\gpui-validate
+cd <repo>\spikes\gpui-validate
 cargo build                       # 首次 ~10-11 分钟（rsproxy 本地缓存后可增量）
 # 截图（默认）
-powershell -NoProfile -ExecutionPolicy Bypass -File e:\codex_ws\ai-diff-rs\tools\capture-window.ps1 `
-  -Exe e:\codex_ws\ai-diff-rs\spikes\gpui-validate\target\debug\gpui-validate.exe `
-  -Out e:\codex_ws\ai-diff-rs\spikes\gpui-validate\shot-default.png -WaitSeconds 60 `
-  -WorkingDirectory e:\codex_ws\ai-diff-rs\spikes\gpui-validate
+powershell -NoProfile -ExecutionPolicy Bypass -File <repo>\tools\capture-window.ps1 `
+  -Exe <repo>\spikes\gpui-validate\target\debug\gpui-validate.exe `
+  -Out <repo>\spikes\gpui-validate\shot-default.png -WaitSeconds 60 `
+  -WorkingDirectory <repo>\spikes\gpui-validate
 # 长行 + 横向偏移截图
-powershell -NoProfile -ExecutionPolicy Bypass -File e:\codex_ws\ai-diff-rs\tools\capture-window.ps1 `
-  -Exe e:\codex_ws\ai-diff-rs\spikes\gpui-validate\target\debug\gpui-validate.exe `
-  -Out e:\codex_ws\ai-diff-rs\spikes\gpui-validate\shot-longline.png -WaitSeconds 60 `
+powershell -NoProfile -ExecutionPolicy Bypass -File <repo>\tools\capture-window.ps1 `
+  -Exe <repo>\spikes\gpui-validate\target\debug\gpui-validate.exe `
+  -Out <repo>\spikes\gpui-validate\shot-longline.png -WaitSeconds 60 `
   -Arguments "--scroll-row 4990 --hscroll 9000" `
-  -WorkingDirectory e:\codex_ws\ai-diff-rs\spikes\gpui-validate
+  -WorkingDirectory <repo>\spikes\gpui-validate
 # 自测（事件注入 + 断言 + 自动退出）
-cd e:\codex_ws\ai-diff-rs\spikes\gpui-validate
+cd <repo>\spikes\gpui-validate
 .\target\debug\gpui-validate.exe --selftest > selftest.log 2>&1
 # 滚动压力（5 s 后自动退出）
 .\target\debug\gpui-validate.exe --stress > stress-debug.log 2>&1

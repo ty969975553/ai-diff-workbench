@@ -1,6 +1,6 @@
 {
     "pid":  22140,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  0.87,
     "title":  "AI Code Review Workbench",
@@ -43,7 +43,7 @@
                   },
                   {
                       "step":  "shot:15-apply-preview-approved",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\15-apply-preview-approved.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\15-apply-preview-approved.png",
                       "t_ms":  13568
                   },
                   {
@@ -58,7 +58,7 @@
                   },
                   {
                       "step":  "shot:16-apply-result-entire",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\16-apply-result-entire.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\16-apply-result-entire.png",
                       "t_ms":  16879
                   },
                   {
@@ -70,7 +70,7 @@
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p7-apply"
 }
 
 driver_exit=0

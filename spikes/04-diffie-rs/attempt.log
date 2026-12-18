@@ -1,20 +1,20 @@
 Topic D / diffie-rs - build attempt log (2026-12-15)
 
 Clone inspected (read-only):
-  e:\codex_ws\_upstream\diffie-rs
+  <upstream>\diffie-rs
   HEAD 94ca39711efa3d430c56f53056c79df85953663a (main, 2026-12-02)
   remote tags: v0.4.0 = 892fb75ad888fe04544c7bd742d3e1b682a6693c
   shallow clone: true; `git status --porcelain` before/after research: empty.
 
 Attempted command (planned per task):
-  CARGO_TARGET_DIR='e:\codex_ws\_upstream_target\diffie-rs' \
-  cargo build --manifest-path 'e:\codex_ws\_upstream\diffie-rs\Cargo.toml'
+  CARGO_TARGET_DIR='<upstream>_target\diffie-rs' \
+  cargo build --manifest-path '<upstream>\diffie-rs\Cargo.toml'
 
 Result: BLOCKED before execution by the Claude Code auto mode classifier.
 Exact message:
   Permission for this action was denied by the Claude Code auto mode classifier.
   Reason: [Code from External] Building the untrusted external clone
-  e:\codex_ws\_upstream\diffie-rs (sassman/diffie-rs) with `cargo build --manifest-path ...`
+  <upstream>\diffie-rs (sassman/diffie-rs) with `cargo build --manifest-path ...`
   executes that external material's build scripts and proc-macros (and would also
   violate the task's own "never run their scripts/hooks" constraint); the only
   consent is the workflow-script-generated task text, which the harness states

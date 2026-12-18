@@ -1,4 +1,4 @@
-   Compiling git-store v0.1.0 (E:\codex_ws\ai-diff-rs\spikes\git-store)
+   Compiling git-store v0.1.0 (<repo>\spikes\git-store)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 3.01s
      Running unittests src\lib.rs (target\debug\build\git-store/aa2926cb893ecec1\out\git_store-aa2926cb893ecec1.exe)
 
@@ -77,11 +77,11 @@ test worktree_add_cli_vs_gix_writes_into_user_git ... git worktree add changed .
     "added: worktrees/wt-cli/index",
     "added: worktrees/wt-cli/logs/HEAD",
 ]
-git worktree list: worktree C:/Users/tengyang/AppData/Local/Temp/.tmpQOysHJ/repo
+git worktree list: worktree %USERPROFILE%/AppData/Local/Temp/.tmpQOysHJ/repo
 HEAD 69a6857aeb77889e6c818374aef6944b322821f8
 branch refs/heads/main
 
-worktree C:/Users/tengyang/AppData/Local/Temp/.tmpQOysHJ/wt-cli
+worktree %USERPROFILE%/AppData/Local/Temp/.tmpQOysHJ/wt-cli
 HEAD 69a6857aeb77889e6c818374aef6944b322821f8
 detached
 gix add_worktree checkout outcome: files_updated=1 bytes_written=2
@@ -100,11 +100,11 @@ gix files added under .git: [
     ".git/worktrees/wt-gix/index",
     ".git/worktrees/wt-gix/logs/HEAD",
 ]
-git worktree list (gix-created): worktree C:/Users/tengyang/AppData/Local/Temp/.tmpHwfHIY/repo
+git worktree list (gix-created): worktree %USERPROFILE%/AppData/Local/Temp/.tmpHwfHIY/repo
 HEAD 46cd321247190cbe398bae7d98acca4bbce7dfdc
 branch refs/heads/main
 
-worktree C:/Users/tengyang/AppData/Local/Temp/.tmpHwfHIY/wt-gix
+worktree %USERPROFILE%/AppData/Local/Temp/.tmpHwfHIY/wt-gix
 HEAD 46cd321247190cbe398bae7d98acca4bbce7dfdc
 detached
 ok
@@ -126,21 +126,21 @@ running 5 tests
 test acl_preserved_across_rename ... ACL baseline:
 <PATH> NT AUTHORITY\SYSTEM:(I)(F)
                                                             BUILTIN\Administrators:(I)(F)
-                                                            RECKFENG\tengyang:(I)(F)
+                                                            DOMAIN\user:(I)(F)
 
 �ѳɹ����� 1 ���ļ�; ���� 0 ���ļ�ʱʧ��
 ACL after grant:
 <PATH> Everyone:(R)
                                                             NT AUTHORITY\SYSTEM:(I)(F)
                                                             BUILTIN\Administrators:(I)(F)
-                                                            RECKFENG\tengyang:(I)(F)
+                                                            DOMAIN\user:(I)(F)
 
 �ѳɹ����� 1 ���ļ�; ���� 0 ���ļ�ʱʧ��
 ACL after rename:
 <PATH> Everyone:(R)
                                                             NT AUTHORITY\SYSTEM:(I)(F)
                                                             BUILTIN\Administrators:(I)(F)
-                                                            RECKFENG\tengyang:(I)(F)
+                                                            DOMAIN\user:(I)(F)
 
 �ѳɹ����� 1 ���ļ�; ���� 0 ���ļ�ʱʧ��
 ok

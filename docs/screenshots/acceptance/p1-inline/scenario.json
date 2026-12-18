@@ -1,7 +1,7 @@
 {
     "name":  "p1-inline",
     "timestamp":  "2026-12-16T01:38:06",
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "args":  "\"{FIXDIR}\\inline-before.txt\" \"{FIXDIR}\\inline-after.txt\"",
     "steps_file":  "p1-inline.txt",
     "input_mode":  "posted",

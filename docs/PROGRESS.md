@@ -9,13 +9,13 @@
 
 - **Windows 资源管理器集成**（设置 `Ctrl+,` →「系统集成」）：一键注册 / 移除当前用户 HKCU 右键菜单（无需管理员）：文件右键「用 AI Code Review Workbench 阅读」（`--read "%1"`）与「查看 Blame」（`--blame "%1"`）；目录右键 / 目录空白处右键「在 AI Code Review Workbench 中打开仓库」（`"%1"` / `"%V"`）；同时注册 `Applications\review-workbench.exe` 打开方式与图标。Windows 11 在「显示更多选项」/ `Shift+F10` 经典菜单可见；移动 exe 后可在设置里重新注册。RustyFiles 等文件管理器可复用系统 Shell 菜单或配置外部命令 `review-workbench.exe --read "%1"` / `--blame "%1"`。
 - **外部打开命令行**：新增 `--read <file>` / `--blame <file>`（及 `=` 形式）：向上发现文件所在 Git 仓库，仓库打开后把绝对路径换算为 `/` 分隔相对路径并在「文件」标签页打开阅读 / Blame 视图（自动展开祖先目录与定位树游标）；`--read` 对不在 Git 仓库内的文件回退为单文件比较（与空文档），`--blame` 给出明确提示。`--help`、README 已更新；新增 CLI 解析单元测试与注册表计划单测。
-- **release 体积优化**：`[profile.release]` 调整为 `lto = "fat"`、`codegen-units = 1`、`debug = false`、`strip = "symbols"`、`panic = "abort"`；release exe **49,398,784 → 29,312,512 字节（约 47.1 → 28.0 MiB，-40.7%）**，PDB 152.5 MB → 4.7 MB；PE `.text` 35.8 MB → 23.8 MB、`.rdata` 11.7 MB → 4.9 MB、`.pdata` 1.45 MB → 0.29 MB。版本信息（0.1.0 / kkteam-tengyang）保持不变。代价是 clean release 构建约 12–14 分钟（`Cargo.toml` 注释说明如何切回 thin LTO）。
+- **release 体积优化**：`[profile.release]` 调整为 `lto = "fat"`、`codegen-units = 1`、`debug = false`、`strip = "symbols"`、`panic = "abort"`；release exe **49,398,784 → 29,312,512 字节（约 47.1 → 28.0 MiB，-40.7%）**，PDB 152.5 MB → 4.7 MB；PE `.text` 35.8 MB → 23.8 MB、`.rdata` 11.7 MB → 4.9 MB、`.pdata` 1.45 MB → 0.29 MB。版本信息（0.1.0 / tengyang）保持不变。代价是 clean release 构建约 12–14 分钟（`Cargo.toml` 注释说明如何切回 thin LTO）。
 - **验证**：release 实测 `--read` / `--blame` 打开 `crates/app/src/repo_files.rs` 正确进入阅读 / Blame 视图、树定位、Blame 加载；设置页点击「注册右键菜单」后 `reg query` 确认命令路径正确并更新状态为「已注册」，点击「移除」后注册表键清理干净；`tools/check.ps1` 全套门禁 PASS。
 - **右键启动体验（去掉慢与闪黑框）**：注册表动词直接调用 `review-workbench.exe`（不经 cmd）；闪黑框实际来自 `app_env` 在窗口出现前同步执行 `git config --get user.name`（子进程未设置 `CREATE_NO_WINDOW`）以及此前 demo/reg 子进程的同类问题。现在 `startup_config` 不再启动外部进程（先用 `USERNAME` 快速回退），Git 身份解析延迟到服务启动后台线程（隐藏控制台窗口），`git_user_name` / `demo_seed` git / `reg.exe` 统一使用 `hide_console_window`；窗口先出现，后台解析完成后更新为真实 `user.name` 并写入 `service ready` 日志。
 
 ### 阶段一体验迭代 · Blame 提速与提交右键菜单（`5bfee57`）
 
-- **Blame 加载慢的根因与修复**：大仓库（`e:\code\2570`，21285 文件）上 `git blame -M --porcelain` 本身仅 0.35 s，但 `blame_file` 为输出里每个不同提交调用 gix `find_commit` + `shorten_or_id`，126 个提交累计约 3.0 s（总计 3.37 s）。改为短 ID 直接取提交 SHA 前 7 位（完整 40 位 ID 仍随 `BlameLine` 返回用于右键操作），`blame_file` 降至 0.31 s；应用内 `premake5.lua`（310 行）从开始加载到完成 424 ms（此前超过 2.5 s 仍未完成）。
+- **Blame 加载慢的根因与修复**：大仓库（`<repo>`，21285 文件）上 `git blame -M --porcelain` 本身仅 0.35 s，但 `blame_file` 为输出里每个不同提交调用 gix `find_commit` + `shorten_or_id`，126 个提交累计约 3.0 s（总计 3.37 s）。改为短 ID 直接取提交 SHA 前 7 位（完整 40 位 ID 仍随 `BlameLine` 返回用于右键操作），`blame_file` 降至 0.31 s；应用内 `premake5.lua`（310 行）从开始加载到完成 424 ms（此前超过 2.5 s 仍未完成）。
 - **逐文件 Blame 缓存**：`Workbench::blame_cache` 为有界 LRU（上限 20 个文件，`BLAME_CACHE_CAPACITY`，命中或写入都会刷新最近使用顺序，超出淘汰最久未用的文件），缓存 `Arc<Vec<BlameRow>>`，切回已看过文件或反复切换 Blame 即时显示；`F5` / 打开新仓库时清空。
 - **Blame 提交右键菜单**：Blame 列右键（未提交行除外）弹出菜单——「查看提交记录与变更（历史）」经新 `GitRepo::commit_info` / `RepoHandle::commit_info` 读取真实提交元数据（父提交、作者邮箱等）后切到「历史」标签并选中该提交（显示提交详情与变更文件列表）；「查看本文件在该提交中的 Diff」使用 `pending_commit_file` 直接加载当前文件在该提交相对父提交的变更；「复制完整提交 ID」。`Esc` / 点击空白处关闭菜单并把焦点还给阅读视图。
 - **测试/验证**：`blame` 测试固定 7 位短 ID；`history` 与 `readonly` 测试覆盖 `commit_info` 不写仓库；`blame_rows` 测试覆盖完整 `commit_id`；`tools/check.ps1` 全 PASS；release 实测大仓库 Blame 渲染、菜单三项操作（历史选中提交 / commit-file Diff / 复制 ID 状态）与 `Esc` 关闭菜单。
@@ -30,7 +30,7 @@
 - **阅读视图**：右侧细滚动指示条；标题栏「复制路径」按钮与命令面板入口；每文件记忆上次视口顶部行，切回 / 重新打开恢复位置；静默重载（F5 / 主题）恢复顶部行且不覆盖状态提示；`↑` / `↓`、`PageUp` / `PageDown`、`Space` / `Shift+Space`、`Home` / `End` 键盘滚动；`Ctrl+F` 输入即实时高亮全部命中并跳到首个命中、状态栏显示 `当前/总数`（`0009b5f`、`3543dba`）。
 - **复核与收尾**（`fcd2365`、`baeb1ce`、`b998bca`、`43890e8`、`b1f02ce` 等）：三轮独立只读复核发现并修复——显式记录延后重载的 Diff 目标且取消在途任务，避免 F5 后旧结果覆盖状态或丢失重载目标；离开「文件」标签页的直接切换（历史 / 提交 / 比较范围）也会重载过期 Diff；静默刷新取代在途任务时按精确任务标签复位；「仅改动」刷新只为新增变更文件展开祖先目录，保留手动折叠；滚动指示条按实际像素偏移计算且延迟滚动后补一帧；筛选 / 快速打开重置文件树滚动、点击当前「文件」标签不重置游标；查找栏预填上次查询；`F1` 可再次按下关闭帮助；`F1` 帮助新增文件树 / 阅读视图键位表；`Ctrl+Shift+P` 与阅读视图新增「复制当前阅读文件路径」命令。
 - **截图**：[快速打开（模糊匹配）](screenshots/framework-stage1/quick-open-fuzzy.png)、[快速打开后回到文件树并定位](screenshots/framework-stage1/quick-open-tree-sync.png)、[阅读视图实时查找](screenshots/framework-stage1/reader-live-find.png)。
-- **验证**：release 实测 F5 阅读视图保持文件与滚动位置；浅色主题切换后返回阅读视图语法配色刷新；大字库（21285 文件，`e:\code\2570`）文件树与模糊搜索正常；`tools/check.ps1` 全部 PASS（fmt、clippy、test、release、forbidden-deps、arch）。
+- **验证**：release 实测 F5 阅读视图保持文件与滚动位置；浅色主题切换后返回阅读视图语法配色刷新；大字库（21285 文件，`<repo>`）文件树与模糊搜索正常；`tools/check.ps1` 全部 PASS（fmt、clippy、test、release、forbidden-deps、arch）。
 
 ### 阶段一体验迭代（无 AI 对比工具：文件列表 / 阅读 / Blame / 设置 / 懒语法）
 

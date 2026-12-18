@@ -1,6 +1,6 @@
 service-bench: start os=windows arch=x86_64 session_runs=3 compare_runs=3 diagnose=false
-service-bench: repo label=ai-diff-rs path=\\?\E:\codex_ws\ai-diff-rs
-service-bench: open label=ai-diff-rs ms=49.70 data_root=C:\Users\tengyang\AppData\Local\Temp\.tmp4ulfXc\data
+service-bench: repo label=ai-diff-rs path=\\?\<repo>
+service-bench: open label=ai-diff-rs ms=49.70 data_root=%TEMP%\.tmp4ulfXc\data
 service-bench: create_session label=ai-diff-rs run=1 total_ms=5657.63 pre_open_head_ms=5.52 head_capture_ms=1633.05 index_capture_ms=1607.04 worktree_finalize_ms=2411.86 trailing_ms=0.16
 service-bench: session label=ai-diff-rs files=601 untracked_paths=53 original_bytes=13891317 head_layer=true index_layer=true original_layer=present
 service-bench: snapshot_sizes label=ai-diff-rs store_snapshots_bytes=8823453 store_snapshots_files=896 workbench_db_bytes=650776 data_root_bytes=8860349 data_root_files=899
@@ -17,8 +17,8 @@ service-bench: load_pair_repeat label=ai-diff-rs kind=largest path="Cargo.lock" 
 service-bench: load_pair_repeat label=ai-diff-rs kind=smallest path="crates/diff-engine/tests/fixtures/binary_nul.bin" runs=5 median_ms=5.696 min_ms=5.487 max_ms=6.029
 service-bench: load_pair_repeat label=ai-diff-rs kind=missing_path path="__perf_missing_file__" runs=5 median_ms=1.899 min_ms=1.774 max_ms=1.929
 service-bench: session_load label=ai-diff-rs runs=5 median_ms=0.331 min_ms=0.240 max_ms=0.432
-service-bench: repo label=lenz path=\\?\E:\codex_ws\_upstream\lenz
-service-bench: open label=lenz ms=47.21 data_root=C:\Users\tengyang\AppData\Local\Temp\.tmpkHMdI1\data
+service-bench: repo label=lenz path=\\?\<upstream>\lenz
+service-bench: open label=lenz ms=47.21 data_root=%TEMP%\.tmpkHMdI1\data
 service-bench: create_session label=lenz run=1 total_ms=8935.98 pre_open_head_ms=6.50 head_capture_ms=2742.42 index_capture_ms=2569.98 worktree_finalize_ms=3614.92 trailing_ms=2.16
 service-bench: session label=lenz files=1023 untracked_paths=0 original_bytes=29424310 head_layer=true index_layer=true original_layer=present
 service-bench: snapshot_sizes label=lenz store_snapshots_bytes=23796174 store_snapshots_files=2261 workbench_db_bytes=893856 data_root_bytes=23833070 data_root_files=2264

@@ -1,4 +1,4 @@
-target_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p7-apply-db013f13\data\versions\01a27b28-702b-75da-b8b6-c11f22eeba84\A
+target_dir=%TEMP%\rw-p37-p7-apply-db013f13\data\versions\01a27b28-702b-75da-b8b6-c11f22eeba84\A
 wrote=src/main.rs
 wrote=src/added.txt
 done=1

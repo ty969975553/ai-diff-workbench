@@ -1,5 +1,5 @@
 2026-12-15T12:38:10.936346Z  INFO workbench: review-workbench starting: pid=45020 version=0.0.1
-2026-12-15T12:38:10.938948Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\ReviewWorkbench\logs\workbench.log
+2026-12-15T12:38:10.938948Z  INFO workbench: log file: %USERPROFILE%\AppData\Local\ReviewWorkbench\logs\workbench.log
 2026-12-15T12:38:10.943463Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
 2026-12-15T12:38:11.015905Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
 2026-12-15T12:38:11.245388Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.

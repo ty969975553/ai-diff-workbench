@@ -1,7 +1,7 @@
 {
     "name":  "p1-whitespace",
     "timestamp":  "2026-12-16T01:38:16",
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "args":  "\"{FIXDIR}\\ws-before.txt\" \"{FIXDIR}\\ws-after.txt\"",
     "steps_file":  "p1-whitespace.txt",
     "input_mode":  "posted",

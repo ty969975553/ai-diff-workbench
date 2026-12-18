@@ -1,21 +1,21 @@
-2026-12-15T19:13:40.981510Z  INFO workbench: review-workbench starting: pid=38296 version=0.0.1 data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\data human=Acceptance Bot
-2026-12-15T19:13:40.984794Z  INFO workbench: log file: C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\data\logs\workbench.log
+2026-12-15T19:13:40.981510Z  INFO workbench: review-workbench starting: pid=38296 version=0.0.1 data_dir=%TEMP%\rw-p37-p3-session-versions-2bb9857e\data human=Acceptance Bot
+2026-12-15T19:13:40.984794Z  INFO workbench: log file: %TEMP%\rw-p37-p3-session-versions-2bb9857e\data\logs\workbench.log
 2026-12-15T19:13:40.990208Z  INFO gpui_platform_windows::direct_write: Use Microsoft YaHei UI as UI font.
 2026-12-15T19:13:41.132162Z  INFO gpui_renderer_d3d11::directx_devices: Using GPU: NVIDIA GeForce RTX 2060
 2026-12-15T19:13:41.352497Z  INFO gpui_renderer_d3d11::directx_devices: Created device with Direct3D 11.1 feature level.
 2026-12-15T19:13:41.604827Z  WARN gpui::text_system: failed to load font Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }: Failed to select font: Font { family: "gpui-kit-font-that-is-not-installed", features: FontFeatures, fallbacks: None, weight: FontWeight(400.0), style: Normal }
 2026-12-15T19:13:41.644941Z  INFO workbench: window opened: title="AI Code Review Workbench" scale_factor=1.00
-2026-12-15T19:13:41.645176Z  INFO workbench: workbench initialized: mode=repo path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\repo data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\data human=Acceptance Bot
+2026-12-15T19:13:41.645176Z  INFO workbench: workbench initialized: mode=repo path=%TEMP%\rw-p37-p3-session-versions-2bb9857e\repo data_dir=%TEMP%\rw-p37-p3-session-versions-2bb9857e\data human=Acceptance Bot
 2026-12-15T19:13:41.660726Z  INFO workbench: first frame rendered: elapsed_ms=679.2 scale_factor=1.00
-2026-12-15T19:13:41.719332Z  INFO workbench: service ready: data_dir=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
-2026-12-15T19:13:41.719630Z  INFO workbench: repo open started: gen=1 path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\repo
+2026-12-15T19:13:41.719332Z  INFO workbench: service ready: data_dir=%TEMP%\rw-p37-p3-session-versions-2bb9857e\data human=Acceptance Bot recovered=0 recovery_errors=0 summary="启动恢复：无待恢复的 Apply 事务"
+2026-12-15T19:13:41.719630Z  INFO workbench: repo open started: gen=1 path=%TEMP%\rw-p37-p3-session-versions-2bb9857e\repo
 2026-12-15T19:13:41.750749Z  INFO workbench: repo opened: project=repo changes=0 commits=2 head=main
 2026-12-15T19:13:46.497617Z  INFO workbench: repo sessions loaded: count=0
 2026-12-15T19:13:47.705162Z  INFO workbench: new session form opened
-2026-12-15T19:13:49.432739Z  INFO workbench: session create started: gen=2 repo=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\repo title="验收会话：版本隔离"
+2026-12-15T19:13:49.432739Z  INFO workbench: session create started: gen=2 repo=%TEMP%\rw-p37-p3-session-versions-2bb9857e\repo title="验收会话：版本隔离"
 2026-12-15T19:13:49.547382Z  INFO workbench: session created: id=01a27b20-13c3-73d8-9b6a-f1b245821768 title="验收会话：版本隔离"
 2026-12-15T19:13:49.548110Z  INFO workbench: session open started: gen=2 session=01a27b20-13c3-73d8-9b6a-f1b245821768
-2026-12-15T19:13:49.559091Z  INFO workbench: session opened: id=01a27b20-13c3-73d8-9b6a-f1b245821768 title="验收会话：版本隔离" repo=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\repo versions=0
+2026-12-15T19:13:49.559091Z  INFO workbench: session opened: id=01a27b20-13c3-73d8-9b6a-f1b245821768 title="验收会话：版本隔离" repo=%TEMP%\rw-p37-p3-session-versions-2bb9857e\repo versions=0
 2026-12-15T19:13:49.559332Z  INFO workbench: review snapshot load started: gen=2 session=01a27b20-13c3-73d8-9b6a-f1b245821768 epoch=2
 2026-12-15T19:13:49.559477Z  INFO workbench: session compare started: gen=2 session=01a27b20-13c3-73d8-9b6a-f1b245821768 comparison=Original ↔ 当前工作区
 2026-12-15T19:13:49.559881Z  INFO workbench: review snapshot loaded: session=01a27b20-13c3-73d8-9b6a-f1b245821768 annotations=0 relations=0
@@ -38,7 +38,7 @@
 2026-12-15T19:14:05.583593Z  INFO workbench: opening version directory: version=A
 2026-12-15T19:14:05.583967Z  INFO workbench: version job started: gen=4 task=读取版本目录 session=01a27b20-13c3-73d8-9b6a-f1b245821768
 2026-12-15T19:14:05.584362Z ERROR gpui_platform_windows::clipboard: Failed to open clipboard: 拒绝访问。 (0x80070005)
-2026-12-15T19:14:05.603879Z  INFO workbench: version directory opened: path=C:\Users\tengyang\AppData\Local\Temp\rw-p37-p3-session-versions-2bb9857e\data\versions\01a27b20-13c3-73d8-9b6a-f1b245821768\A
+2026-12-15T19:14:05.603879Z  INFO workbench: version directory opened: path=%TEMP%\rw-p37-p3-session-versions-2bb9857e\data\versions\01a27b20-13c3-73d8-9b6a-f1b245821768\A
 2026-12-15T19:14:08.473934Z  INFO workbench: ingesting version directory: version=A
 2026-12-15T19:14:08.474275Z  INFO workbench: version job started: gen=5 task=回收目录修改 session=01a27b20-13c3-73d8-9b6a-f1b245821768
 2026-12-15T19:14:08.506054Z  INFO workbench: version created: session=01a27b20-13c3-73d8-9b6a-f1b245821768 label=A2 description="基于版本 A 物化目录导入的修改"

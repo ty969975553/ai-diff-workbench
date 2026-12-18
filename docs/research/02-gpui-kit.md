@@ -3,9 +3,9 @@
 - 调查日期：2026-12-15
 - 机器：Windows 11 Enterprise x64，i7-10700（16 线程），32 GB RAM，2560x1440 主屏（96 DPI）+ 1920x1080
 - 工具链：rustc/cargo 1.100.1 stable `x86_64-pc-windows-msvc`
-- 阅读用上游克隆（只读）：`e:\codex_ws\_upstream\gpui-kit` @ `a7abe7b88b74c8227d87473ef4e82bb10eacf7db`（2026-12-15，浅克隆单提交）
-- 对比项目克隆：`e:\codex_ws\_upstream\diffie-rs` @ `94ca39711efa3d430c56f53056c79df85953663a`
-- Spike：`e:\codex_ws\ai-diff-rs\spikes\gpuikit-validate`（依赖 crates.io 发布版 `gpui-kit = "=1.0.0"`，非克隆源码）
+- 阅读用上游克隆（只读）：`<upstream>\gpui-kit` @ `a7abe7b88b74c8227d87473ef4e82bb10eacf7db`（2026-12-15，浅克隆单提交）
+- 对比项目克隆：`<upstream>\diffie-rs` @ `94ca39711efa3d430c56f53056c79df85953663a`
+- Spike：`<repo>\spikes\gpuikit-validate`（依赖 crates.io 发布版 `gpui-kit = "=1.0.0"`，非克隆源码）
 - 本报告中的“已验证”均指在本机实际编译/运行/截图/读源码看到的结果；“仅源码/文档确认”与“未验证”单独标出。
 
 ---
@@ -63,7 +63,7 @@
 - `crates/kit/Cargo.toml`：features 中没有 webview 相关项；只有 `component`、`assets`、`gpui-pre`/`gpui-fast`、`syntect`、`tree-sitter`、`tree-sitter-<lang>`、`decimal`、`speech`、`inspector`、`profiler`、`driver`、`test-support`、`x11`、`web-threads`。
 - `crates/component/Cargo.toml`：features 没有 webview；仅 `syntect`、`tree-sitter`、各语言、`speech`、`decimal`、`inspector`、`test-support`。
 - 只有 `crates/webview/Cargo.toml`（`wry = "0.57.3"`）与 `crates/shell/Cargo.toml`（`webview = [..., "dep:gpui-webview", "dep:wry"]`，且在 `default` 中）出现 wry/webview。
-- Spike 实测（`e:\codex_ws\ai-diff-rs\spikes\gpuikit-validate`，features = 默认 + `syntect`）：
+- Spike 实测（`<repo>\spikes\gpuikit-validate`，features = 默认 + `syntect`）：
   - `cargo tree -e normal --prefix none --format '{p}' | grep -v '(\*)' | sort -u | wc -l` → **373**（含根包 `gpuikit-validate`，即 372 个第三方包；`... | sed 's/ v.*//' | sort -u | wc -l` → **357** 个不同 name）。
   - `cargo tree -e normal ... | grep -iE 'wry|webview|webview2|tao|cef|electron|gpui-fast'` → **0 行**（退出 grep 的 rc=1，但计数为 0）。
   - `cargo tree -e normal --format '{p}'` 中 `tree-sitter` 也是 0（仅 `syntect` 生效时）。
@@ -76,7 +76,7 @@
 
 ## 3. 组件目录（与我们的 UI 需求逐项对照）
 
-以下路径均相对 `e:\codex_ws\_upstream\gpui-kit`。成熟度判断依据：源码规模/测试、文档（`website/component/*.md`）、是否被官方 `examples/tig`、`examples/dock`、`examples/editor`、`examples/syntect` 等使用、以及 README 声明“Longbridge Pro 生产使用、75+ 组件”。
+以下路径均相对 `<upstream>\gpui-kit`。成熟度判断依据：源码规模/测试、文档（`website/component/*.md`）、是否被官方 `examples/tig`、`examples/dock`、`examples/editor`、`examples/syntect` 等使用、以及 README 声明“Longbridge Pro 生产使用、75+ 组件”。
 
 | 需求 | 组件与路径 | 成熟度与关键 API | 是否满足 / 备注 |
 |---|---|---|---|
@@ -107,7 +107,7 @@
 
 ### 4.1 位置、规模、版本一致性
 
-- 路径：`e:\codex_ws\_upstream\gpui-kit\crates\component\src\diff\`
+- 路径：`<upstream>\gpui-kit\crates\component\src\diff\`
   - `mod.rs` 2,436 行（`Diff` 组件、渲染、header/annotation/fold、行渲染）
   - `state.rs` 2,065 行（`DiffState`：行模型、折叠、选择、滚动、后台呈现、事件）
   - `document.rs` 1,147 行（`DiffFile`、`DiffSide`、`DiffLinePosition/Range`、`SourceLine`、`Hunk`、`LinePair`）
@@ -203,7 +203,7 @@ diffie-rs `Cargo.toml`：`gpui-kit = { version = "=0.9.1", features = ["syntect"
 
 ### 5.1 工程结构与 Cargo.toml
 
-`e:\codex_ws\ai-diff-rs\spikes\gpuikit-validate\`：
+`<repo>\spikes\gpuikit-validate\`：
 
 ```toml
 [package]
@@ -242,7 +242,7 @@ opt-level = 2
 
 ### 5.3 截图结果与观察
 
-截图均在 `e:\codex_ws\ai-diff-rs\spikes\gpuikit-validate\shots\`：
+截图均在 `<repo>\spikes\gpuikit-validate\shots\`：
 
 - `diff-split-v2.png`（主界面，WaitSeconds 90；窗口找到 7.21 s）：
   - 暗色主题生效（背景近黑、顶部标题栏/状态栏深灰、边框可见）。
@@ -488,18 +488,18 @@ StatusBar::new()
 ### 5.6 复现命令（PowerShell）
 
 ```powershell
-cd e:\codex_ws\ai-diff-rs\spikes\gpuikit-validate
+cd <repo>\spikes\gpuikit-validate
 python scripts\gen.py
 cargo build
 # 主界面（Split Diff）
-powershell -NoProfile -ExecutionPolicy Bypass -File e:\codex_ws\ai-diff-rs\tools\capture-window.ps1 `
-  -Exe e:\codex_ws\ai-diff-rs\spikes\gpuikit-validate\target\debug\gpuikit-validate.exe `
-  -Out e:\codex_ws\ai-diff-rs\spikes\gpuikit-validate\shots\diff-split-v2.png `
-  -WaitSeconds 90 -WorkingDirectory e:\codex_ws\ai-diff-rs\spikes\gpuikit-validate
+powershell -NoProfile -ExecutionPolicy Bypass -File <repo>\tools\capture-window.ps1 `
+  -Exe <repo>\spikes\gpuikit-validate\target\debug\gpuikit-validate.exe `
+  -Out <repo>\spikes\gpuikit-validate\shots\diff-split-v2.png `
+  -WaitSeconds 90 -WorkingDirectory <repo>\spikes\gpuikit-validate
 # Editor Tab / Unified
-powershell -NoProfile -ExecutionPolicy Bypass -File e:\codex_ws\ai-diff-rs\tools\capture-window.ps1 `
+powershell -NoProfile -ExecutionPolicy Bypass -File <repo>\tools\capture-window.ps1 `
   -Exe ...\gpuikit-validate.exe -Out ...\editor-readonly-v2.png -WaitSeconds 90 -Arguments "--editor"
-powershell -NoProfile -ExecutionPolicy Bypass -File e:\codex_ws\ai-diff-rs\tools\capture-window.ps1 `
+powershell -NoProfile -ExecutionPolicy Bypass -File <repo>\tools\capture-window.ps1 `
   -Exe ...\gpuikit-validate.exe -Out ...\diff-unified.png -WaitSeconds 90 -Arguments "--unified"
 # 拖拽与点击交互（自定义脚本，仅停止自己启动的 PID）
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\drag-resize.ps1 `
@@ -662,11 +662,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\click-test.ps1 `
 
 ## 10. 附件与可复现材料
 
-- Spike 工程：`e:\codex_ws\ai-diff-rs\spikes\gpuikit-validate\`
+- Spike 工程：`<repo>\spikes\gpuikit-validate\`
   - `Cargo.toml`、`Cargo.lock`（含 `gpui-kit 1.0.0` checksum `2b2797e8...`、`gpui-component 1.0.0` checksum `9f7120d6...`、`gpui 0.3.0` checksum `92c89216...`）
   - `src/main.rs`（完整可运行视图）、`scripts/gen.py`、`scripts/drag-resize.ps1`、`scripts/click-test.ps1`
   - `assets/original.rs`（4,996 行）、`assets/modified.rs`（5,102 行）、`assets/engine.diff`（132,272 bytes，1 个 hunk）
   - `build.log`（首轮 808s，392 Compiling，末尾为我们的编译错误）、`build2.log`、`build3.log`、`build4.log`（最终成功、零警告）
   - 截图与日志：`shots/diff-split-v2.png`、`shots/diff-unified.png`、`shots/editor-readonly-v2.png`、`shots/diff-dragged.png`（+ `.before.png`）、`shots/interactive.png`、`shots/diff-split.png` & `crop-left.png`（第一版树布局问题）、各 `.stdout.txt`/`.stderr.txt`（均 0 字节）
-- 只读上游：`e:\codex_ws\_upstream\gpui-kit`（`crates/component/src/diff/*`、`website/component/diff.md`、`website/component/resizable.md`、`website/component/editor.md`、`themes/*.json`、`LICENSE*`、`crates/assets/LICENSE-LUCIDE`、`crates/kit/TESTING.md`）；`e:\codex_ws\_upstream\diffie-rs`（`Cargo.toml`、`CHANGELOG.md`、`deny.toml`、`crates/app/src/app.rs`、`crates/app/src/app/palette.rs`）
-- 报告：`e:\codex_ws\ai-diff-rs\docs\research\02-gpui-kit.md`
+- 只读上游：`<upstream>\gpui-kit`（`crates/component/src/diff/*`、`website/component/diff.md`、`website/component/resizable.md`、`website/component/editor.md`、`themes/*.json`、`LICENSE*`、`crates/assets/LICENSE-LUCIDE`、`crates/kit/TESTING.md`）；`<upstream>\diffie-rs`（`Cargo.toml`、`CHANGELOG.md`、`deny.toml`、`crates/app/src/app.rs`、`crates/app/src/app/palette.rs`）
+- 报告：`<repo>\docs\research\02-gpui-kit.md`

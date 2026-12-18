@@ -1,6 +1,6 @@
 {
     "pid":  40680,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  1.1,
     "title":  "AI Code Review Workbench",
@@ -33,7 +33,7 @@
                   },
                   {
                       "step":  "shot:f7-hunk1",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-nav\\f7-hunk1.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-hunk-nav\\f7-hunk1.png",
                       "t_ms":  5913
                   },
                   {
@@ -48,7 +48,7 @@
                   },
                   {
                       "step":  "shot:f7-hunk2",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-nav\\f7-hunk2.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-hunk-nav\\f7-hunk2.png",
                       "t_ms":  6774
                   },
                   {
@@ -63,7 +63,7 @@
                   },
                   {
                       "step":  "shot:altdown-hunk3",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-nav\\altdown-hunk3.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-hunk-nav\\altdown-hunk3.png",
                       "t_ms":  7695
                   },
                   {
@@ -78,7 +78,7 @@
                   },
                   {
                       "step":  "shot:altup-hunk2",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-nav\\altup-hunk2.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-hunk-nav\\altup-hunk2.png",
                       "t_ms":  8608
                   },
                   {
@@ -93,14 +93,14 @@
                   },
                   {
                       "step":  "shot:shiftf7-hunk1",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-nav\\shiftf7-hunk1.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-hunk-nav\\shiftf7-hunk1.png",
                       "t_ms":  9509
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-hunk-nav"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p1-hunk-nav"
 }
 
 driver_exit=0

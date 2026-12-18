@@ -184,7 +184,7 @@ Blame 模式
 | **gpui-kit 1.0.0** | 23.1k · [longbridge/gpui-kit](https://github.com/longbridge/gpui-kit) | Apache-2.0 | 面向 GPUI 的「一站式 GUI 套件」：聚合 GPUI、GPUI Base、GPUI Component（60+ 组件）与默认资源 | 所有窗口/界面基础：`TitleBar`、`h_flex`、`h_resizable`、`Input`/`InputState`、`StatusBar`、`Theme`、对话框/覆盖层样式基元 | 类似 Qt Widgets + Qt Quick 的自绘组件层，或「ImGui 的组件库 + 主题」但为混合即时/保留模式；没有 C++ 单一完全等价物 |
 | **gpui 0.3.0** | 7.3k · [zed-industries/gpui](https://github.com/zed-industries/gpui) | Apache-2.0 | Zed 编辑器的 GPU 加速 UI 框架（Rust）；Windows 下用 Direct3D 11 + DirectComposition 上屏、DirectWrite 排版 | 由 gpui-kit 传递；我们直接使用其 `Entity`/`Context`/`cx.spawn`/`cx.background_spawn`/`uniform_list`/`canvas`/事件与动作系统 | 比 MFC/Win32 控件更接近 **DirectUI / Flutter / Slint / ImGui** 的「代码即界面 + GPU 绘制」；与 WebView/Electron 无关 |
 | gpui-base 1.0.0 / gpui-component 1.0.0 / gpui-kit-assets 1.0.0 | 同上（同仓库） | Apache-2.0 | 输入/焦点/状态基元、样式组件库、图标与资源 | 主题颜色、输入框（含中文输入）、图标、字体回退 | 类似 Qt 基础控件 + 资源包；GPUI 本身不提供完整控件集，这层补足 |
-| **embed-resource 3.0.12**（build 依赖） | 212 · [nabijaczleweli/rust-embed-resource](https://github.com/nabijaczleweli/rust-embed-resource) | MIT | Cargo 构建脚本辅助库：调用 RC 工具编译 `.rc` 并链接资源 | `crates/app/build.rs` 嵌入 `review-workbench.rc` 的 VERSIONINFO（版本 0.1.0、发布人 `kkteam-tengyang`、产品名等） | C++ 的 `.rc` 资源文件 + `rc.exe` + CMake `target_sources`；没有它也可手写 build.rs 调 rc.exe，这个库处理了 MSVC/SDK 路径探测 |
+| **embed-resource 3.0.12**（build 依赖） | 212 · [nabijaczleweli/rust-embed-resource](https://github.com/nabijaczleweli/rust-embed-resource) | MIT | Cargo 构建脚本辅助库：调用 RC 工具编译 `.rc` 并链接资源 | `crates/app/build.rs` 嵌入 `review-workbench.rc` 的 VERSIONINFO（版本 0.1.0、发布人 `tengyang`、产品名等） | C++ 的 `.rc` 资源文件 + `rc.exe` + CMake `target_sources`；没有它也可手写 build.rs 调 rc.exe，这个库处理了 MSVC/SDK 路径探测 |
 
 **GPUI 传递进来的重要底层库（我们没有直接写业务代码，但影响体验/体积）**
 

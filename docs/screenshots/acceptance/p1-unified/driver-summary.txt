@@ -1,6 +1,6 @@
 {
     "pid":  39124,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  1.07,
     "title":  "AI Code Review Workbench",
@@ -23,7 +23,7 @@
                   },
                   {
                       "step":  "shot:unified",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-unified\\unified.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-unified\\unified.png",
                       "t_ms":  5357
                   },
                   {
@@ -38,14 +38,14 @@
                   },
                   {
                       "step":  "shot:back-side-by-side",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-unified\\back-side-by-side.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p1-unified\\back-side-by-side.png",
                       "t_ms":  6268
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p1-unified"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p1-unified"
 }
 
 driver_exit=0

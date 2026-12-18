@@ -1,6 +1,6 @@
 {
     "pid":  6892,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  0.9,
     "title":  "AI Code Review Workbench",
@@ -43,7 +43,7 @@
                   },
                   {
                       "step":  "shot:17-history-after-entire",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\17-history-after-entire.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\17-history-after-entire.png",
                       "t_ms":  12791
                   },
                   {
@@ -58,7 +58,7 @@
                   },
                   {
                       "step":  "shot:18-history-confirm",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\18-history-confirm.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\18-history-confirm.png",
                       "t_ms":  13985
                   },
                   {
@@ -73,7 +73,7 @@
                   },
                   {
                       "step":  "shot:19-history-undone",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply\\19-history-undone.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p7-apply\\19-history-undone.png",
                       "t_ms":  16917
                   },
                   {
@@ -85,5 +85,5 @@
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p7-apply"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p7-apply"
 }

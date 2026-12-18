@@ -5,8 +5,8 @@
 //! `cargo run -p rw-service --release --example bench_service -- --diagnose [<repo> ...]`
 //!
 //! 默认对两个只读数据源运行：
-//! - `e:\codex_ws\ai-diff-rs`（本仓库）
-//! - `e:\codex_ws\_upstream\lenz`（上游 clone，约 1.1k 文件，只作只读数据）
+//! - `<repo>`（本仓库）
+//! - `<upstream>\lenz`（上游 clone，约 1.1k 文件，只作只读数据）
 //!
 //! 每个仓库使用独立的临时应用数据目录（`tempfile::tempdir`，结束后删除），
 //! 不触碰真实 `%LOCALAPPDATA%\ReviewWorkbench`，也不写入被测仓库。测量：
@@ -37,7 +37,7 @@ use rw_service::{
 type BenchResult = Result<(), Box<dyn Error>>;
 
 /// 默认被测仓库。
-const DEFAULT_REPOS: [&str; 2] = [r"e:\codex_ws\ai-diff-rs", r"e:\codex_ws\_upstream\lenz"];
+const DEFAULT_REPOS: [&str; 2] = [r"<repo>", r"<upstream>\lenz"];
 /// `create_session` 重复次数（取中位数；首次会话用于统计与后续对比）。
 const SESSION_RUNS: usize = 3;
 /// `compare` 重复次数。

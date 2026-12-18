@@ -1,6 +1,6 @@
 {
     "pid":  28408,
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "window_found":  true,
     "seconds_to_window":  0.87,
     "title":  "AI Code Review Workbench",
@@ -93,7 +93,7 @@
                   },
                   {
                       "step":  "shot:03-created-a",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p6-agent-loop\\03-created-a.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p6-agent-loop\\03-created-a.png",
                       "t_ms":  19027
                   },
                   {
@@ -158,14 +158,14 @@
                   },
                   {
                       "step":  "shot:04-created-b",
-                      "result":  "ok (printwindow) -\u003e E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p6-agent-loop\\04-created-b.png",
+                      "result":  "ok (printwindow) -\u003e <repo>\\docs\\screenshots\\acceptance\\p6-agent-loop\\04-created-b.png",
                       "t_ms":  28185
                   }
               ],
     "exited_on_its_own":  false,
     "exit_code":  null,
     "stopped_by_script":  true,
-    "out_dir":  "E:\\codex_ws\\ai-diff-rs\\docs\\screenshots\\acceptance\\p6-agent-loop"
+    "out_dir":  "<repo>\\docs\\screenshots\\acceptance\\p6-agent-loop"
 }
 
 driver_exit=0

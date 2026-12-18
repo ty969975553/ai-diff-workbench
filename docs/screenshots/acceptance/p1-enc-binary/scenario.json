@@ -1,7 +1,7 @@
 {
     "name":  "p1-enc-binary",
     "timestamp":  "2026-12-16T01:39:51",
-    "exe":  "E:\\codex_ws\\ai-diff-rs\\target\\release\\review-workbench.exe",
+    "exe":  "<repo>\\target\\release\\review-workbench.exe",
     "args":  "\"{FIXDIR}\\binary_nul.bin\"",
     "steps_file":  "p1-enc-binary.txt",
     "input_mode":  "posted",

@@ -92,3 +92,10 @@ codegen-units = 1
 debug = false
 strip = "symbols"
 panic = "abort"
+
+# 本地测试用快速 release：thin LTO + 默认并行代码生成，编译远快于 fat LTO。
+# 用法：cargo build --profile release-fast（产物在 target\release-fast\review-workbench.exe）
+[profile.release-fast]
+inherits = "release"
+lto = "thin"
+codegen-units = 16

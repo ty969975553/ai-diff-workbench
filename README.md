@@ -116,12 +116,21 @@ cargo run --release -- --demo-lines 100000
 .\target\release\review-workbench.exe --help
 ```
 
-Debug 构建保留控制台，便于直接观察日志：
+Debug 构建保留控制台，便于直接观察日志（本地日常测试推荐，编译最快）：
 
 ```powershell
 cargo build
 .\target\debug\review-workbench.exe
 ```
+
+本地需要优化后的性能但不想等 fat LTO 时使用快速 release：
+
+```powershell
+cargo build --profile release-fast
+.\target\release-fast\review-workbench.exe
+```
+
+`cargo build --release`（fat LTO，12–15 分钟）由 GitHub Actions runner 在推送触发 Release 工作流时执行，本地一般不需要跑。
 
 质量门禁（spec §17）与验收脚本：
 

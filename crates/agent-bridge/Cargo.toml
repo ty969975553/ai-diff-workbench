@@ -4,6 +4,7 @@ description = "Agent-agnostic file protocol: review package export (JSON/Markdow
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [lints]

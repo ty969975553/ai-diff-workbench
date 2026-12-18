@@ -4,6 +4,7 @@ description = "SQLite persistence, migrations and the independent private snapsh
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [lints]

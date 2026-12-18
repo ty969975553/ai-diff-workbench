@@ -4,6 +4,7 @@ description = "Safe apply of approved versions to the user working tree: preflig
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [lints]

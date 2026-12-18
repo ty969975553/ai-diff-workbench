@@ -22,6 +22,55 @@ use crate::update_actions::UpdateUiState;
 use crate::updater::CURRENT_VERSION;
 use crate::workbench::{OpenSettings, Workbench, Workspace};
 
+/// 设置覆盖层左侧导航页签。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum SettingsTab {
+    /// 外观（主题 / 强调色）。
+    #[default]
+    Appearance,
+    /// 代码字体（字体族 / 字号）。
+    Font,
+    /// 更新（自动更新开关 / 检查更新）。
+    Update,
+    /// 系统集成（资源管理器右键菜单）。
+    Integration,
+    /// 快捷键（只读查看）。
+    Shortcuts,
+}
+
+impl SettingsTab {
+    /// 导航顺序。
+    const ALL: [Self; 5] = [
+        Self::Appearance,
+        Self::Font,
+        Self::Update,
+        Self::Integration,
+        Self::Shortcuts,
+    ];
+
+    /// 导航按钮显示文本。
+    fn label(self) -> &'static str {
+        match self {
+            Self::Appearance => "外观",
+            Self::Font => "代码字体",
+            Self::Update => "更新",
+            Self::Integration => "系统集成",
+            Self::Shortcuts => "快捷键",
+        }
+    }
+
+    /// 导航按钮元素 id。
+    fn id(self) -> &'static str {
+        match self {
+            Self::Appearance => "settings-tab-appearance",
+            Self::Font => "settings-tab-font",
+            Self::Update => "settings-tab-update",
+            Self::Integration => "settings-tab-integration",
+            Self::Shortcuts => "settings-tab-shortcuts",
+        }
+    }
+}
+
 /// 把设置应用到 GPUI Kit 主题：切换深色 / 浅色，并按需覆盖强调色（`blue`）。
 pub(crate) fn apply_theme_preferences(
     settings: &Settings,
@@ -269,7 +318,16 @@ impl Workbench {
 
     // ---- 渲染 ---------------------------------------------------------------
 
-    /// 设置覆盖层（模态）。未打开时返回 `None`。
+    /// 切换设置覆盖层左侧导航页签。
+    pub(crate) fn set_settings_tab(&mut self, tab: SettingsTab, cx: &mut Context<Self>) {
+        if self.settings_tab == tab {
+            return;
+        }
+        self.settings_tab = tab;
+        cx.notify();
+    }
+
+    /// 设置覆盖层（模态，左侧导航 + 右侧内容）。未打开时返回 `None`。
     pub(crate) fn render_settings_overlay(
         &self,
         palette: UiPalette,
@@ -278,28 +336,32 @@ impl Workbench {
         if !self.settings_open {
             return None;
         }
-        let panel = dialog_panel(600.0, 720.0, palette);
+        let panel = dialog_panel(860.0, 660.0, palette);
         let header = dialog_header(
             "设置",
-            "外观、代码字体与更新偏好：更改立即生效并保存到 settings.json（Ctrl+, 打开 / 关闭，Esc 关闭）",
+            "外观、代码字体、更新、系统集成与快捷键（Ctrl+, 打开 / 关闭，Esc 关闭）",
             palette,
             cx,
             Workbench::close_settings,
         );
 
-        let mut body = div()
+        let body = div()
             .id("settings-body")
             .w_full()
+            .h(px(500.0))
             .flex()
-            .flex_col()
-            .gap(px(14.0))
-            .px(px(16.0))
-            .py(px(12.0));
-        body = body
-            .child(render_appearance_section(self, palette, cx))
-            .child(render_font_section(self, palette, cx))
-            .child(render_update_section(self, palette, cx))
-            .child(render_integration_section(self, palette, cx));
+            .child(render_settings_nav(self.settings_tab, palette, cx))
+            .child(
+                div()
+                    .id("settings-content")
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .h_full()
+                    .overflow_y_scroll()
+                    .px(px(18.0))
+                    .py(px(12.0))
+                    .child(render_settings_content(self, palette, cx)),
+            );
 
         let footer = dialog_footer(palette)
             .child(text_line(
@@ -335,6 +397,105 @@ impl Workbench {
                 .into_any_element(),
         ))
     }
+}
+
+/// 左侧导航栏：外观 / 代码字体 / 更新 / 系统集成 / 快捷键。
+fn render_settings_nav(
+    active: SettingsTab,
+    palette: UiPalette,
+    cx: &mut Context<Workbench>,
+) -> AnyElement {
+    let mut column = div()
+        .id("settings-nav")
+        .flex_none()
+        .w(px(150.0))
+        .h_full()
+        .flex()
+        .flex_col()
+        .gap(px(2.0))
+        .py(px(10.0))
+        .px(px(8.0))
+        .border_r_1()
+        .border_color(palette.border);
+    for tab in SettingsTab::ALL {
+        let selected = tab == active;
+        let bg = if selected {
+            palette.blue.opacity(0.25)
+        } else {
+            palette.sidebar
+        };
+        let hover_bg = if selected {
+            palette.blue.opacity(0.35)
+        } else {
+            palette.list_hover
+        };
+        let fg = if selected {
+            palette.foreground
+        } else {
+            palette.muted_foreground
+        };
+        column = column.child(
+            div()
+                .id(tab.id())
+                .w_full()
+                .h(px(30.0))
+                .px(px(10.0))
+                .rounded(px(5.0))
+                .flex()
+                .items_center()
+                .text_size(px(12.0))
+                .text_color(fg)
+                .bg(bg)
+                .cursor_pointer()
+                .hover(move |style| style.bg(hover_bg))
+                .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                    cx.stop_propagation();
+                    this.set_settings_tab(tab, cx);
+                }))
+                .child(tab.label().to_string()),
+        );
+    }
+    column.into_any_element()
+}
+
+/// 按当前页签渲染右侧内容。
+fn render_settings_content(
+    workbench: &Workbench,
+    palette: UiPalette,
+    cx: &mut Context<Workbench>,
+) -> AnyElement {
+    let inner = match workbench.settings_tab {
+        SettingsTab::Appearance => render_appearance_section(workbench, palette, cx),
+        SettingsTab::Font => render_font_section(workbench, palette, cx),
+        SettingsTab::Update => render_update_section(workbench, palette, cx),
+        SettingsTab::Integration => render_integration_section(workbench, palette, cx),
+        SettingsTab::Shortcuts => render_shortcuts_section(palette),
+    };
+    div()
+        .w_full()
+        .flex()
+        .flex_col()
+        .gap(px(14.0))
+        .child(inner)
+        .into_any_element()
+}
+
+/// 快捷键页签：只读展示当前生效的全部快捷键（暂不支持自定义）。
+fn render_shortcuts_section(palette: UiPalette) -> AnyElement {
+    div()
+        .w_full()
+        .flex()
+        .flex_col()
+        .gap(px(10.0))
+        .child(dialog_section_title("快捷键（只读）", palette))
+        .child(text_line(
+            "快捷键为固定绑定，暂不支持自定义；按 F1 可打开完整帮助（含工作流程说明）。"
+                .to_string(),
+            palette.muted_foreground,
+            10.5,
+        ))
+        .child(crate::palette_ui::render_help_keybindings(palette))
+        .into_any_element()
 }
 
 /// 外观小节：主题（深色 / 浅色）与强调色。

@@ -172,7 +172,7 @@ fn render_help_workflow(palette: UiPalette) -> AnyElement {
 }
 
 /// 帮助覆盖层：分组快捷键表。
-fn render_help_keybindings(palette: UiPalette) -> AnyElement {
+pub(crate) fn render_help_keybindings(palette: UiPalette) -> AnyElement {
     let mut column = div().w_full().flex().flex_col().gap(px(10.0));
     for section in HELP_SECTIONS {
         column = column.child(dialog_section_title(section.title, palette));

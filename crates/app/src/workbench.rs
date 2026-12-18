@@ -682,6 +682,8 @@ pub(crate) struct Workbench {
     pub(crate) settings_open: bool,
     /// 关于覆盖层是否展开。
     pub(crate) about_open: bool,
+    /// 设置覆盖层当前选中的左侧导航页签。
+    pub(crate) settings_tab: crate::settings_ui::SettingsTab,
     /// 用户偏好设置（主题 / 强调色 / 代码字体与字号 / 自动更新），保存在 `settings.json`。
     pub(crate) settings: Settings,
     /// 自动更新状态（空闲 / 检查中 / 下载中 / 待重启 / 失败）。
@@ -925,6 +927,7 @@ impl Workbench {
             help_open: false,
             settings_open: false,
             about_open: false,
+            settings_tab: crate::settings_ui::SettingsTab::default(),
             settings,
             update_state: crate::update_actions::UpdateUiState::Idle,
             update_generation: 0,

@@ -233,6 +233,8 @@ pub(crate) struct RepoState {
     pub file_filter: String,
     /// Files 标签页：「仅显示有改动的文件」开关。
     pub changed_only: bool,
+    /// 更改 / 历史文件列表：树形结构显示开关（默认开启）。
+    pub changes_tree: bool,
     /// Files 标签页键盘导航游标（当前可见行下标）。
     pub tree_cursor: Option<usize>,
     /// Files 标签页：当前打开的文件（阅读 / Blame）。
@@ -285,6 +287,7 @@ impl RepoState {
             expanded_dirs: BTreeSet::new(),
             file_filter: String::new(),
             changed_only: false,
+            changes_tree: true,
             tree_cursor: None,
             open_file: None,
         };
@@ -1230,6 +1233,9 @@ impl Workbench {
             );
             if !saved_decisions.is_empty() {
                 restore_saved_decisions(view, &saved_decisions, cx);
+            }
+            if switching_file {
+                view.jump_to_first_hunk(cx);
             }
         });
         self.current = Some(CurrentDiff {
@@ -2650,6 +2656,19 @@ impl Workbench {
         }
         if entering_files {
             self.sync_tree_cursor_to_open_file(cx);
+        }
+    }
+
+    /// 切换更改 / 历史文件列表的树形（目录层级）与平铺（完整路径）显示。
+    pub(crate) fn toggle_changes_tree(&mut self, cx: &mut Context<Self>) {
+        if let Workspace::Repo(state) = &mut self.workspace {
+            state.changes_tree = !state.changes_tree;
+            tracing::info!(
+                target: "workbench",
+                "changes tree view toggled: {}",
+                state.changes_tree
+            );
+            cx.notify();
         }
     }
 

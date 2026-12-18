@@ -144,21 +144,6 @@ fn dim(color: Hsla, factor: f32) -> Hsla {
     }
 }
 
-/// 行内高亮背景上最低的文字亮度：低于它的语法颜色（例如注释的灰色）在着色背景上难以辨认。
-const MIN_INLINE_TEXT_LIGHTNESS: f32 = 0.72;
-
-/// 提高行内高亮片段中深色文字的亮度，保留色相与饱和度，使语法着色仍可辨认。
-fn readable_on_inline_bg(color: Hsla) -> Hsla {
-    if color.l >= MIN_INLINE_TEXT_LIGHTNESS {
-        color
-    } else {
-        Hsla {
-            l: MIN_INLINE_TEXT_LIGHTNESS,
-            ..color
-        }
-    }
-}
-
 /// 行渲染需要的几何参数（每帧由视图模型推导一次）。
 #[derive(Clone, Copy)]
 pub(crate) struct DiffLayout {
@@ -1091,11 +1076,6 @@ fn segment_style(
     } else {
         Some(input.default_color)
     };
-    let color = if has_inline && !is_current && !is_glyph {
-        color.map(readable_on_inline_bg)
-    } else {
-        color
-    };
     let (font_weight, font_style) = if is_glyph {
         (None, None)
     } else if let Some(span) = syntax_hit {
@@ -1404,36 +1384,8 @@ fn render_hover_bar(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        MIN_ACTIVE_HOVER_CONTRAST, MIN_INLINE_TEXT_LIGHTNESS, active_hover_background,
-        contrast_ratio, readable_on_inline_bg,
-    };
+    use super::{MIN_ACTIVE_HOVER_CONTRAST, active_hover_background, contrast_ratio};
     use gpui::Hsla;
-
-    #[test]
-    fn dark_text_is_lifted_on_inline_background_but_keeps_hue() {
-        let comment_grey = Hsla {
-            h: 0.58,
-            s: 0.12,
-            l: 0.44,
-            a: 1.0,
-        };
-        let lifted = readable_on_inline_bg(comment_grey);
-        assert!((lifted.l - MIN_INLINE_TEXT_LIGHTNESS).abs() < f32::EPSILON);
-        assert!((lifted.h - comment_grey.h).abs() < f32::EPSILON);
-        assert!((lifted.s - comment_grey.s).abs() < f32::EPSILON);
-    }
-
-    #[test]
-    fn bright_text_is_unchanged_on_inline_background() {
-        let bright = Hsla {
-            h: 0.1,
-            s: 0.5,
-            l: 0.85,
-            a: 1.0,
-        };
-        assert_eq!(readable_on_inline_bg(bright), bright);
-    }
 
     #[test]
     fn ua_03_active_button_hover_keeps_readable_contrast() {

@@ -456,6 +456,17 @@ impl DiffView {
         self.toggle_ignore_ws_and_emit(cx);
     }
 
+    /// 跳到第一个 Hunk 并滚动到其开始行（打开文件时自动定位首个差异）。
+    pub fn jump_to_first_hunk(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.model.hunk_count() == 0 {
+            return false;
+        }
+        let moved = self.model.select_hunk(0).is_some();
+        self.hovered = None;
+        cx.notify();
+        moved
+    }
+
     /// 跳到下一个 Hunk（命令面板入口）。
     pub fn next_hunk(&mut self, cx: &mut Context<Self>) {
         self.goto_next_hunk(cx);

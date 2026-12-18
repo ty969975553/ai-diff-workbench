@@ -715,6 +715,97 @@ pub(crate) fn build_repo_file_entries(
         .collect()
 }
 
+/// 更改 / 提交变更文件列表的树形视图行（始终展开）。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum ChangeTreeRow {
+    /// 目录行。
+    Dir {
+        /// 目录完整路径（`/` 分隔）。
+        path: String,
+        /// 目录名（最后一段）。
+        name: String,
+        /// 缩进层级（0 开始）。
+        depth: usize,
+    },
+    /// 文件行。
+    File {
+        /// 文件完整路径（`/` 分隔）。
+        path: String,
+        /// 文件名（最后一段）。
+        name: String,
+        /// 缩进层级（0 开始）。
+        depth: usize,
+    },
+}
+
+#[derive(Default)]
+struct ChangeDirAcc {
+    dirs: std::collections::BTreeMap<String, ChangeDirAcc>,
+    files: Vec<(String, String)>,
+}
+
+/// 把一组文件路径构造成展开的树形行列表（同级目录在前、文件在后，按名称排序）。
+pub(crate) fn build_change_tree_rows(paths: &[String]) -> Vec<ChangeTreeRow> {
+    let mut root = ChangeDirAcc::default();
+    for path in paths {
+        let trimmed = path.trim_matches('/');
+        if trimmed.is_empty() {
+            continue;
+        }
+        let mut parts: Vec<&str> = trimmed.split('/').collect();
+        let Some(name) = parts.pop() else {
+            continue;
+        };
+        if name.is_empty() || parts.iter().any(|part| part.is_empty()) {
+            continue;
+        }
+        let mut cursor = &mut root;
+        for part in parts {
+            cursor = cursor.dirs.entry(part.to_string()).or_default();
+        }
+        cursor.files.push((trimmed.to_string(), name.to_string()));
+    }
+    let mut rows = Vec::new();
+    push_change_tree_rows(&root, "", 0, &mut rows);
+    rows
+}
+
+fn push_change_tree_rows(
+    acc: &ChangeDirAcc,
+    prefix: &str,
+    depth: usize,
+    rows: &mut Vec<ChangeTreeRow>,
+) {
+    let mut dirs: Vec<(&String, &ChangeDirAcc)> = acc.dirs.iter().collect();
+    dirs.sort_by(|a, b| {
+        a.0.to_lowercase()
+            .cmp(&b.0.to_lowercase())
+            .then_with(|| a.0.cmp(b.0))
+    });
+    for (name, child) in dirs {
+        let path = if prefix.is_empty() {
+            name.clone()
+        } else {
+            format!("{prefix}/{name}")
+        };
+        rows.push(ChangeTreeRow::Dir {
+            path: path.clone(),
+            name: name.clone(),
+            depth,
+        });
+        push_change_tree_rows(child, &path, depth + 1, rows);
+    }
+    let mut files = acc.files.clone();
+    files.sort_by(|a, b| {
+        a.1.to_lowercase()
+            .cmp(&b.1.to_lowercase())
+            .then_with(|| a.0.cmp(&b.0))
+    });
+    for (path, name) in files {
+        rows.push(ChangeTreeRow::File { path, name, depth });
+    }
+}
+
 /// 路径的所有祖先目录（不含文件名自身），按从外层到内层顺序。
 pub(crate) fn ancestor_dirs(path: &str) -> Vec<String> {
     let parts: Vec<&str> = path.split('/').collect();
@@ -1793,5 +1884,35 @@ mod tests {
 
         assert!(search("no-such-file", false).is_empty());
         assert!(search("   ", false).is_empty());
+    }
+
+    #[test]
+    fn change_tree_rows_group_directories_before_files() {
+        let paths: Vec<String> = vec![
+            "crates/app/src/main.rs".to_string(),
+            "crates/app/src/repo_model.rs".to_string(),
+            "crates/app/Cargo.toml".to_string(),
+            "README.md".to_string(),
+        ];
+        let rows = build_change_tree_rows(&paths);
+        let labels: Vec<String> = rows
+            .iter()
+            .map(|row| match row {
+                ChangeTreeRow::Dir { name, depth, .. } => format!("{}{name}/", "  ".repeat(*depth)),
+                ChangeTreeRow::File { name, depth, .. } => format!("{}{name}", "  ".repeat(*depth)),
+            })
+            .collect();
+        assert_eq!(
+            labels,
+            vec![
+                "crates/",
+                "  app/",
+                "    src/",
+                "      main.rs",
+                "      repo_model.rs",
+                "    Cargo.toml",
+                "README.md"
+            ]
+        );
     }
 }

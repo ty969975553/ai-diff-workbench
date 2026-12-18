@@ -15,7 +15,8 @@ use gpui_kit::component::{ActiveTheme as _, StyledExt as _, Theme, TitleBar, h_f
 
 use crate::cli::APP_NAME;
 use crate::repo_model::{
-    CompareScope, FileTreeRow, LeftSelection, LeftTab, StatusFile, StatusGroup, badge_for_kind,
+    ChangeTreeRow, CompareScope, FileTreeRow, LeftSelection, LeftTab, StatusFile, StatusGroup,
+    badge_for_kind, build_change_tree_rows,
 };
 use crate::status::{self, StatusBarData};
 use crate::workbench::{FileViewMode, PickSlot, RepoState, Workbench, Workspace};
@@ -187,6 +188,37 @@ pub(crate) fn list_row<F>(
 where
     F: Fn(&mut Workbench, &mut Context<Workbench>) + 'static,
 {
+    indented_list_row(
+        id,
+        badge,
+        badge_color,
+        text,
+        sub,
+        selected,
+        0,
+        palette,
+        cx,
+        handler,
+    )
+}
+
+/// 带缩进层级（树形视图）的文件行。
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn indented_list_row<F>(
+    id: impl Into<ElementId>,
+    badge: &'static str,
+    badge_color: Hsla,
+    text: String,
+    sub: Option<String>,
+    selected: bool,
+    depth: usize,
+    palette: UiPalette,
+    cx: &mut Context<Workbench>,
+    handler: F,
+) -> AnyElement
+where
+    F: Fn(&mut Workbench, &mut Context<Workbench>) + 'static,
+{
     let weak: WeakEntity<Workbench> = cx.weak_entity();
     let row_bg = if selected {
         palette.blue.opacity(0.22)
@@ -194,13 +226,15 @@ where
         palette.sidebar
     };
     let hover_bg = palette.list_hover;
+    let indent = 10.0 + depth as f32 * 12.0;
     let mut row = div()
         .id(id)
         .flex()
         .items_center()
         .gap(px(7.0))
         .h(px(24.0))
-        .px(px(10.0))
+        .pl(px(indent))
+        .pr(px(10.0))
         .bg(row_bg)
         .cursor_pointer()
         .hover(move |style| style.bg(hover_bg))
@@ -249,6 +283,41 @@ where
         );
     }
     row.into_any_element()
+}
+
+/// 树形视图中的目录行（不可点击，仅展示层级与目录名）。
+fn tree_dir_row(
+    id: impl Into<ElementId>,
+    name: &str,
+    depth: usize,
+    palette: UiPalette,
+) -> AnyElement {
+    let indent = 10.0 + depth as f32 * 12.0;
+    h_flex()
+        .id(id)
+        .w_full()
+        .items_center()
+        .gap(px(5.0))
+        .h(px(22.0))
+        .pl(px(indent))
+        .pr(px(10.0))
+        .child(
+            div()
+                .flex_none()
+                .text_size(px(9.0))
+                .text_color(palette.muted_foreground)
+                .child("▾"),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .truncate()
+                .text_size(px(11.0))
+                .text_color(palette.muted_foreground)
+                .child(name.to_string()),
+        )
+        .into_any_element()
 }
 
 /// 分组 / 小节标题。
@@ -758,6 +827,19 @@ impl Workbench {
         }
         bar.child(div().flex_1())
             .child(toolbar_button(
+                "repo-tab-tree-toggle",
+                if state.changes_tree {
+                    "树形"
+                } else {
+                    "平铺"
+                },
+                state.changes_tree,
+                true,
+                palette,
+                cx,
+                |this, cx| this.toggle_changes_tree(cx),
+            ))
+            .child(toolbar_button(
                 "repo-tab-file-history",
                 "文件历史",
                 false,
@@ -790,14 +872,51 @@ impl Workbench {
         let mut row_index = 0usize;
         for group in &state.groups {
             children.push(group_header(group, palette));
-            for file in &group.files {
-                let selected = matches!(
-                    &state.selection,
-                    Some(LeftSelection::ChangeFile { group: selected_group, path })
-                        if *selected_group == group.group && path == &file.path
-                );
-                children.push(self.render_change_row(file, row_index, selected, palette, cx));
-                row_index += 1;
+            if state.changes_tree {
+                let paths: Vec<String> = group.files.iter().map(|file| file.path.clone()).collect();
+                for row in build_change_tree_rows(&paths) {
+                    match row {
+                        ChangeTreeRow::Dir { name, depth, .. } => {
+                            children.push(tree_dir_row(
+                                ("change-dir", row_index),
+                                &name,
+                                depth,
+                                palette,
+                            ));
+                        }
+                        ChangeTreeRow::File { path, name, depth } => {
+                            if let Some(file) = group.files.iter().find(|file| file.path == path) {
+                                let selected = matches!(
+                                    &state.selection,
+                                    Some(LeftSelection::ChangeFile { group: selected_group, path })
+                                        if *selected_group == group.group && path == &file.path
+                                );
+                                children.push(self.render_change_row(
+                                    file, row_index, selected, &name, depth, palette, cx,
+                                ));
+                            }
+                        }
+                    }
+                    row_index += 1;
+                }
+            } else {
+                for file in &group.files {
+                    let selected = matches!(
+                        &state.selection,
+                        Some(LeftSelection::ChangeFile { group: selected_group, path })
+                            if *selected_group == group.group && path == &file.path
+                    );
+                    let name = file
+                        .path
+                        .rsplit('/')
+                        .next()
+                        .unwrap_or(&file.path)
+                        .to_string();
+                    children.push(
+                        self.render_change_row(file, row_index, selected, &name, 0, palette, cx),
+                    );
+                    row_index += 1;
+                }
             }
         }
         div()
@@ -810,23 +929,27 @@ impl Workbench {
             .into_any_element()
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn render_change_row(
         &self,
         file: &StatusFile,
         row_index: usize,
         selected: bool,
+        name: &str,
+        depth: usize,
         palette: UiPalette,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let sub = file.renamed_from.as_ref().map(|old| format!("← {old}"));
         let file_for_click = file.clone();
-        list_row(
+        indented_list_row(
             ("change-row", row_index),
             file.badge,
             badge_color(file.badge, palette),
-            file.path.clone(),
+            name.to_string(),
             sub,
             selected,
+            depth,
             palette,
             cx,
             move |this, cx| this.on_change_file_clicked(file_for_click.clone(), cx),
@@ -934,6 +1057,53 @@ impl Workbench {
             children.push(note_text("正在比较提交…", palette));
         } else if state.compare_changes.is_empty() {
             children.push(note_text("两个提交之间没有文件变更", palette));
+        } else if state.changes_tree {
+            let paths: Vec<String> = state
+                .compare_changes
+                .iter()
+                .map(|change| change.path.clone())
+                .collect();
+            for (index, row) in build_change_tree_rows(&paths).into_iter().enumerate() {
+                match row {
+                    ChangeTreeRow::Dir { name, depth, .. } => {
+                        children.push(tree_dir_row(("compare-dir", index), &name, depth, palette));
+                    }
+                    ChangeTreeRow::File { path, name, depth } => {
+                        if let Some(change) = state
+                            .compare_changes
+                            .iter()
+                            .find(|change| change.path == path)
+                        {
+                            let selected = matches!(
+                                &state.selection,
+                                Some(LeftSelection::CompareFile { path }) if path == &change.path
+                            );
+                            let change_for_click = change.clone();
+                            let a_for_click = a.clone();
+                            let b_for_click = b.clone();
+                            children.push(indented_list_row(
+                                ("compare-file-row", index),
+                                badge_for_kind(change.kind),
+                                badge_color(badge_for_kind(change.kind), palette),
+                                name,
+                                change.old_path.clone(),
+                                selected,
+                                depth,
+                                palette,
+                                cx,
+                                move |this, cx| {
+                                    this.open_compare_file(
+                                        &a_for_click,
+                                        &b_for_click,
+                                        &change_for_click,
+                                        cx,
+                                    );
+                                },
+                            ));
+                        }
+                    }
+                }
+            }
         } else {
             for (index, change) in state.compare_changes.iter().enumerate() {
                 let selected = matches!(
@@ -983,6 +1153,43 @@ impl Workbench {
             children.push(note_text("正在读取提交变更…", palette));
         } else if state.commit_changes.is_empty() {
             children.push(note_text("该提交没有文件变更", palette));
+        } else if state.changes_tree {
+            let paths: Vec<String> = state
+                .commit_changes
+                .iter()
+                .map(|change| change.path.clone())
+                .collect();
+            for (index, row) in build_change_tree_rows(&paths).into_iter().enumerate() {
+                match row {
+                    ChangeTreeRow::Dir { name, depth, .. } => {
+                        children.push(tree_dir_row(("commit-dir", index), &name, depth, palette));
+                    }
+                    ChangeTreeRow::File { path, name, depth } => {
+                        if let Some(change) = state
+                            .commit_changes
+                            .iter()
+                            .find(|change| change.path == path)
+                        {
+                            let selected = matches!(
+                                &state.selection,
+                                Some(LeftSelection::CommitFile { commit_id, path })
+                                    if commit_id == &commit.id && path == &change.path
+                            );
+                            let commit_for_click = commit.clone();
+                            children.push(self.render_commit_file_row(
+                                commit_for_click,
+                                change,
+                                index,
+                                selected,
+                                &name,
+                                depth,
+                                palette,
+                                cx,
+                            ));
+                        }
+                    }
+                }
+            }
         } else {
             for (index, change) in state.commit_changes.iter().enumerate() {
                 let selected = matches!(
@@ -991,11 +1198,19 @@ impl Workbench {
                         if commit_id == &commit.id && path == &change.path
                 );
                 let commit_for_click = commit.clone();
+                let name = change
+                    .path
+                    .rsplit('/')
+                    .next()
+                    .unwrap_or(&change.path)
+                    .to_string();
                 children.push(self.render_commit_file_row(
                     commit_for_click,
                     change,
                     index,
                     selected,
+                    &name,
+                    0,
                     palette,
                     cx,
                 ));
@@ -1004,25 +1219,29 @@ impl Workbench {
         children.push(section_divider(palette));
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn render_commit_file_row(
         &self,
         commit: CommitInfo,
         change: &TreeChange,
         index: usize,
         selected: bool,
+        name: &str,
+        depth: usize,
         palette: UiPalette,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let badge = badge_for_kind(change.kind);
         let change_for_click = change.clone();
         let commit_for_click = commit;
-        list_row(
+        indented_list_row(
             ("commit-file-row", index),
             badge,
             badge_color(badge, palette),
-            change.path.clone(),
+            name.to_string(),
             change.old_path.clone(),
             selected,
+            depth,
             palette,
             cx,
             move |this, cx| {

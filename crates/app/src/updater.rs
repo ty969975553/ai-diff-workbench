@@ -19,9 +19,18 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
-/// 最新 Release 查询地址。
+/// 最新 Release 查询地址（GitHub REST API，未认证限流 60 次/小时/IP）。
 pub(crate) const LATEST_RELEASE_API: &str =
     "https://api.github.com/repos/ty969975553/ai-diff-workbench/releases/latest";
+/// 最新 Release 网页地址（API 限流时的回退：302 跳转到 `/releases/tag/<tag>`）。
+pub(crate) const LATEST_RELEASE_WEB: &str =
+    "https://github.com/ty969975553/ai-diff-workbench/releases/latest";
+/// Release 资产下载地址前缀（`<prefix>/<tag>/review-workbench.exe`）。
+pub(crate) const RELEASES_DOWNLOAD_BASE: &str =
+    "https://github.com/ty969975553/ai-diff-workbench/releases/download";
+/// Release 页面地址前缀。
+pub(crate) const RELEASES_TAG_BASE: &str =
+    "https://github.com/ty969975553/ai-diff-workbench/releases/tag";
 /// 当前程序版本。
 pub(crate) const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// 更新下载目录（位于数据目录下）。
@@ -221,7 +230,28 @@ fn build_client(timeout_secs: u64) -> Result<reqwest::blocking::Client, String> 
 }
 
 /// 同步查询 GitHub 最新 Release（阻塞，需在后台任务中调用）。
+///
+/// 优先走 GitHub REST API（可拿到自动生成的 Release 说明）；遇到 403 限流 / 429 /
+/// 404 等 API 失败时，回退到 `github.com/.../releases/latest` 的 302 重定向解析
+/// 最新标签，再按固定规则拼出 EXE 下载地址（不依赖 API 配额）。
 pub(crate) fn fetch_latest_release() -> Result<ReleaseInfo, String> {
+    match fetch_latest_release_api() {
+        Ok(release) => Ok(release),
+        Err(api_error) => match fetch_latest_release_web() {
+            Ok(release) => {
+                tracing::info!(
+                    target: "workbench",
+                    "release API unavailable ({api_error}); fell back to web releases/latest: {}",
+                    release.tag
+                );
+                Ok(release)
+            }
+            Err(web_error) => Err(format!("{api_error}；网页回退也失败：{web_error}")),
+        },
+    }
+}
+
+fn fetch_latest_release_api() -> Result<ReleaseInfo, String> {
     let client = build_client(CHECK_TIMEOUT_SECS)?;
     let response = client
         .get(LATEST_RELEASE_API)
@@ -231,6 +261,16 @@ pub(crate) fn fetch_latest_release() -> Result<ReleaseInfo, String> {
         .map_err(|error| format!("请求 GitHub Release 失败：{error}"))?;
     let status = response.status();
     if !status.is_success() {
+        let remaining = response
+            .headers()
+            .get("x-ratelimit-remaining")
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or("");
+        if status.as_u16() == 403 && remaining == "0" {
+            return Err(
+                "GitHub API 返回 HTTP 403：未认证请求触发限流（60 次/小时/IP）".to_string(),
+            );
+        }
         if status.as_u16() == 404 {
             return Err(
                 "GitHub Release 接口返回 404：仓库可能为私有或尚未发布任何 Release（自动更新需要公开仓库且至少发布一个 Release）"
@@ -243,6 +283,61 @@ pub(crate) fn fetch_latest_release() -> Result<ReleaseInfo, String> {
         .text()
         .map_err(|error| format!("读取 Release 响应失败：{error}"))?;
     parse_latest_release(&text)
+}
+
+/// API 不可用时的网页回退：`GET releases/latest` 不跟随重定向，从 `Location` 读取标签名。
+fn fetch_latest_release_web() -> Result<ReleaseInfo, String> {
+    let client = reqwest::blocking::Client::builder()
+        .user_agent(format!("review-workbench/{CURRENT_VERSION}"))
+        .timeout(Duration::from_secs(CHECK_TIMEOUT_SECS))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|error| format!("创建 HTTP 客户端失败：{error}"))?;
+    let response = client
+        .get(LATEST_RELEASE_WEB)
+        .send()
+        .map_err(|error| format!("请求 GitHub releases/latest 失败：{error}"))?;
+    let status = response.status();
+    if status.is_success() {
+        return Err("GitHub releases/latest 未返回重定向（可能尚未发布任何 Release）".to_string());
+    }
+    if !status.is_redirection() {
+        return Err(format!("GitHub 网页 Release 接口返回 HTTP {status}"));
+    }
+    let location = response
+        .headers()
+        .get(reqwest::header::LOCATION)
+        .and_then(|value| value.to_str().ok())
+        .ok_or_else(|| "GitHub releases/latest 重定向缺少 Location".to_string())?;
+    let tag = parse_tag_from_release_location(location)
+        .ok_or_else(|| format!("GitHub releases/latest 重定向未指向 Release 标签：{location}"))?;
+    let version =
+        Version::parse(&tag).ok_or_else(|| format!("无法解析 Release 标签版本号：{tag}"))?;
+    let asset = ReleaseAsset {
+        name: DEFAULT_ASSET_NAME.to_string(),
+        download_url: format!("{RELEASES_DOWNLOAD_BASE}/{tag}/{DEFAULT_ASSET_NAME}"),
+        size: 0,
+    };
+    Ok(ReleaseInfo {
+        tag: tag.clone(),
+        version,
+        asset: Some(asset),
+        html_url: Some(format!("{RELEASES_TAG_BASE}/{tag}")),
+        body: None,
+    })
+}
+
+/// 从 `Location: https://github.com/<owner>/<repo>/releases/tag/<tag>?...` 提取标签名。
+pub(crate) fn parse_tag_from_release_location(location: &str) -> Option<String> {
+    let path = location.split(['?', '#']).next()?;
+    let marker = "/releases/tag/";
+    let index = path.find(marker)?;
+    let tag = &path[index + marker.len()..];
+    let tag = tag.trim_matches('/');
+    if tag.is_empty() || tag.contains('/') {
+        return None;
+    }
+    Some(tag.to_string())
 }
 
 /// 下载 Release 中的 EXE 到 `<data-dir>/update/`，校验 PE 魔数后返回本地路径。
@@ -610,5 +705,27 @@ mod tests {
         assert!(is_pe_executable(&good));
         assert!(!is_pe_executable(&bad));
         assert!(!is_pe_executable(&dir.path().join("missing.exe")));
+    }
+
+    #[test]
+    fn parse_latest_tag_from_web_redirect_location() {
+        assert_eq!(
+            parse_tag_from_release_location(
+                "https://github.com/ty969975553/ai-diff-workbench/releases/tag/v0.1.2"
+            ),
+            Some("v0.1.2".to_string())
+        );
+        assert_eq!(
+            parse_tag_from_release_location(
+                "/ty969975553/ai-diff-workbench/releases/tag/v0.1.3?x=1"
+            ),
+            Some("v0.1.3".to_string())
+        );
+        assert_eq!(
+            parse_tag_from_release_location(
+                "https://github.com/ty969975553/ai-diff-workbench/releases"
+            ),
+            None
+        );
     }
 }

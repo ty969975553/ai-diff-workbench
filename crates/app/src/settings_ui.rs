@@ -68,6 +68,7 @@ impl Workbench {
         }
         self.blame_commit_menu = None;
         self.palette.open = false;
+        self.about_open = false;
         self.help_open = false;
         self.export_dialog = None;
         self.import_result = None;

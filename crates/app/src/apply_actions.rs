@@ -908,6 +908,7 @@ impl Workbench {
         self.export_dialog = None;
         self.import_result = None;
         self.help_open = false;
+        self.about_open = false;
         self.palette.open = false;
         self.session_jobs.export_generation = self.session_jobs.export_generation.wrapping_add(1);
         self.session_jobs.import_generation = self.session_jobs.import_generation.wrapping_add(1);

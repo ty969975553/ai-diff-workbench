@@ -991,6 +991,7 @@ impl Workbench {
     /// 关闭其他覆盖层并递增其代次（打开导出 / 导入对话框前调用）。
     fn reset_extension_overlays(&mut self) {
         self.help_open = false;
+        self.about_open = false;
         self.palette.open = false;
         self.apply_overlay = None;
         self.session_jobs.apply_generation = self.session_jobs.apply_generation.wrapping_add(1);

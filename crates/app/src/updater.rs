@@ -121,6 +121,8 @@ pub(crate) struct ReleaseInfo {
     pub(crate) asset: Option<ReleaseAsset>,
     /// Release 页面地址（日志 / 提示用）。
     pub(crate) html_url: Option<String>,
+    /// Release 说明（GitHub 自动生成的版本差异文案，Markdown）。
+    pub(crate) body: Option<String>,
 }
 
 impl ReleaseInfo {
@@ -152,6 +154,12 @@ pub(crate) fn parse_latest_release(json_text: &str) -> Result<ReleaseInfo, Strin
     let html_url = object
         .get("html_url")
         .and_then(Value::as_str)
+        .map(str::to_string);
+    let body = object
+        .get("body")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|body| !body.is_empty())
         .map(str::to_string);
 
     let mut exact: Option<ReleaseAsset> = None;
@@ -188,6 +196,7 @@ pub(crate) fn parse_latest_release(json_text: &str) -> Result<ReleaseInfo, Strin
         version,
         asset,
         html_url,
+        body,
     })
 }
 
@@ -508,17 +517,24 @@ mod tests {
 
     #[test]
     fn parse_latest_release_picks_exe_asset() {
-        let json_text = r#"{
+        let json_text = r##"{
             "tag_name": "v0.2.0",
             "html_url": "https://github.com/ty969975553/ai-diff-workbench/releases/tag/v0.2.0",
+            "body": "What's Changed\n* fix: demo",
             "assets": [
                 {"name": "notes.txt", "browser_download_url": "https://example.com/notes.txt", "size": 10},
                 {"name": "review-workbench.exe", "browser_download_url": "https://example.com/review-workbench.exe", "size": 12345}
             ]
-        }"#;
+        }"##;
         let release = parse_latest_release(json_text).expect("parse");
         assert_eq!(release.tag, "v0.2.0");
         assert_eq!(release.version.display(), "0.2.0");
+        assert!(
+            release
+                .body
+                .as_deref()
+                .is_some_and(|body| body.contains("What's Changed"))
+        );
         assert!(is_release_newer(&release, &current_version()));
         assert_eq!(release.download_file_name(), "review-workbench-v0.2.0.exe");
         let asset = release.asset.expect("asset");

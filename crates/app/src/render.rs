@@ -435,6 +435,14 @@ impl Workbench {
             cx,
             |this, cx| this.toggle_settings(cx),
         );
+        let about = Self::titlebar_button(
+            "titlebar-about",
+            "关于",
+            self.about_open,
+            palette,
+            cx,
+            |this, cx| this.toggle_about(cx),
+        );
         TitleBar::new()
             .child(title)
             .child(
@@ -442,7 +450,8 @@ impl Workbench {
                     .flex_none()
                     .items_center()
                     .gap(px(6.0))
-                    .child(settings),
+                    .child(settings)
+                    .child(about),
             )
             .into_any_element()
     }
@@ -1501,6 +1510,9 @@ impl Workbench {
             return Some(element);
         }
         if let Some(element) = self.render_settings_overlay(palette, cx) {
+            return Some(element);
+        }
+        if let Some(element) = self.render_about_overlay(palette, cx) {
             return Some(element);
         }
         if let Some(element) = self.render_help_overlay(palette, cx) {

@@ -685,6 +685,7 @@ impl Workbench {
         self.import_result = None;
         self.apply_overlay = None;
         self.help_open = false;
+        self.about_open = false;
         self.palette.open = false;
         let state = SessionState {
             repo_root: repo_root.clone(),

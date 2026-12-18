@@ -127,6 +127,8 @@ impl Workbench {
                 return;
             }
         };
+        self.update_latest_version = Some(release.version.display());
+        self.update_release_notes = release.body.clone();
         let current = updater::current_version();
         if updater::is_release_newer(&release, &current) {
             if release.asset.is_none() {

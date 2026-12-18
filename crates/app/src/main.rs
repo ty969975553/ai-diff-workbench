@@ -8,6 +8,7 @@
 
 extern crate gpui_kit as gpui;
 
+mod about_ui;
 mod agent_actions;
 mod agent_job;
 mod agent_model;

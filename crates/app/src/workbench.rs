@@ -680,12 +680,18 @@ pub(crate) struct Workbench {
     pub(crate) help_open: bool,
     /// 设置覆盖层是否展开。
     pub(crate) settings_open: bool,
+    /// 关于覆盖层是否展开。
+    pub(crate) about_open: bool,
     /// 用户偏好设置（主题 / 强调色 / 代码字体与字号 / 自动更新），保存在 `settings.json`。
     pub(crate) settings: Settings,
     /// 自动更新状态（空闲 / 检查中 / 下载中 / 待重启 / 失败）。
     pub(crate) update_state: crate::update_actions::UpdateUiState,
     /// 自动更新任务代次（丢弃过期的检查 / 下载结果）。
     pub(crate) update_generation: u64,
+    /// 最近一次检查到的最新版本号（例如 `0.2.0`）。
+    pub(crate) update_latest_version: Option<String>,
+    /// 最近一次检查到的最新 Release 说明（GitHub 自动生成的版本差异文案）。
+    pub(crate) update_release_notes: Option<String>,
     /// 导出 Review 包对话框状态。
     pub(crate) export_dialog: Option<ExportDialogState>,
     /// 导入 Agent 结果摘要 / 错误对话框。
@@ -918,9 +924,12 @@ impl Workbench {
             palette: PaletteState::default(),
             help_open: false,
             settings_open: false,
+            about_open: false,
             settings,
             update_state: crate::update_actions::UpdateUiState::Idle,
             update_generation: 0,
+            update_latest_version: None,
+            update_release_notes: None,
             export_dialog: None,
             import_result: None,
             apply_overlay: None,
@@ -3211,6 +3220,10 @@ impl Workbench {
         }
         if self.settings_open {
             self.close_settings(cx);
+            return;
+        }
+        if self.about_open {
+            self.close_about(cx);
             return;
         }
         if self.help_open {

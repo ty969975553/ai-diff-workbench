@@ -471,6 +471,7 @@ impl Workbench {
     /// 关闭其他覆盖层/使在途任务失效，避免帮助层下叠加对话框。
     fn close_dialogs_for_help(&mut self) {
         self.palette.open = false;
+        self.about_open = false;
         self.export_dialog = None;
         self.import_result = None;
         self.apply_overlay = None;
@@ -565,6 +566,9 @@ impl Workbench {
     fn close_top_overlay(&mut self, cx: &mut Context<Self>) {
         if self.settings_open {
             self.close_settings(cx);
+            cx.stop_propagation();
+        } else if self.about_open {
+            self.close_about(cx);
             cx.stop_propagation();
         } else if self.help_open {
             self.close_help(cx);

@@ -81,10 +81,25 @@ jobs:
 
           Write-Host "Bumped version to $ver (tag $tag)"
 
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@v2
+      - name: Cache cargo registry
+        uses: actions/cache@v4
         with:
-          workspaces: ". -> target"
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/src
+          key: cargo-registry-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            cargo-registry-${{ runner.os }}-
+
+      - name: Cache release target
+        uses: actions/cache@v4
+        with:
+          path: target/release
+          key: cargo-target-release-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            cargo-target-release-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}-
+            cargo-target-release-${{ runner.os }}-
 
       - name: Build release
         shell: pwsh

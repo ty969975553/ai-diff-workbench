@@ -5,16 +5,62 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      version:
+        description: "发布版本标签（格式 vX.Y.Z，例如 v0.1.1）"
+        required: true
+        default: "v0.1.1"
+      prerelease:
+        description: "标记为预发布（Prerelease，不影响自动更新）"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build-windows:
     runs-on: windows-latest
     steps:
+      - name: Resolve version
+        id: version
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $tag = "${{ inputs.version }}".Trim()
+            if ($tag -notmatch '^v\d+\.\d+\.\d+$') {
+              throw "版本标签格式无效: '$tag'（应为 vX.Y.Z，例如 v0.1.1）"
+            }
+          } else {
+            $tag = "${{ github.ref_name }}"
+            if ($tag -notmatch '^v\d+\.\d+\.\d+$') {
+              throw "标签格式无效: '$tag'（应为 vX.Y.Z）"
+            }
+          }
+          if ("${{ inputs.prerelease }}" -eq "true") { $pre = "true" } else { $pre = "false" }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$($tag.TrimStart('v'))" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "pre=$pre" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Release tag: $tag"
+
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check tag does not already exist (manual dispatch)
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.version.outputs.tag }}"
+          git fetch --tags --quiet
+          if (git rev-parse -q --verify "refs/tags/$tag") {
+            throw "标签 $tag 已存在；请使用新的版本号（例如 v0.1.2）"
+          }
 
       - name: Install Rust toolchain (1.100.1)
         shell: pwsh
@@ -22,9 +68,36 @@ jobs:
           rustup toolchain install 1.100.1 --profile minimal --component rustfmt --component clippy
           rustup default 1.100.1
 
+      - name: Bump version metadata (manual dispatch)
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.version.outputs.version }}"
+          $tag = "${{ steps.version.outputs.tag }}"
+          $parts = $ver.Split('.')
+          $rcVer = "$($parts[0]),$($parts[1]),$($parts[2]),0"
+
+          $cargo = Get-Content Cargo.toml -Raw
+          $cargo = [regex]::Replace($cargo, '(?s)(\[workspace\.package\].*?version = )"[^"]+"', '${1}"' + $ver + '"')
+          Set-Content Cargo.toml $cargo -NoNewline -Encoding utf8
+
+          $rc = Get-Content crates/app/review-workbench.rc -Raw
+          $rc = [regex]::Replace($rc, 'FILEVERSION [\d,]+', "FILEVERSION $rcVer")
+          $rc = [regex]::Replace($rc, 'PRODUCTVERSION [\d,]+', "PRODUCTVERSION $rcVer")
+          $rc = [regex]::Replace($rc, '"FileVersion", "[^"]+"', "`"FileVersion`", `"$ver`"")
+          $rc = [regex]::Replace($rc, '"ProductVersion", "[^"]+"', "`"ProductVersion`", `"$ver`"")
+          Set-Content crates/app/review-workbench.rc $rc -NoNewline -Encoding utf8
+
+          Write-Host "Bumped version to $ver (tag $tag)"
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
       - name: Build release
         shell: pwsh
-        run: cargo build --workspace --release --locked
+        run: cargo build --workspace --release
 
       - name: Verify executable
         shell: pwsh
@@ -33,9 +106,24 @@ jobs:
           if (-not (Test-Path $exe)) { throw "missing $exe" }
           Get-Item $exe | Select-Object Name, Length, LastWriteTime
 
+      - name: Commit version bump and push tag (manual dispatch)
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.version.outputs.tag }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Cargo.toml Cargo.lock crates/app/review-workbench.rc
+          git commit -m "chore(release): $tag"
+          git tag $tag
+          git push origin "HEAD:${{ github.ref_name }}"
+          git push origin "refs/tags/$tag"
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.version.outputs.tag }}
           files: target/release/review-workbench.exe
           generate_release_notes: true
+          prerelease: ${{ steps.version.outputs.pre == 'true' }}
           fail_on_unmatched_files: true

@@ -22,6 +22,9 @@ concurrency:
 jobs:
   build-windows:
     runs-on: windows-latest
+    env:
+      # 直接使用 GitHub windows-latest runner 预装的 stable 工具链，跳过每次下载安装 1.100.1。
+      RUSTUP_TOOLCHAIN: stable
     steps:
       - name: Resolve version
         id: version
@@ -51,11 +54,11 @@ jobs:
             throw "标签 $tag 已存在；请使用新的版本号（例如 v0.1.2）"
           }
 
-      - name: Install Rust toolchain (1.100.1)
+      - name: Show Rust toolchain
         shell: pwsh
         run: |
-          rustup toolchain install 1.100.1 --profile minimal --component rustfmt --component clippy
-          rustup default 1.100.1
+          rustc --version
+          cargo --version
 
       - name: Bump version metadata
         shell: pwsh

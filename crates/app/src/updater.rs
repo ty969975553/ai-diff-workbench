@@ -231,24 +231,49 @@ fn build_client(timeout_secs: u64) -> Result<reqwest::blocking::Client, String> 
 
 /// 同步查询 GitHub 最新 Release（阻塞，需在后台任务中调用）。
 ///
-/// 优先走 GitHub REST API（可拿到自动生成的 Release 说明）；遇到 403 限流 / 429 /
-/// 404 等 API 失败时，回退到 `github.com/.../releases/latest` 的 302 重定向解析
-/// 最新标签，再按固定规则拼出 EXE 下载地址（不依赖 API 配额）。
+/// 优先走 `github.com/.../releases/latest` 的 302 重定向解析最新标签，再按固定规则
+/// 拼出 EXE 下载地址（不消耗 GitHub REST API 配额）；网页接口失败时才回退到 REST API。
 pub(crate) fn fetch_latest_release() -> Result<ReleaseInfo, String> {
-    match fetch_latest_release_api() {
+    match fetch_latest_release_web() {
         Ok(release) => Ok(release),
-        Err(api_error) => match fetch_latest_release_web() {
+        Err(web_error) => match fetch_latest_release_api() {
             Ok(release) => {
                 tracing::info!(
                     target: "workbench",
-                    "release API unavailable ({api_error}); fell back to web releases/latest: {}",
+                    "web releases/latest unavailable ({web_error}); fell back to REST API: {}",
                     release.tag
                 );
                 Ok(release)
             }
-            Err(web_error) => Err(format!("{api_error}；网页回退也失败：{web_error}")),
+            Err(api_error) => Err(format!(
+                "网页接口失败：{web_error}；REST API 回退也失败：{api_error}"
+            )),
         },
     }
+}
+
+/// 按标签查询 Release 说明（仅供发现新版本时展示差异文案，失败时静默返回 `None`）。
+pub(crate) fn fetch_release_notes(tag: &str) -> Option<String> {
+    let client = build_client(CHECK_TIMEOUT_SECS).ok()?;
+    let url =
+        format!("https://api.github.com/repos/ty969975553/ai-diff-workbench/releases/tags/{tag}");
+    let response = client
+        .get(url)
+        .header("Accept", "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", "2022-11-28")
+        .send()
+        .ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    let text = response.text().ok()?;
+    let value: Value = serde_json::from_str(&text).ok()?;
+    value
+        .get("body")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|body| !body.is_empty())
+        .map(str::to_string)
 }
 
 fn fetch_latest_release_api() -> Result<ReleaseInfo, String> {

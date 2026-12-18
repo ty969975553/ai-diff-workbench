@@ -93,7 +93,15 @@ impl Workbench {
         );
         cx.spawn(async move |this, cx| {
             let result = cx
-                .background_spawn(async move { updater::fetch_latest_release() })
+                .background_spawn(async move {
+                    let mut release = updater::fetch_latest_release()?;
+                    if updater::is_release_newer(&release, &updater::current_version())
+                        && release.body.is_none()
+                    {
+                        release.body = updater::fetch_release_notes(&release.tag);
+                    }
+                    Ok::<ReleaseInfo, String>(release)
+                })
                 .await;
             let _ = this.update(cx, |this, cx| {
                 this.on_update_check_finished(generation, result, cx);

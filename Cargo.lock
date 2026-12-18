@@ -6965,7 +6965,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rw-agent-bridge"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rw-ai-review",
  "rw-annotation",
@@ -6979,7 +6979,7 @@ dependencies = [
 
 [[package]]
 name = "rw-ai-review"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rw-annotation",
  "rw-core",
@@ -6990,7 +6990,7 @@ dependencies = [
 
 [[package]]
 name = "rw-annotation"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rw-core",
  "serde",
@@ -7000,7 +7000,7 @@ dependencies = [
 
 [[package]]
 name = "rw-app"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "embed-resource",
@@ -7018,7 +7018,7 @@ dependencies = [
 
 [[package]]
 name = "rw-apply"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rw-diff-engine",
  "serde",
@@ -7031,7 +7031,7 @@ dependencies = [
 
 [[package]]
 name = "rw-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -7041,7 +7041,7 @@ dependencies = [
 
 [[package]]
 name = "rw-diff-engine"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chardetng",
  "encoding_rs",
@@ -7056,7 +7056,7 @@ dependencies = [
 
 [[package]]
 name = "rw-git-backend"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "gix",
  "tempfile",
@@ -7065,7 +7065,7 @@ dependencies = [
 
 [[package]]
 name = "rw-persistence"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "gix",
  "rusqlite",
@@ -7079,7 +7079,7 @@ dependencies = [
 
 [[package]]
 name = "rw-service"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rw-agent-bridge",
  "rw-ai-review",
@@ -7099,7 +7099,7 @@ dependencies = [
 
 [[package]]
 name = "rw-ui-diff"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "gpui-kit",
  "rw-diff-engine",
@@ -7108,7 +7108,7 @@ dependencies = [
 
 [[package]]
 name = "rw-ui-review"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "gpui-kit",
  "rw-ai-review",

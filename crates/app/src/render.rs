@@ -906,14 +906,10 @@ impl Workbench {
                         Some(LeftSelection::ChangeFile { group: selected_group, path })
                             if *selected_group == group.group && path == &file.path
                     );
-                    let name = file
-                        .path
-                        .rsplit('/')
-                        .next()
-                        .unwrap_or(&file.path)
-                        .to_string();
                     children.push(
-                        self.render_change_row(file, row_index, selected, &name, 0, palette, cx),
+                        self.render_change_row(
+                            file, row_index, selected, &file.path, 0, palette, cx,
+                        ),
                     );
                     row_index += 1;
                 }
@@ -1198,18 +1194,12 @@ impl Workbench {
                         if commit_id == &commit.id && path == &change.path
                 );
                 let commit_for_click = commit.clone();
-                let name = change
-                    .path
-                    .rsplit('/')
-                    .next()
-                    .unwrap_or(&change.path)
-                    .to_string();
                 children.push(self.render_commit_file_row(
                     commit_for_click,
                     change,
                     index,
                     selected,
-                    &name,
+                    &change.path,
                     0,
                     palette,
                     cx,

@@ -680,8 +680,12 @@ pub(crate) struct Workbench {
     pub(crate) help_open: bool,
     /// 设置覆盖层是否展开。
     pub(crate) settings_open: bool,
-    /// 用户偏好设置（主题 / 强调色 / 代码字体与字号），保存在 `settings.json`。
+    /// 用户偏好设置（主题 / 强调色 / 代码字体与字号 / 自动更新），保存在 `settings.json`。
     pub(crate) settings: Settings,
+    /// 自动更新状态（空闲 / 检查中 / 下载中 / 待重启 / 失败）。
+    pub(crate) update_state: crate::update_actions::UpdateUiState,
+    /// 自动更新任务代次（丢弃过期的检查 / 下载结果）。
+    pub(crate) update_generation: u64,
     /// 导出 Review 包对话框状态。
     pub(crate) export_dialog: Option<ExportDialogState>,
     /// 导入 Agent 结果摘要 / 错误对话框。
@@ -915,6 +919,8 @@ impl Workbench {
             help_open: false,
             settings_open: false,
             settings,
+            update_state: crate::update_actions::UpdateUiState::Idle,
+            update_generation: 0,
             export_dialog: None,
             import_result: None,
             apply_overlay: None,
@@ -926,6 +932,7 @@ impl Workbench {
             workbench.set_status(format!("设置告警：{warning}"), true, cx);
         }
         workbench.start_service_task(cx);
+        workbench.maybe_schedule_daily_update_check(cx);
         // 默认聚焦根视图（上下文 `Workbench`）：欢迎页无 DiffView 可聚焦；
         // 需要 DiffView 快捷键时按 Ctrl+2 或点击代码行聚焦 DiffView。
         workbench.focus_handle.focus(window, cx);

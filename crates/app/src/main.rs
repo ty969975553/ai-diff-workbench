@@ -45,6 +45,8 @@ mod settings_ui;
 mod shell_integration;
 mod status;
 mod syntax_job;
+mod update_actions;
+mod updater;
 mod version_actions;
 mod workbench;
 

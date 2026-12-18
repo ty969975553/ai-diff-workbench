@@ -143,6 +143,8 @@ pub(crate) struct Settings {
     pub(crate) editor_font_family: String,
     /// 代码字号（逻辑像素，9..=32）。
     pub(crate) editor_font_size_px: f32,
+    /// 是否在每日首次启动时自动检查并下载更新（默认开启）。
+    pub(crate) auto_update: bool,
 }
 
 impl Default for Settings {
@@ -152,6 +154,7 @@ impl Default for Settings {
             accent: AccentPreference::Blue,
             editor_font_family: DEFAULT_FONT_FAMILY.to_string(),
             editor_font_size_px: DEFAULT_FONT_SIZE_PX,
+            auto_update: true,
         }
     }
 }
@@ -193,6 +196,7 @@ impl Settings {
             "accent": self.accent.as_str(),
             "editor_font_family": self.editor_font_family,
             "editor_font_size_px": self.editor_font_size_px,
+            "auto_update": self.auto_update,
         });
         serde_json::to_string_pretty(&value).unwrap_or_else(|_| "{}".to_string())
     }
@@ -235,6 +239,12 @@ impl Settings {
                     settings.editor_font_size_px = number as f32;
                 }
                 _ => warnings.push(format!("忽略非法的 editor_font_size_px 取值：{size}")),
+            }
+        }
+        if let Some(auto_update) = object.get("auto_update") {
+            match auto_update.as_bool() {
+                Some(value) => settings.auto_update = value,
+                None => warnings.push(format!("忽略非法的 auto_update 取值：{auto_update}")),
             }
         }
         settings.normalize();
@@ -301,6 +311,7 @@ mod tests {
             accent: AccentPreference::Purple,
             editor_font_family: "JetBrains Mono".to_string(),
             editor_font_size_px: 17.0,
+            auto_update: false,
         };
         let (parsed, warnings) = Settings::from_json_str(&settings.to_json_string());
         assert!(warnings.is_empty());
@@ -362,6 +373,7 @@ mod tests {
             accent: AccentPreference::Orange,
             editor_font_family: "Consolas".to_string(),
             editor_font_size_px: 15.0,
+            auto_update: false,
         };
         let path = settings.save(dir.path()).expect("save");
         assert_eq!(path, Settings::path(dir.path()));

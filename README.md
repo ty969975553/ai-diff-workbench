@@ -143,6 +143,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\phase0-acceptance.ps1
 
 `tools/phase0-acceptance.ps1` 是 Phase 0 验收证据脚本：以 release EXE 运行验收流程并采集截图与日志（证据归档在 `docs/screenshots/phase0/`，具体参数见脚本头部注释）。`tools/ui-driver.ps1`（真实 Win32 输入驱动 + PrintWindow 截图）与 `tools/capture-window.ps1`（单窗口截图）是它们使用的基础工具；`ui-driver.ps1` 的头部注释给出了步骤语法（`wait`、`shot`、`wheel`、`key`、`type`、`dpi`、`modules`、`gpu` 等）。
 
+### 发布与自动更新
+
+- **GitHub Release 工作流**：`.github/workflows/release.yml` 在推送 `v*` 标签（或手动 `workflow_dispatch`）时于 `windows-latest` 上执行 `cargo build --workspace --release --locked`，并把 `target/release/review-workbench.exe` 作为 Release 资产发布（自动生成 release notes）。发布步骤：更新 `Cargo.toml` / `crates/app/review-workbench.rc` 版本号并提交 → `git tag v0.1.0` → `git push origin main v0.1.0`。
+- **应用内自动更新**：查询 `https://api.github.com/repos/ty969975553/ai-diff-workbench/releases/latest`，比较 `tag_name` 与当前版本；有新版本时下载最新 Release 的 `review-workbench.exe` 到 `<data-dir>\update\`，校验 PE 魔数与大小后在设置页点击「重启并更新」，由 PowerShell 脚本等待进程退出、覆盖当前 EXE 并重启。
+- **设置 → 更新**：`自动更新` 开关（默认开，开启时每日首次启动检查一次，检查日期记录在 `<data-dir>\update-state.json`）、`检查更新` 主动按钮、状态显示与 `重启并更新` 按钮。
+
 ---
 
 ## 使用说明（框架迭代第 2 轮：应用服务、会话、版本与 Review 面板）

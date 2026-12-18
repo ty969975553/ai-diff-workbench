@@ -18,6 +18,8 @@ use crate::render::UiPalette;
 use crate::settings::{
     AccentPreference, DEFAULT_FONT_SIZE_PX, FONT_FAMILY_OPTIONS, Settings, ThemePreference,
 };
+use crate::update_actions::UpdateUiState;
+use crate::updater::CURRENT_VERSION;
 use crate::workbench::{OpenSettings, Workbench, Workspace};
 
 /// 把设置应用到 GPUI Kit 主题：切换深色 / 浅色，并按需覆盖强调色（`blue`）。
@@ -254,7 +256,7 @@ impl Workbench {
     }
 
     /// 把当前设置写入 `<data-dir>/settings.json`；失败时写入日志与状态栏。
-    fn persist_settings(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn persist_settings(&mut self, cx: &mut Context<Self>) {
         match self.settings.save(&self.app.data_dir) {
             Ok(path) => tracing::info!(target: "workbench", "settings saved: {}", path.display()),
             Err(error) => {
@@ -275,10 +277,10 @@ impl Workbench {
         if !self.settings_open {
             return None;
         }
-        let panel = dialog_panel(600.0, 620.0, palette);
+        let panel = dialog_panel(600.0, 720.0, palette);
         let header = dialog_header(
             "设置",
-            "外观与代码字体偏好：更改立即生效并保存到 settings.json（Ctrl+, 打开 / 关闭，Esc 关闭）",
+            "外观、代码字体与更新偏好：更改立即生效并保存到 settings.json（Ctrl+, 打开 / 关闭，Esc 关闭）",
             palette,
             cx,
             Workbench::close_settings,
@@ -295,6 +297,7 @@ impl Workbench {
         body = body
             .child(render_appearance_section(self, palette, cx))
             .child(render_font_section(self, palette, cx))
+            .child(render_update_section(self, palette, cx))
             .child(render_integration_section(self, palette, cx));
 
         let footer = dialog_footer(palette)
@@ -472,6 +475,94 @@ fn render_font_section(
         .child(dialog_section_title("代码字体（Diff 区域）", palette))
         .child(family_row)
         .child(size_row)
+        .into_any_element()
+}
+
+/// 自动更新小节：自动检查开关（每日首次启动检查一次）、检查更新按钮与状态。
+fn render_update_section(
+    workbench: &Workbench,
+    palette: UiPalette,
+    cx: &mut Context<Workbench>,
+) -> AnyElement {
+    let auto = workbench.settings.auto_update;
+    let state = &workbench.update_state;
+    let busy = state.is_busy();
+    let auto_row = setting_row(
+        "自动更新",
+        palette,
+        vec![
+            option_chip(
+                "settings-auto-update-on",
+                "开（每日首次启动检查）",
+                auto,
+                palette,
+                cx,
+                |this, cx| this.set_auto_update(true, cx),
+                None,
+            ),
+            option_chip(
+                "settings-auto-update-off",
+                "关",
+                !auto,
+                palette,
+                cx,
+                |this, cx| this.set_auto_update(false, cx),
+                None,
+            ),
+        ],
+    );
+    let (status_text, status_color) = match state {
+        UpdateUiState::Idle => (
+            format!("当前版本 v{CURRENT_VERSION}，尚未检查更新"),
+            palette.muted_foreground,
+        ),
+        UpdateUiState::Checking => ("正在检查更新…".to_string(), palette.blue),
+        UpdateUiState::Downloading { version } => {
+            (format!("正在下载新版本 v{version}…"), palette.blue)
+        }
+        UpdateUiState::UpToDate { version } => {
+            (format!("当前已是最新版本 v{version}"), palette.green)
+        }
+        UpdateUiState::Ready { version, .. } => (
+            format!("新版本 v{version} 已下载，点击「重启并更新」完成升级"),
+            palette.green,
+        ),
+        UpdateUiState::Failed(message) => (format!("更新失败：{message}"), palette.red),
+    };
+    let mut controls = vec![dialog_button(
+        "settings-update-check",
+        "检查更新",
+        false,
+        !busy,
+        palette,
+        cx,
+        |this, _window, cx| this.start_update_check(false, cx),
+    )];
+    if let UpdateUiState::Ready { .. } = state {
+        controls.push(dialog_button(
+            "settings-update-install",
+            "重启并更新",
+            true,
+            true,
+            palette,
+            cx,
+            |this, _window, cx| this.install_update_and_restart(cx),
+        ));
+    }
+    div()
+        .w_full()
+        .flex()
+        .flex_col()
+        .gap(px(8.0))
+        .child(dialog_section_title("更新（GitHub Release）", palette))
+        .child(auto_row)
+        .child(setting_row("版本", palette, controls))
+        .child(text_line(status_text, status_color, 10.5))
+        .child(text_line(
+            "从 GitHub 最新 Release 下载 review-workbench.exe 并在重启后替换当前程序；自动更新开启时每日首次启动检查一次。".to_string(),
+            palette.muted_foreground,
+            10.5,
+        ))
         .into_any_element()
 }
 

@@ -12,7 +12,7 @@ use crate::updater::CURRENT_VERSION;
 use crate::workbench::Workbench;
 
 /// 应用作者（与 `review-workbench.rc` 的 CompanyName 保持一致）。
-pub(crate) const APP_AUTHOR: &str = "kkteam-tengyang";
+pub(crate) const APP_AUTHOR: &str = "tengyang";
 /// 构建期写入的 Git commit 短哈希。
 pub(crate) const GIT_COMMIT_HASH: &str = match option_env!("RW_GIT_COMMIT_HASH") {
     Some(hash) => hash,

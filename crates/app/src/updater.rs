@@ -231,6 +231,12 @@ pub(crate) fn fetch_latest_release() -> Result<ReleaseInfo, String> {
         .map_err(|error| format!("请求 GitHub Release 失败：{error}"))?;
     let status = response.status();
     if !status.is_success() {
+        if status.as_u16() == 404 {
+            return Err(
+                "GitHub Release 接口返回 404：仓库可能为私有或尚未发布任何 Release（自动更新需要公开仓库且至少发布一个 Release）"
+                    .to_string(),
+            );
+        }
         return Err(format!("GitHub Release 接口返回 HTTP {status}"));
     }
     let text = response

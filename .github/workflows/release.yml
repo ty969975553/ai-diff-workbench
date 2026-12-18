@@ -1,9 +1,6 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
     inputs:
       version:
@@ -30,16 +27,9 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
-            $tag = "${{ inputs.version }}".Trim()
-            if ($tag -notmatch '^v\d+\.\d+\.\d+$') {
-              throw "版本标签格式无效: '$tag'（应为 vX.Y.Z，例如 v0.1.1）"
-            }
-          } else {
-            $tag = "${{ github.ref_name }}"
-            if ($tag -notmatch '^v\d+\.\d+\.\d+$') {
-              throw "标签格式无效: '$tag'（应为 vX.Y.Z）"
-            }
+          $tag = "${{ inputs.version }}".Trim()
+          if ($tag -notmatch '^v\d+\.\d+\.\d+$') {
+            throw "版本标签格式无效: '$tag'（应为 vX.Y.Z，例如 v0.1.1）"
           }
           if ("${{ inputs.prerelease }}" -eq "true") { $pre = "true" } else { $pre = "false" }
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
@@ -52,8 +42,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Check tag does not already exist (manual dispatch)
-        if: github.event_name == 'workflow_dispatch'
+      - name: Check tag does not already exist
         shell: pwsh
         run: |
           $tag = "${{ steps.version.outputs.tag }}"
@@ -68,8 +57,7 @@ jobs:
           rustup toolchain install 1.100.1 --profile minimal --component rustfmt --component clippy
           rustup default 1.100.1
 
-      - name: Bump version metadata (manual dispatch)
-        if: github.event_name == 'workflow_dispatch'
+      - name: Bump version metadata
         shell: pwsh
         run: |
           $ver = "${{ steps.version.outputs.version }}"
@@ -106,8 +94,7 @@ jobs:
           if (-not (Test-Path $exe)) { throw "missing $exe" }
           Get-Item $exe | Select-Object Name, Length, LastWriteTime
 
-      - name: Commit version bump and push tag (manual dispatch)
-        if: github.event_name == 'workflow_dispatch'
+      - name: Commit version bump and push tag
         shell: pwsh
         run: |
           $tag = "${{ steps.version.outputs.tag }}"

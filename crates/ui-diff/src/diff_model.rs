@@ -22,8 +22,57 @@ use crate::model::{
     MIN_FONT_SIZE_PX, char_width_px, find_matches,
 };
 
-/// 水平滚动范围估算中额外的左右内边距（逻辑像素）。
+/// 水平滚动范围估算中额外的左侧代码内边距与尾部留白（逻辑像素）。
 const HORIZONTAL_PADDING_PX: f32 = 36.0;
+/// 行号栏宽度（与 `diff_render::GUTTER_WIDTH_PX` 保持一致）。
+const GUTTER_WIDTH_PX: f32 = 64.0;
+/// Unified 模式增删标记列宽度（与 `diff_render::UNIFIED_MARKER_WIDTH_PX` 保持一致）。
+const UNIFIED_MARKER_WIDTH_PX: f32 = 18.0;
+/// 双栏 / 独立 / 统一模式两栏之间的分隔线宽度（与 `diff_render` 保持一致）。
+const PANE_DIVIDER_WIDTH_PX: f32 = 1.0;
+/// 默认左右分栏比例（左栏占可用宽度的比例）。
+pub const DEFAULT_SPLIT_RATIO: f32 = 0.5;
+/// 分栏比例允许范围（左栏最少占 20%、最多占 80%）。
+pub const MIN_SPLIT_RATIO: f32 = 0.2;
+/// 分栏比例允许范围上限。
+pub const MAX_SPLIT_RATIO: f32 = 0.8;
+/// 单个窗格最小宽度（像素）；窗口足够宽时用它限制分隔条拖动范围。
+pub const MIN_PANE_WIDTH_PX: f32 = 240.0;
+/// 键盘左右方向键与滚动条箭头按钮的单次水平滚动步长（显示列数）。
+pub const HORIZONTAL_STEP_CHARS: f32 = 4.0;
+/// 点击水平滚动条轨道空白处时的翻页比例（占该栏可见代码宽度）。
+const HORIZONTAL_PAGE_FRACTION: f32 = 0.88;
+
+/// 水平滚动所属的窗格；双栏 / 独立模式左右各一份，统一模式一份。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DiffPane {
+    /// 左侧 / 旧版本窗格。
+    Left,
+    /// 右侧 / 新版本窗格。
+    Right,
+    /// 统一视图（Unified）窗格。
+    Unified,
+}
+
+impl DiffPane {
+    /// 内部数组下标。
+    const fn index(self) -> usize {
+        match self {
+            DiffPane::Left => 0,
+            DiffPane::Right => 1,
+            DiffPane::Unified => 2,
+        }
+    }
+
+    /// 元素 ID 与日志使用的稳定短标签。
+    pub const fn label(self) -> &'static str {
+        match self {
+            DiffPane::Left => "left",
+            DiffPane::Right => "right",
+            DiffPane::Unified => "unified",
+        }
+    }
+}
 
 /// 视口懒语法高亮的默认上下预取边距（行）。
 pub const DEFAULT_SYNTAX_VIEWPORT_MARGIN_LINES: usize = 40;
@@ -313,6 +362,7 @@ pub struct DiffViewModel {
     display_mode: DiffDisplayMode,
     last_split_mode: DiffDisplayMode,
     show_whitespace: bool,
+    wrap_lines: bool,
     decisions: HunkDecisionSet,
     markers: LineMarkers,
     selection: Option<LineSelection>,
@@ -334,9 +384,10 @@ pub struct DiffViewModel {
     find_matches: Vec<DiffFindMatch>,
     find_current: Option<usize>,
     find_line_spans: BTreeMap<(DiffSide, u32), Vec<(usize, usize)>>,
-    h_offset_px: f32,
+    split_ratio: f32,
+    h_offsets_px: [f32; 3],
     viewport_width_px: f32,
-    max_line_cols: usize,
+    max_line_cols: [usize; 2],
     font_size_px: f32,
     font_family: String,
 }
@@ -368,6 +419,7 @@ impl DiffViewModel {
             display_mode: DiffDisplayMode::SideBySide,
             last_split_mode: DiffDisplayMode::SideBySide,
             show_whitespace: false,
+            wrap_lines: false,
             decisions: HunkDecisionSet::new(),
             markers: LineMarkers::new(),
             selection: None,
@@ -389,9 +441,10 @@ impl DiffViewModel {
             find_matches: Vec::new(),
             find_current: None,
             find_line_spans: BTreeMap::new(),
-            h_offset_px: 0.0,
+            split_ratio: DEFAULT_SPLIT_RATIO,
+            h_offsets_px: [0.0; 3],
             viewport_width_px: 0.0,
-            max_line_cols: 0,
+            max_line_cols: [0; 2],
             font_size_px: DEFAULT_FONT_SIZE_PX,
             font_family: DEFAULT_FONT_FAMILY.to_string(),
         }
@@ -406,6 +459,7 @@ impl DiffViewModel {
         let last_split = self.last_split_mode;
         let show_whitespace = self.show_whitespace;
         let viewport_width_px = self.viewport_width_px;
+        let split_ratio = self.split_ratio;
         let font_size_px = self.font_size_px;
         let font_family = self.font_family.clone();
         *self = Self::new();
@@ -414,6 +468,7 @@ impl DiffViewModel {
         self.last_split_mode = last_split;
         self.show_whitespace = show_whitespace;
         self.viewport_width_px = viewport_width_px;
+        self.split_ratio = split_ratio;
         self.font_size_px = font_size_px;
         self.font_family = font_family;
     }
@@ -484,6 +539,7 @@ impl DiffViewModel {
         );
     }
 
+    #[allow(clippy::too_many_lines)]
     fn apply_diff(
         &mut self,
         diff: FileDiff,
@@ -549,7 +605,10 @@ impl DiffViewModel {
         };
 
         let derived = DerivedTables::build(&diff, &left, &right);
-        let max_line_cols = left.max_line_chars().max(right.max_line_chars());
+        let max_line_cols = [left.max_line_display_cols(), right.max_line_display_cols()];
+        if !same_file {
+            self.h_offsets_px = [0.0; 3];
+        }
 
         self.diff = Some(diff);
         self.left = Some(left);
@@ -593,7 +652,7 @@ impl DiffViewModel {
             self.right_top = 0;
         }
         self.rebuild_find_matches();
-        self.clamp_h_offset();
+        self.clamp_h_offsets();
     }
 
     /// 当前状态。
@@ -679,8 +738,8 @@ impl DiffViewModel {
         self.find_matches.clear();
         self.find_current = None;
         self.find_line_spans.clear();
-        self.h_offset_px = 0.0;
-        self.max_line_cols = 0;
+        self.h_offsets_px = [0.0; 3];
+        self.max_line_cols = [0; 2];
     }
 
     /// 手动清空所有待处理的滚动请求（一般无需调用）。
@@ -753,7 +812,7 @@ impl DiffViewModel {
     pub fn set_font_size(&mut self, size_px: f32) -> f32 {
         if size_px.is_finite() {
             self.font_size_px = size_px.clamp(MIN_FONT_SIZE_PX, MAX_FONT_SIZE_PX);
-            self.clamp_h_offset();
+            self.clamp_h_offsets();
         }
         self.font_size_px
     }
@@ -812,6 +871,8 @@ impl DiffViewModel {
             self.restore_anchor(anchor);
         }
         self.pending_scrolls.clear();
+        self.clamp_split_ratio();
+        self.clamp_h_offsets();
         self.queue_current_mode_scroll();
     }
 
@@ -966,6 +1027,11 @@ impl DiffViewModel {
         }
     }
 
+    /// 把当前模式的顶部行加入待滚动目标（切换换行/视图模式后同步滚动位置）。
+    pub fn request_scroll_to_top(&mut self) {
+        self.queue_current_mode_scroll();
+    }
+
     fn queue_current_mode_scroll(&mut self) {
         match self.display_mode {
             DiffDisplayMode::SideBySide => self.push_scroll(DiffListId::Shared, self.sbs_top),
@@ -1069,47 +1135,229 @@ impl DiffViewModel {
 
     // ---- 水平滚动 ---------------------------------------------------------
 
-    /// 设置视口宽度（视图测量后调用），用于计算最大水平偏移。
+    /// 设置视口宽度（视图测量后调用），用于计算分栏宽度与最大水平偏移。
     pub fn set_viewport_width_px(&mut self, width: f32) {
         if width.is_finite() && width > 0.0 {
             self.viewport_width_px = width;
-            self.clamp_h_offset();
+            self.clamp_split_ratio();
+            self.clamp_h_offsets();
         }
     }
 
-    /// 最大水平滚动偏移（像素，不小于 0）。
-    pub fn max_h_offset_px(&self) -> f32 {
+    /// 是否启用超长行自动换行（启用时禁用水平滚动）。
+    pub fn wrap_lines(&self) -> bool {
+        self.wrap_lines
+    }
+
+    /// 设置超长行自动换行；开启时把所有窗格的水平偏移复位为 0。
+    pub fn set_wrap_lines(&mut self, wrap: bool) {
+        self.wrap_lines = wrap;
+        if wrap {
+            self.h_offsets_px = [0.0; 3];
+        }
+    }
+
+    /// 左右分栏比例（左栏宽度占比，0.2..=0.8，受最小窗格宽度约束）。
+    pub fn split_ratio(&self) -> f32 {
+        self.split_ratio
+    }
+
+    /// 设置左右分栏比例（内部按窗口宽度与最小窗格宽度钳制），并重新钳制水平偏移。
+    pub fn set_split_ratio(&mut self, ratio: f32) {
+        if ratio.is_finite() {
+            self.split_ratio = ratio;
+            self.clamp_split_ratio();
+            self.clamp_h_offsets();
+        }
+    }
+
+    /// 当前窗口下允许的分栏比例范围（保证两栏都不窄于 [`MIN_PANE_WIDTH_PX`]）。
+    fn split_ratio_bounds(&self) -> (f32, f32) {
+        let usable = self.viewport_width_px - PANE_DIVIDER_WIDTH_PX;
+        if usable <= 0.0 {
+            return (MIN_SPLIT_RATIO, MAX_SPLIT_RATIO);
+        }
+        let min = (MIN_PANE_WIDTH_PX / usable).clamp(MIN_SPLIT_RATIO, 0.5);
+        (min, 1.0 - min)
+    }
+
+    fn clamp_split_ratio(&mut self) {
+        let (min, max) = self.split_ratio_bounds();
+        self.split_ratio = self.split_ratio.clamp(min, max);
+    }
+
+    /// 某个窗格的实际宽度（像素）；双栏 / 独立模式按当前分栏比例分割视口。
+    pub fn pane_width_px(&self, pane: DiffPane) -> f32 {
+        let viewport = self.viewport_width_px.max(0.0);
+        match pane {
+            DiffPane::Unified => viewport,
+            DiffPane::Left | DiffPane::Right => {
+                if self.display_mode == DiffDisplayMode::Unified {
+                    return viewport;
+                }
+                let left = viewport * self.split_ratio;
+                match pane {
+                    DiffPane::Left => left,
+                    _ => (viewport - PANE_DIVIDER_WIDTH_PX - left).max(0.0),
+                }
+            }
+        }
+    }
+
+    /// 某个窗格实际可见的代码区宽度（像素）：扣除行号栏、标记列与分栏。
+    pub fn code_viewport_width_px(&self, pane: DiffPane) -> f32 {
+        match pane {
+            // 统一模式有旧 / 新两组行号栏与增删标记列。
+            DiffPane::Unified => {
+                (self.pane_width_px(pane) - 2.0 * GUTTER_WIDTH_PX - UNIFIED_MARKER_WIDTH_PX)
+                    .max(0.0)
+            }
+            DiffPane::Left | DiffPane::Right => {
+                (self.pane_width_px(pane) - GUTTER_WIDTH_PX).max(0.0)
+            }
+        }
+    }
+
+    /// 某个窗格对应文档的最长行显示列数。
+    pub fn max_line_cols_for(&self, pane: DiffPane) -> usize {
+        match pane {
+            DiffPane::Left => self.max_line_cols[0],
+            DiffPane::Right => self.max_line_cols[1],
+            DiffPane::Unified => self.max_line_cols[0].max(self.max_line_cols[1]),
+        }
+    }
+
+    /// 最大水平滚动偏移（像素，不小于 0）；自动换行模式下恒为 0。
+    ///
+    /// 每个窗格按自己的最长行与自己的实际代码区宽度独立计算：左 / 右栏互不影响，
+    /// 统一模式扣除两组行号栏与标记列。
+    pub fn max_h_offset_px(&self, pane: DiffPane) -> f32 {
+        if self.wrap_lines || self.viewport_width_px <= 0.0 {
+            return 0.0;
+        }
+        let max_cols = self.max_line_cols_for(pane);
+        if max_cols == 0 {
+            return 0.0;
+        }
         let char_width = char_width_px(self.font_size_px);
-        let content_width = self.max_line_cols as f32 * char_width + HORIZONTAL_PADDING_PX;
-        (content_width - self.viewport_width_px).max(0.0)
+        let content_width = max_cols as f32 * char_width + HORIZONTAL_PADDING_PX;
+        (content_width - self.code_viewport_width_px(pane)).max(0.0)
     }
 
-    /// 当前共享水平偏移（像素，向右滚动为正）；左右代码区共享，行号栏保持固定。
-    pub fn h_offset_px(&self) -> f32 {
-        self.h_offset_px
+    /// 最近一次记录的视口宽度（像素）。
+    pub fn viewport_width_px(&self) -> f32 {
+        self.viewport_width_px
     }
 
-    /// 按增量滚动水平偏移（正数向右），返回钳制后的新偏移。
-    pub fn scroll_horizontal_by(&mut self, delta_px: f32) -> f32 {
-        if !delta_px.is_finite() {
-            return self.h_offset_px;
+    /// 两份文档中最长行的显示列数（日志与兼容用）。
+    pub fn max_line_cols(&self) -> usize {
+        self.max_line_cols[0].max(self.max_line_cols[1])
+    }
+
+    /// 某个窗格当前的像素水平偏移（向右为正）。
+    pub fn h_offset_px(&self, pane: DiffPane) -> f32 {
+        self.h_offsets_px[pane.index()]
+    }
+
+    /// 直接设置某个窗格的水平偏移（滑块拖动用），返回钳制后的值。
+    pub fn set_h_offset_px(&mut self, pane: DiffPane, offset: f32) -> f32 {
+        if !offset.is_finite() {
+            return self.h_offset_px(pane);
         }
-        let max = self.max_h_offset_px();
-        self.h_offset_px = (self.h_offset_px + delta_px).clamp(0.0, max);
-        self.h_offset_px
+        let max = self.max_h_offset_px(pane);
+        let clamped = offset.clamp(0.0, max);
+        self.h_offsets_px[pane.index()] = clamped;
+        clamped
     }
 
-    /// 把水平偏移复位为 0。
-    pub fn reset_h_offset(&mut self) {
-        self.h_offset_px = 0.0;
+    /// 把指定窗格的水平偏移复位为 0。
+    pub fn reset_h_offset(&mut self, pane: DiffPane) {
+        self.h_offsets_px[pane.index()] = 0.0;
     }
 
-    fn clamp_h_offset(&mut self) {
-        let max = self.max_h_offset_px();
-        if !self.h_offset_px.is_finite() {
-            self.h_offset_px = 0.0;
-        } else {
-            self.h_offset_px = self.h_offset_px.clamp(0.0, max);
+    /// 把全部窗格的水平偏移复位为 0。
+    pub fn reset_h_offsets(&mut self) {
+        self.h_offsets_px = [0.0; 3];
+    }
+
+    /// 按增量滚动某个窗格的水平偏移（正数向右），返回钳制后的新偏移。
+    pub fn scroll_horizontal_by(&mut self, pane: DiffPane, delta_px: f32) -> f32 {
+        if !delta_px.is_finite() {
+            return self.h_offset_px(pane);
+        }
+        let next = self.h_offset_px(pane) + delta_px;
+        self.set_h_offset_px(pane, next)
+    }
+
+    /// 按显示列数滚动某个窗格的水平偏移（字符宽度按当前字号估算）。
+    pub fn scroll_horizontal_chars(&mut self, pane: DiffPane, chars: f32) -> f32 {
+        let step = char_width_px(self.font_size_px) * chars;
+        self.scroll_horizontal_by(pane, step)
+    }
+
+    /// 按统一小步进（[`HORIZONTAL_STEP_CHARS`] 列）滚动；键盘与箭头按钮共用。
+    pub fn scroll_horizontal_step(&mut self, pane: DiffPane, direction: f32) -> f32 {
+        self.scroll_horizontal_chars(pane, direction * HORIZONTAL_STEP_CHARS)
+    }
+
+    /// 按可见代码宽度翻页滚动（-1 向左，+1 向右）；点击轨道空白处使用。
+    pub fn scroll_horizontal_page(&mut self, pane: DiffPane, direction: f32) -> f32 {
+        let page = (self.code_viewport_width_px(pane) * HORIZONTAL_PAGE_FRACTION).max(32.0);
+        self.scroll_horizontal_by(pane, direction * page)
+    }
+
+    /// 水平滚动条指标：`(滑块位置比例 0..1, 滑块宽度比例 0..1)`；无溢出或换行模式返回 `None`。
+    pub fn horizontal_scroll_metrics(&self, pane: DiffPane) -> Option<(f32, f32)> {
+        if self.wrap_lines || self.viewport_width_px <= 0.0 {
+            return None;
+        }
+        let max = self.max_h_offset_px(pane);
+        if max <= 0.0 {
+            return None;
+        }
+        let visible = self.code_viewport_width_px(pane);
+        if visible <= 0.0 {
+            return None;
+        }
+        let content = visible + max;
+        let thumb = (visible / content).clamp(0.06, 1.0);
+        let fraction = (self.h_offset_px(pane) / max).clamp(0.0, 1.0);
+        Some((fraction, thumb))
+    }
+
+    /// 当前模式的主列表按行相对滚动（用于上下方向键）。
+    pub fn scroll_rows_by(&mut self, delta: isize) {
+        match self.display_mode {
+            DiffDisplayMode::SideBySide => {
+                let next = (self.sbs_top as isize + delta).max(0) as usize;
+                self.sbs_top = self.clamp_top(DiffListId::Shared, next);
+                self.push_scroll(DiffListId::Shared, self.sbs_top);
+            }
+            DiffDisplayMode::Unified => {
+                let next = (self.unified_top as isize + delta).max(0) as usize;
+                self.unified_top = self.clamp_top(DiffListId::Unified, next);
+                self.push_scroll(DiffListId::Unified, self.unified_top);
+            }
+            DiffDisplayMode::Independent => {
+                let next_left = (self.left_top as isize + delta).max(0) as usize;
+                self.left_top = self.clamp_top(DiffListId::Left, next_left);
+                self.push_scroll(DiffListId::Left, self.left_top);
+                let next_right = (self.right_top as isize + delta).max(0) as usize;
+                self.right_top = self.clamp_top(DiffListId::Right, next_right);
+                self.push_scroll(DiffListId::Right, self.right_top);
+            }
+        }
+    }
+
+    fn clamp_h_offsets(&mut self) {
+        for pane in [DiffPane::Left, DiffPane::Right, DiffPane::Unified] {
+            let max = self.max_h_offset_px(pane);
+            let offset = self.h_offsets_px[pane.index()];
+            self.h_offsets_px[pane.index()] = if offset.is_finite() {
+                offset.clamp(0.0, max)
+            } else {
+                0.0
+            };
         }
     }
 
@@ -1232,7 +1480,21 @@ impl DiffViewModel {
         }
     }
 
-    fn side_line_count(&self, side: DiffSide) -> usize {
+    /// 当前显示模式下，指定侧某一行（1 开始）所在的列表行下标。
+    pub fn row_for_side_line(&self, side: DiffSide, line: u32) -> Option<usize> {
+        let idx = usize::try_from(line.checked_sub(1)?).ok()?;
+        match self.display_mode {
+            DiffDisplayMode::SideBySide => match side {
+                DiffSide::Left => self.left_line_row.get(idx).copied(),
+                DiffSide::Right => self.right_line_row.get(idx).copied(),
+            },
+            DiffDisplayMode::Independent => Some(idx),
+            DiffDisplayMode::Unified => self.unified_row_for_side_line(side, idx),
+        }
+    }
+
+    /// 指定侧的文档总行数。
+    pub fn side_line_count(&self, side: DiffSide) -> usize {
         match side {
             DiffSide::Left => self.left.as_ref().map_or(0, |doc| doc.line_count()),
             DiffSide::Right => self.right.as_ref().map_or(0, |doc| doc.line_count()),
@@ -2759,14 +3021,98 @@ mod tests {
     }
 
     #[test]
+    fn horizontal_scroll_is_per_pane_and_uses_actual_pane_width() {
+        let long = "x".repeat(60);
+        // 只有右栏有长行。
+        let mut model = model_for("short\n", &format!("{long}\n"));
+        model.set_viewport_width_px(1100.0);
+        let left = DiffPane::Left;
+        let right = DiffPane::Right;
+        assert!(model.max_h_offset_px(right) > 0.0);
+        assert_eq!(model.max_h_offset_px(left), 0.0);
+        assert!(model.horizontal_scroll_metrics(right).is_some());
+        assert!(model.horizontal_scroll_metrics(left).is_none());
+        // 拖动右栏不影响左栏。
+        assert_eq!(
+            model.scroll_horizontal_by(right, 10_000.0),
+            model.max_h_offset_px(right)
+        );
+        assert_eq!(model.h_offset_px(left), 0.0);
+        assert!(model.h_offset_px(right) > 0.0);
+        // 统一模式整行可用宽度更大，同一行不再溢出，水平偏移被钳回 0。
+        model.set_display_mode(DiffDisplayMode::Unified);
+        assert_eq!(model.max_h_offset_px(DiffPane::Unified), 0.0);
+        assert_eq!(model.h_offset_px(DiffPane::Unified), 0.0);
+        assert!(model.horizontal_scroll_metrics(DiffPane::Unified).is_none());
+        // 切回双栏后重新出现溢出与滚动范围。
+        model.set_display_mode(DiffDisplayMode::SideBySide);
+        assert!(model.max_h_offset_px(right) > 0.0);
+        assert!(model.horizontal_scroll_metrics(right).is_some());
+    }
+
+    #[test]
+    fn split_ratio_changes_pane_widths_and_clamps_offsets() {
+        let mut model = model_for(
+            &format!("{}\n", "l".repeat(80)),
+            &format!("{}\n", "r".repeat(80)),
+        );
+        model.set_viewport_width_px(1100.0);
+        assert_eq!(model.split_ratio(), DEFAULT_SPLIT_RATIO);
+        let left_before = model.max_h_offset_px(DiffPane::Left);
+        let right_before = model.max_h_offset_px(DiffPane::Right);
+        assert!(left_before > 0.0);
+        assert!((left_before - right_before).abs() <= 1.0);
+        model.set_split_ratio(0.7);
+        assert!(model.max_h_offset_px(DiffPane::Left) < left_before);
+        assert!(model.max_h_offset_px(DiffPane::Right) > right_before);
+        model.set_split_ratio(0.99);
+        assert!(model.split_ratio() <= MAX_SPLIT_RATIO);
+        // 窗口缩窄时最小窗格宽度进一步收窄比例范围。
+        model.set_split_ratio(0.8);
+        model.set_viewport_width_px(600.0);
+        let expected_max = 1.0 - MIN_PANE_WIDTH_PX / 599.0;
+        assert!(model.split_ratio() <= expected_max + 1e-4);
+        // 滚动偏移随窗格变窄被重新钳制到新的最大值。
+        model.set_viewport_width_px(1100.0);
+        model.set_split_ratio(0.5);
+        model.scroll_horizontal_by(DiffPane::Left, 10_000.0);
+        let max_before = model.h_offset_px(DiffPane::Left);
+        assert!(max_before > 0.0);
+        model.set_split_ratio(0.8);
+        assert!(model.h_offset_px(DiffPane::Left) <= max_before);
+        assert_eq!(
+            model.h_offset_px(DiffPane::Left),
+            model.max_h_offset_px(DiffPane::Left)
+        );
+    }
+
+    #[test]
+    fn horizontal_step_matches_keyboard_and_arrow_buttons() {
+        let mut model = model_for("short\n", &format!("{}\n", "x".repeat(200)));
+        model.set_viewport_width_px(1100.0);
+        let right = DiffPane::Right;
+        let char_width = crate::model::char_width_px(model.font_size());
+        let step = char_width * HORIZONTAL_STEP_CHARS;
+        let first = model.scroll_horizontal_step(right, 1.0);
+        assert!((first - step).abs() < 0.001);
+        let back = model.scroll_horizontal_step(right, -1.0);
+        assert!((back - (first - step)).abs() < 0.001);
+        // 轨道翻页远大于箭头 / 键盘单步，但不会一次跳到底。
+        let page = model.scroll_horizontal_page(right, 1.0);
+        assert!(page > step * 5.0);
+        assert!(model.h_offset_px(right) < model.max_h_offset_px(right));
+    }
+
+    #[test]
     fn horizontal_scroll_is_clamped() {
         let mut model = model_for("short\n", &format!("{}\n", "x".repeat(400)));
         model.set_viewport_width_px(300.0);
-        assert!(model.max_h_offset_px() > 0.0);
-        assert_eq!(model.scroll_horizontal_by(100.0), 100.0);
-        let max = model.max_h_offset_px();
-        assert_eq!(model.scroll_horizontal_by(100_000.0), max);
-        assert_eq!(model.scroll_horizontal_by(-100_000.0), 0.0);
+        let pane = DiffPane::Right;
+        assert!(model.max_h_offset_px(pane) > 0.0);
+        assert_eq!(model.scroll_horizontal_by(pane, 100.0), 100.0);
+        let max = model.max_h_offset_px(pane);
+        assert_eq!(model.scroll_horizontal_by(pane, 100_000.0), max);
+        assert_eq!(model.scroll_horizontal_by(pane, -100_000.0), 0.0);
     }
     #[test]
     fn binary_diff_reports_binary_state() {
@@ -2870,11 +3216,11 @@ mod tests {
         assert_eq!(model.set_font_size(f32::NAN), MIN_FONT_SIZE_PX);
         assert_eq!(model.set_font_size(20.0), 20.0);
         model.set_viewport_width_px(100.0);
-        let wide = model.max_h_offset_px();
+        let wide = model.max_h_offset_px(DiffPane::Right);
         assert!(wide > 0.0);
         model.reset_font_size();
         assert_eq!(model.font_size(), DEFAULT_FONT_SIZE_PX);
-        assert!(model.max_h_offset_px() < wide);
+        assert!(model.max_h_offset_px(DiffPane::Right) < wide);
         model.set_font_size(18.0);
         model.clear();
         assert_eq!(model.font_size(), 18.0);

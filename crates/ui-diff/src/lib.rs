@@ -25,9 +25,10 @@ pub mod whitespace;
 pub use code_pane::{CodePane, CodePaneEvent, eol_label, header_metadata};
 pub use decisions::{HunkDecision, HunkDecisionChange, HunkDecisionSet, ScopedHunkDecisionStore};
 pub use diff_model::{
-    DEFAULT_SYNTAX_PREFETCH_LINES, DEFAULT_SYNTAX_VIEWPORT_MARGIN_LINES, DiffDisplayMode,
-    DiffFindMatch, DiffListId, DiffScrollTarget, DiffSide, DiffViewModel, DiffViewStatus,
-    LineMarkers, LineRange, LineSelection, SideLineInfo,
+    DEFAULT_SPLIT_RATIO, DEFAULT_SYNTAX_PREFETCH_LINES, DEFAULT_SYNTAX_VIEWPORT_MARGIN_LINES,
+    DiffDisplayMode, DiffFindMatch, DiffListId, DiffPane, DiffScrollTarget, DiffSide,
+    DiffViewModel, DiffViewStatus, HORIZONTAL_STEP_CHARS, LineMarkers, LineRange, LineSelection,
+    MAX_SPLIT_RATIO, MIN_PANE_WIDTH_PX, MIN_SPLIT_RATIO, SideLineInfo,
 };
 pub use diff_view::{
     CopySelection, CycleInlineMode, DiffView, DiffViewEvent, KEY_CONTEXT, NextHunk, PreviousHunk,

@@ -11,27 +11,74 @@
 //! 本模块不进行文件 IO 或 Diff 计算；宿主在后台计算后通过 `set_diff` 与 `set_syntax`
 //! 注入结果。
 
+use std::cell::Cell;
 use std::ops::Range;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, Bounds, ClipboardItem, Context, EventEmitter, FocusHandle, Focusable,
-    FontWeight, InteractiveElement as _, IntoElement, KeyBinding, MouseButton, MouseMoveEvent,
-    Overflow, ParentElement as _, Pixels, Render, ScrollEvent, ScrollStrategy, Styled as _,
-    UniformListScrollHandle, WeakEntity, Window, canvas, div, point, px, uniform_list,
+    AnyElement, App, Bounds, ClipboardItem, Context, CursorStyle, Element, ElementId, EventEmitter,
+    FocusHandle, Focusable, FontWeight, GlobalElementId, InspectorElementId,
+    InteractiveElement as _, IntoElement, KeyBinding, LayoutId, ListAlignment, ListOffset,
+    ListScrollEvent, ListState, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    Overflow, ParentElement as _, Pixels, Render, ScrollEvent, ScrollStrategy,
+    StatefulInteractiveElement as _, Style, Styled as _, UniformListScrollHandle, WeakEntity,
+    Window, canvas, div, list, point, px, relative, uniform_list,
 };
 use gpui_kit::component::ActiveTheme as _;
 use rw_diff_engine::{
-    DiffOptions, FileDiff, HighlightedDocument, InlineMode, SyntaxSpan, TextDocument,
+    DiffOptions, FileDiff, FileStatus, HighlightedDocument, InlineMode, SyntaxSpan, TextDocument,
 };
 
 use crate::decisions::{HunkDecision, HunkDecisionChange};
 use crate::diff_model::{
     DEFAULT_SYNTAX_PREFETCH_LINES, DEFAULT_SYNTAX_VIEWPORT_MARGIN_LINES, DiffDisplayMode,
-    DiffListId, DiffSide, DiffViewModel, DiffViewStatus, LineRange, LineSelection,
+    DiffListId, DiffPane, DiffSide, DiffViewModel, DiffViewStatus, LineRange, LineSelection,
 };
 use crate::diff_render::{self, DiffLayout, DiffTheme, RowRenderEnv};
 use crate::model::{row_height_px, top_row_for_offset};
+
+/// 水平滚动条所在行高度（逻辑像素）；独立占位，不遮挡最后一行代码。
+const SCROLLBAR_ROW_HEIGHT: f32 = 16.0;
+/// 水平滚动条左右箭头按钮宽度（逻辑像素）。
+const SCROLLBAR_ARROW_WIDTH: f32 = 16.0;
+/// 水平滚动条滑块的最小像素宽度。
+const SCROLLBAR_MIN_THUMB_PX: f32 = 32.0;
+/// 双栏 / 独立模式分隔条的交互热区宽度（逻辑像素）。
+const SPLITTER_HANDLE_WIDTH: f32 = 10.0;
+
+fn pane_index(pane: DiffPane) -> usize {
+    match pane {
+        DiffPane::Left => 0,
+        DiffPane::Right => 1,
+        DiffPane::Unified => 2,
+    }
+}
+
+fn pane_for_side(side: DiffSide) -> DiffPane {
+    match side {
+        DiffSide::Left => DiffPane::Left,
+        DiffSide::Right => DiffPane::Right,
+    }
+}
+
+/// 当前进行中的鼠标拖动（滑块拖动或分隔条拖动）。
+#[derive(Clone, Copy, Debug)]
+enum DragState {
+    /// 拖动某个窗格的滚动条滑块：按指针位移 1:1 映射到水平偏移。
+    Thumb {
+        pane: DiffPane,
+        start_mouse_x: f32,
+        start_offset: f32,
+        max_offset: f32,
+        travel_px: f32,
+    },
+    /// 拖动左右分隔条：按指针位移与视口宽度计算新的分栏比例。
+    Splitter {
+        start_mouse_x: f32,
+        start_ratio: f32,
+    },
+}
 
 gpui_kit::actions!(
     diff_view,
@@ -56,6 +103,22 @@ gpui_kit::actions!(
         RedoHunkDecision,
         /// 复制当前选区（Ctrl+C）。
         CopySelection,
+        /// 向左横向滚动（←）。
+        ScrollLeft,
+        /// 向右横向滚动（→）。
+        ScrollRight,
+        /// 向上滚动一行（↑）。
+        ScrollUp,
+        /// 向下滚动一行（↓）。
+        ScrollDown,
+        /// 光标上移一行（↑）。
+        CursorUp,
+        /// 光标下移一行（↓）。
+        CursorDown,
+        /// 扩展选区焦点上移一行（Shift+↑）。
+        ExtendSelectionUp,
+        /// 扩展选区焦点下移一行（Shift+↓）。
+        ExtendSelectionDown,
     ]
 );
 
@@ -127,6 +190,14 @@ pub fn bind_keys(cx: &mut App) {
             crate::file_view::ScrollToBottom,
             Some(crate::file_view::KEY_CONTEXT),
         ),
+        KeyBinding::new("left", ScrollLeft, Some(KEY_CONTEXT)),
+        KeyBinding::new("right", ScrollRight, Some(KEY_CONTEXT)),
+        KeyBinding::new("up", CursorUp, Some(KEY_CONTEXT)),
+        KeyBinding::new("down", CursorDown, Some(KEY_CONTEXT)),
+        KeyBinding::new("shift-up", ExtendSelectionUp, Some(KEY_CONTEXT)),
+        KeyBinding::new("shift-down", ExtendSelectionDown, Some(KEY_CONTEXT)),
+        KeyBinding::new("pageup", ScrollUp, Some(KEY_CONTEXT)),
+        KeyBinding::new("pagedown", ScrollDown, Some(KEY_CONTEXT)),
     ]);
 }
 
@@ -188,26 +259,52 @@ pub struct DiffView {
     left_scroll: UniformListScrollHandle,
     right_scroll: UniformListScrollHandle,
     unified_scroll: UniformListScrollHandle,
+    /// 自动换行模式下的可变高度列表状态。
+    sbs_wrap: ListState,
+    left_wrap: ListState,
+    right_wrap: ListState,
+    unified_wrap: ListState,
+    /// 最近一次记录的视口宽度（宽度变化时重置换行列表的行高缓存）。
+    wrap_width: f32,
     hovered: Option<(DiffListId, usize)>,
     measured_width: f32,
     measured_height: f32,
     pending_syntax_requests: Vec<(DiffSide, usize, usize)>,
+    /// 键盘左右键 / 焦点样式当前作用的窗格侧。
+    active_side: DiffSide,
+    /// 进行中的滑块 / 分隔条拖动。
+    drag: Option<DragState>,
+    /// 代码列表区域在窗口坐标中的边界（用于把滚轮位置映射到窗格）。
+    body_bounds: Rc<Cell<Bounds<Pixels>>>,
+    /// 三个窗格水平滚动条轨道的实际边界（用于滑块拖动与轨道翻页）。
+    scrollbar_track_bounds: [Rc<Cell<Bounds<Pixels>>>; 3],
 }
 
 impl DiffView {
     /// 创建空的 Diff Viewer（默认 SideBySide、默认 DiffOptions）。
     pub fn new(_window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 默认不自动换行：超长行按内容区宽度显示水平滚动条（工具栏「换行」可开启自动换行）。
+        let model = DiffViewModel::new();
         Self {
             focus_handle: cx.focus_handle(),
-            model: DiffViewModel::new(),
+            model,
             side_scroll: UniformListScrollHandle::new(),
             left_scroll: UniformListScrollHandle::new(),
             right_scroll: UniformListScrollHandle::new(),
             unified_scroll: UniformListScrollHandle::new(),
+            sbs_wrap: ListState::new(0, ListAlignment::Top, px(300.0)),
+            left_wrap: ListState::new(0, ListAlignment::Top, px(300.0)),
+            right_wrap: ListState::new(0, ListAlignment::Top, px(300.0)),
+            unified_wrap: ListState::new(0, ListAlignment::Top, px(300.0)),
+            wrap_width: 0.0,
             hovered: None,
             measured_width: 0.0,
             measured_height: 0.0,
             pending_syntax_requests: Vec::new(),
+            active_side: DiffSide::Right,
+            drag: None,
+            body_bounds: Rc::new(Cell::new(Bounds::default())),
+            scrollbar_track_bounds: std::array::from_fn(|_| Rc::new(Cell::new(Bounds::default()))),
         }
     }
 
@@ -238,6 +335,8 @@ impl DiffView {
             .set_diff(diff, left, right, left_title, right_title, file_path);
         self.hovered = None;
         self.pending_syntax_requests.clear();
+        self.drag = None;
+        self.reset_wrap_states();
         cx.notify();
     }
 
@@ -260,6 +359,8 @@ impl DiffView {
             .set_diff_scoped(diff, left, right, left_title, right_title, file_path, scope);
         self.hovered = None;
         self.pending_syntax_requests.clear();
+        self.drag = None;
+        self.reset_wrap_states();
         cx.notify();
     }
 
@@ -268,6 +369,8 @@ impl DiffView {
         self.model.clear();
         self.hovered = None;
         self.pending_syntax_requests.clear();
+        self.drag = None;
+        self.reset_wrap_states();
         cx.notify();
     }
 
@@ -276,6 +379,8 @@ impl DiffView {
         self.model.set_loading();
         self.hovered = None;
         self.pending_syntax_requests.clear();
+        self.drag = None;
+        self.reset_wrap_states();
         cx.notify();
     }
 
@@ -368,6 +473,7 @@ impl DiffView {
 
     /// 设置字号（钳制到允许范围），返回实际生效的字号。
     pub fn set_font_size(&mut self, size_px: f32, cx: &mut Context<Self>) -> f32 {
+        self.wrap_width = 0.0;
         let size = self.model.set_font_size(size_px);
         self.hovered = None;
         cx.notify();
@@ -405,6 +511,7 @@ impl DiffView {
 
     /// 设置代码字体族（空白回退默认），返回实际生效的字体族名。
     pub fn set_font_family(&mut self, family: &str, cx: &mut Context<Self>) -> String {
+        self.wrap_width = 0.0;
         let applied = self.model.set_font_family(family);
         self.hovered = None;
         cx.notify();
@@ -418,6 +525,7 @@ impl DiffView {
     pub fn scroll_to_line(&mut self, side: DiffSide, line: u32, cx: &mut Context<Self>) -> bool {
         let moved = self.model.scroll_to_line(side, line);
         if moved {
+            self.active_side = side;
             self.hovered = None;
             cx.notify();
         }
@@ -607,6 +715,7 @@ impl DiffView {
         let Some((side, line)) = self.selection_target_line(list, row, side) else {
             return;
         };
+        self.active_side = side;
         let before = self.model.selection();
         if self.model.begin_selection(side, line) {
             let selection = self.model.selection();
@@ -631,6 +740,7 @@ impl DiffView {
         let Some((side, line)) = self.selection_target_line(list, row, side) else {
             return;
         };
+        self.active_side = side;
         if self
             .model
             .selection()
@@ -808,6 +918,234 @@ impl DiffView {
         }
     }
 
+    fn wrap_state(&self, list: DiffListId) -> &ListState {
+        match list {
+            DiffListId::Shared => &self.sbs_wrap,
+            DiffListId::Unified => &self.unified_wrap,
+            DiffListId::Left => &self.left_wrap,
+            DiffListId::Right => &self.right_wrap,
+        }
+    }
+
+    /// 重置自动换行列表的行高缓存（数据 / 字体 / 宽度变化后调用）。
+    fn reset_wrap_states(&mut self) {
+        for list in [
+            DiffListId::Shared,
+            DiffListId::Unified,
+            DiffListId::Left,
+            DiffListId::Right,
+        ] {
+            let count = self.model.row_count(list);
+            self.wrap_state(list).reset(count);
+        }
+    }
+
+    /// 切换超长行自动换行（开启时禁用水平滚动，长行在代码区内折行）。
+    pub(crate) fn toggle_wrap_view(&mut self, cx: &mut Context<Self>) {
+        let wrap = !self.model.wrap_lines();
+        self.model.set_wrap_lines(wrap);
+        tracing::info!(
+            target: "workbench",
+            "diff wrap toggled: wrap={} viewport_width={:.1} split_ratio={:.2} left_max_h={:.1} right_max_h={:.1} unified_max_h={:.1} left_cols={} right_cols={}",
+            wrap,
+            self.model.viewport_width_px(),
+            self.model.split_ratio(),
+            self.model.max_h_offset_px(DiffPane::Left),
+            self.model.max_h_offset_px(DiffPane::Right),
+            self.model.max_h_offset_px(DiffPane::Unified),
+            self.model.max_line_cols_for(DiffPane::Left),
+            self.model.max_line_cols_for(DiffPane::Right),
+        );
+        self.drag = None;
+        self.reset_wrap_states();
+        self.model.request_scroll_to_top();
+        self.hovered = None;
+        cx.notify();
+    }
+
+    /// 键盘左右键当前控制的窗格：当前激活窗格；若它没有溢出则尝试另一栏。
+    fn horizontal_target_pane(&self) -> DiffPane {
+        match self.model.display_mode() {
+            DiffDisplayMode::Unified => DiffPane::Unified,
+            DiffDisplayMode::SideBySide | DiffDisplayMode::Independent => {
+                let preferred = pane_for_side(self.active_side);
+                if self.model.max_h_offset_px(preferred) > 0.0 {
+                    preferred
+                } else {
+                    let other_side = match self.active_side {
+                        DiffSide::Left => DiffSide::Right,
+                        DiffSide::Right => DiffSide::Left,
+                    };
+                    let other = pane_for_side(other_side);
+                    if self.model.max_h_offset_px(other) > 0.0 {
+                        other
+                    } else {
+                        preferred
+                    }
+                }
+            }
+        }
+    }
+
+    fn set_active_side_for_pane(&mut self, pane: DiffPane) {
+        match pane {
+            DiffPane::Left => self.active_side = DiffSide::Left,
+            DiffPane::Right => self.active_side = DiffSide::Right,
+            DiffPane::Unified => {}
+        }
+    }
+
+    /// 按统一小步进（4 列）水平滚动一个窗格；键盘与滚动条箭头按钮共用。
+    pub(crate) fn scroll_horizontal_step_view(
+        &mut self,
+        pane: DiffPane,
+        direction: f32,
+        cx: &mut Context<Self>,
+    ) {
+        if self.model.wrap_lines() {
+            return;
+        }
+        self.model.scroll_horizontal_step(pane, direction);
+        self.set_active_side_for_pane(pane);
+        self.hovered = None;
+        cx.notify();
+    }
+
+    /// 点击轨道空白处按可见宽度翻页。
+    fn scroll_horizontal_page_view(
+        &mut self,
+        pane: DiffPane,
+        direction: f32,
+        cx: &mut Context<Self>,
+    ) {
+        if self.model.wrap_lines() {
+            return;
+        }
+        self.model.scroll_horizontal_page(pane, direction);
+        self.set_active_side_for_pane(pane);
+        self.hovered = None;
+        cx.notify();
+    }
+
+    /// 按行相对滚动（键盘上下方向键）。
+    pub(crate) fn scroll_vertical_rows(&mut self, delta: isize, cx: &mut Context<Self>) {
+        self.model.scroll_rows_by(delta);
+        self.apply_pending_scrolls();
+        self.hovered = None;
+        cx.notify();
+    }
+
+    fn on_scroll_left(&mut self, _: &ScrollLeft, _window: &mut Window, cx: &mut Context<Self>) {
+        let pane = self.horizontal_target_pane();
+        self.scroll_horizontal_step_view(pane, -1.0, cx);
+    }
+
+    fn on_scroll_right(&mut self, _: &ScrollRight, _window: &mut Window, cx: &mut Context<Self>) {
+        let pane = self.horizontal_target_pane();
+        self.scroll_horizontal_step_view(pane, 1.0, cx);
+    }
+
+    fn on_scroll_up(&mut self, _: &ScrollUp, _window: &mut Window, cx: &mut Context<Self>) {
+        self.scroll_vertical_rows(-20, cx);
+    }
+
+    fn on_scroll_down(&mut self, _: &ScrollDown, _window: &mut Window, cx: &mut Context<Self>) {
+        self.scroll_vertical_rows(20, cx);
+    }
+
+    fn on_cursor_up(&mut self, _: &CursorUp, _window: &mut Window, cx: &mut Context<Self>) {
+        self.move_cursor_line(-1, false, cx);
+    }
+
+    fn on_cursor_down(&mut self, _: &CursorDown, _window: &mut Window, cx: &mut Context<Self>) {
+        self.move_cursor_line(1, false, cx);
+    }
+
+    fn on_extend_up(
+        &mut self,
+        _: &ExtendSelectionUp,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.move_cursor_line(-1, true, cx);
+    }
+
+    fn on_extend_down(
+        &mut self,
+        _: &ExtendSelectionDown,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.move_cursor_line(1, true, cx);
+    }
+
+    /// 键盘光标：在当前选区侧上下移动（`extend=false` 重置单行光标，`true` 保持锚点扩展选区），
+    /// 并把光标行滚动到可见位置。
+    fn move_cursor_line(&mut self, delta: i32, extend: bool, cx: &mut Context<Self>) {
+        let current = match self.model.selection() {
+            Some(selection) => {
+                let line_count = self.model.side_line_count(selection.side) as i64;
+                let focus = selection.focus as i64 + delta as i64;
+                let clamped = focus.clamp(1, line_count.max(1)) as u32;
+                (selection.side, clamped)
+            }
+            None => {
+                // 无选区：从当前视口顶部行开始建立光标。
+                let list = match self.model.display_mode() {
+                    DiffDisplayMode::SideBySide => DiffListId::Shared,
+                    DiffDisplayMode::Independent => DiffListId::Left,
+                    DiffDisplayMode::Unified => DiffListId::Unified,
+                };
+                let top = self.model.scroll_top_for(list);
+                let Some((side, line)) = self.model.row_primary_side(list, top) else {
+                    return;
+                };
+                let line_count = self.model.side_line_count(side) as i64;
+                let line = (line as i64).clamp(1, line_count.max(1));
+                (side, line as u32)
+            }
+        };
+        let (side, line) = current;
+        self.active_side = side;
+        let before = self.model.selection();
+        let changed = if extend {
+            self.model.extend_selection(side, line)
+        } else {
+            self.model.begin_selection(side, line) || before.is_none()
+        };
+        if changed {
+            let selection = self.model.selection();
+            cx.emit(DiffViewEvent::SelectionChanged { selection });
+        }
+        // 光标行在视口外时才滚动（队列目标在下一帧渲染前应用）。
+        let list = match self.model.display_mode() {
+            DiffDisplayMode::SideBySide => DiffListId::Shared,
+            DiffDisplayMode::Independent => match side {
+                DiffSide::Left => DiffListId::Left,
+                DiffSide::Right => DiffListId::Right,
+            },
+            DiffDisplayMode::Unified => DiffListId::Unified,
+        };
+        let top = self.model.scroll_top_for(list);
+        let row_height = row_height_px(self.model.font_size()).max(1.0);
+        let visible_rows = ((self.measured_height / row_height).floor() as usize).max(1);
+        let target_row = self.model.row_for_side_line(side, line);
+        let out_of_view = target_row.is_none_or(|row| row < top || row >= top + visible_rows);
+        if out_of_view {
+            self.model.scroll_to_line(side, line);
+        }
+        self.hovered = None;
+        cx.notify();
+    }
+
+    fn on_wrap_scroll(&mut self, list: DiffListId, top_row: usize, cx: &mut Context<Self>) {
+        self.model.set_scroll_top(list, top_row);
+        if self.hovered.is_some() {
+            self.hovered = None;
+        }
+        cx.notify();
+    }
+
     fn on_shared_scroll(
         &mut self,
         event: &ScrollEvent,
@@ -853,7 +1191,8 @@ impl DiffView {
             delta.x.as_f32()
         };
         if horizontal_delta_px.abs() > 0.01 {
-            self.model.scroll_horizontal_by(-horizontal_delta_px);
+            let pane = self.hscroll_pane_for_list(list, event.position.x.as_f32());
+            self.model.scroll_horizontal_by(pane, -horizontal_delta_px);
         }
         let handle = self.scroll_handle(list).clone();
         if event.modifiers.shift && delta.y != px(0.0) {
@@ -872,6 +1211,29 @@ impl DiffView {
         cx.notify();
     }
 
+    /// 滚轮事件所属的水平滚动窗格：独立模式按列表、双栏模式按指针相对分栏的位置。
+    fn hscroll_pane_for_list(&self, list: DiffListId, window_x: f32) -> DiffPane {
+        match list {
+            DiffListId::Left => DiffPane::Left,
+            DiffListId::Right => DiffPane::Right,
+            DiffListId::Unified => DiffPane::Unified,
+            DiffListId::Shared => self.hscroll_pane_at_x(window_x),
+        }
+    }
+
+    fn hscroll_pane_at_x(&self, window_x: f32) -> DiffPane {
+        if self.model.display_mode() == DiffDisplayMode::Unified {
+            return DiffPane::Unified;
+        }
+        let origin_x = self.body_bounds.get().origin.x.as_f32();
+        let split_x = origin_x + self.model.viewport_width_px() * self.model.split_ratio();
+        if window_x < split_x {
+            DiffPane::Left
+        } else {
+            DiffPane::Right
+        }
+    }
+
     fn apply_pending_scrolls(&mut self) {
         let targets = self.model.take_scroll_targets();
         for target in targets {
@@ -880,8 +1242,19 @@ impl DiffView {
                 continue;
             }
             let row = target.row.min(count - 1);
-            let handle = self.scroll_handle(target.list).clone();
-            handle.scroll_to_item_strict(row, ScrollStrategy::Top);
+            if self.model.wrap_lines() {
+                let state = self.wrap_state(target.list).clone();
+                if state.item_count() != count {
+                    state.reset(count);
+                }
+                state.scroll_to(ListOffset {
+                    item_ix: row,
+                    offset_in_item: px(0.0),
+                });
+            } else {
+                let handle = self.scroll_handle(target.list).clone();
+                handle.scroll_to_item_strict(row, ScrollStrategy::Top);
+            }
         }
     }
 
@@ -943,7 +1316,150 @@ impl DiffView {
         self.measured_width = width;
         self.measured_height = height;
         self.model.set_viewport_width_px(width);
+        if self.model.wrap_lines() && (self.wrap_width - width).abs() > 0.5 {
+            self.wrap_width = width;
+            self.reset_wrap_states();
+            self.model.request_scroll_to_top();
+        }
         cx.notify();
+    }
+
+    // ---- 鼠标拖动：滑块 / 分隔条 -------------------------------------------
+
+    /// 滚动条轨道上按实际像素宽度换算后的 `(滑块左边界比例, 滑块宽度比例)`；
+    /// 滑块至少 `SCROLLBAR_MIN_THUMB_PX` 宽。
+    fn thumb_geometry_for_track(&self, pane: DiffPane, track_width: f32) -> Option<(f32, f32)> {
+        let (fraction, thumb_fraction) = self.model.horizontal_scroll_metrics(pane)?;
+        if track_width <= 0.0 {
+            return None;
+        }
+        let min_thumb = (SCROLLBAR_MIN_THUMB_PX / track_width).min(1.0);
+        let thumb = thumb_fraction.clamp(min_thumb, 1.0);
+        let left = fraction * (1.0 - thumb);
+        Some((left, thumb))
+    }
+
+    fn track_bounds(&self, pane: DiffPane) -> Bounds<Pixels> {
+        self.scrollbar_track_bounds[pane_index(pane)].get()
+    }
+
+    /// 按下滑块：记录抓取起点，后续由窗口级鼠标监听 1:1 拖动。
+    fn begin_thumb_drag(&mut self, pane: DiffPane, event: &MouseDownEvent, cx: &mut Context<Self>) {
+        let track_width = self.track_bounds(pane).size.width.as_f32();
+        let max_offset = self.model.max_h_offset_px(pane);
+        if track_width <= 0.0 || max_offset <= 0.0 {
+            return;
+        }
+        let Some((_, thumb_fraction)) = self.thumb_geometry_for_track(pane, track_width) else {
+            return;
+        };
+        let travel_px = (track_width * (1.0 - thumb_fraction)).max(1.0);
+        self.drag = Some(DragState::Thumb {
+            pane,
+            start_mouse_x: event.position.x.as_f32(),
+            start_offset: self.model.h_offset_px(pane),
+            max_offset,
+            travel_px,
+        });
+        self.set_active_side_for_pane(pane);
+        self.hovered = None;
+        cx.notify();
+    }
+
+    /// 点击轨道空白处：按点击位置在滑块左侧 / 右侧翻页。
+    fn on_scrollbar_track_mouse_down(
+        &mut self,
+        pane: DiffPane,
+        event: &MouseDownEvent,
+        cx: &mut Context<Self>,
+    ) {
+        let bounds = self.track_bounds(pane);
+        let track_width = bounds.size.width.as_f32();
+        if track_width <= 0.0 {
+            return;
+        }
+        let Some((thumb_left, thumb_fraction)) = self.thumb_geometry_for_track(pane, track_width)
+        else {
+            return;
+        };
+        let click_x = (event.position.x - bounds.origin.x).as_f32();
+        let fraction = (click_x / track_width).clamp(0.0, 1.0);
+        if fraction < thumb_left {
+            self.scroll_horizontal_page_view(pane, -1.0, cx);
+        } else if fraction > thumb_left + thumb_fraction {
+            self.scroll_horizontal_page_view(pane, 1.0, cx);
+        }
+    }
+
+    /// 按下分隔条：开始拖动；双击复位为 50/50。
+    fn begin_splitter_drag(&mut self, event: &MouseDownEvent, cx: &mut Context<Self>) {
+        if event.click_count >= 2 {
+            self.drag = None;
+            self.set_split_ratio_view(0.5, cx);
+            return;
+        }
+        self.drag = Some(DragState::Splitter {
+            start_mouse_x: event.position.x.as_f32(),
+            start_ratio: self.model.split_ratio(),
+        });
+        self.hovered = None;
+        cx.notify();
+    }
+
+    fn set_split_ratio_view(&mut self, ratio: f32, cx: &mut Context<Self>) {
+        let before = self.model.split_ratio();
+        self.model.set_split_ratio(ratio);
+        if (self.model.split_ratio() - before).abs() > 0.0001 {
+            if self.model.wrap_lines() {
+                self.reset_wrap_states();
+            }
+            cx.notify();
+        }
+    }
+
+    /// 窗口级鼠标移动（仅在拖动进行中由 [`DiffDragTracker`] 注册）。
+    fn on_drag_mouse_move(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
+        let Some(drag) = self.drag else {
+            return;
+        };
+        if event.pressed_button != Some(MouseButton::Left) {
+            self.drag = None;
+            cx.notify();
+            return;
+        }
+        match drag {
+            DragState::Thumb {
+                pane,
+                start_mouse_x,
+                start_offset,
+                max_offset,
+                travel_px,
+            } => {
+                let delta_x = event.position.x.as_f32() - start_mouse_x;
+                let target = (start_offset + delta_x * max_offset / travel_px.max(1.0))
+                    .clamp(0.0, max_offset);
+                let before = self.model.h_offset_px(pane);
+                let after = self.model.set_h_offset_px(pane, target);
+                if (after - before).abs() > 0.01 {
+                    self.hovered = None;
+                    cx.notify();
+                }
+            }
+            DragState::Splitter {
+                start_mouse_x,
+                start_ratio,
+            } => {
+                let viewport = self.model.viewport_width_px().max(1.0);
+                let delta = (event.position.x.as_f32() - start_mouse_x) / viewport;
+                self.set_split_ratio_view(start_ratio + delta, cx);
+            }
+        }
+    }
+
+    fn end_drag(&mut self, cx: &mut Context<Self>) {
+        if self.drag.take().is_some() {
+            cx.notify();
+        }
     }
 
     // ---- 渲染：标题栏 -----------------------------------------------------
@@ -952,26 +1468,43 @@ impl DiffView {
         let weak = cx.weak_entity();
         div()
             .flex()
-            .flex_row()
-            .items_center()
+            .flex_col()
             .flex_none()
             .w_full()
-            .h(px(36.0))
-            .px(px(10.0))
-            .gap(px(6.0))
             .bg(theme.title_bar)
             .border_b_1()
             .border_color(theme.border)
-            .overflow_hidden()
-            .child(self.render_header_title(theme))
-            .child(header_sep(theme))
-            .child(self.render_header_hunk_nav(theme, weak.clone()))
-            .child(header_sep(theme))
-            .child(self.render_header_modes(theme, weak.clone()))
-            .child(header_sep(theme))
-            .child(self.render_header_options(theme, weak.clone()))
-            .child(header_sep(theme))
-            .child(self.render_header_decisions(theme, weak))
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .w_full()
+                    .h(px(34.0))
+                    .px(px(10.0))
+                    .gap(px(6.0))
+                    .overflow_hidden()
+                    .child(self.render_header_title(theme))
+                    .child(header_sep(theme))
+                    .child(self.render_header_hunk_nav(theme, weak.clone())),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .flex_wrap()
+                    .items_center()
+                    .w_full()
+                    .min_h(px(32.0))
+                    .py(px(2.0))
+                    .px(px(10.0))
+                    .gap(px(6.0))
+                    .child(self.render_header_modes(theme, weak.clone()))
+                    .child(header_sep(theme))
+                    .child(self.render_header_options(theme, weak.clone()))
+                    .child(header_sep(theme))
+                    .child(self.render_header_decisions(theme, weak)),
+            )
             .into_any_element()
     }
 
@@ -1112,6 +1645,15 @@ impl DiffView {
             .flex_none()
             .child(diff_render::toolbar_button(
                 theme,
+                "diff-toggle-wrap",
+                "换行",
+                self.model.wrap_lines(),
+                enabled,
+                weak.clone(),
+                |view, cx| view.toggle_wrap_view(cx),
+            ))
+            .child(diff_render::toolbar_button(
+                theme,
                 "diff-toggle-whitespace",
                 "显示空白",
                 show_ws,
@@ -1195,8 +1737,312 @@ impl DiffView {
 
     // ---- 渲染：主体 -------------------------------------------------------
 
+    fn shows_diff_body(&self) -> bool {
+        let pure_rename_identical = self.model.is_identical()
+            && self
+                .model
+                .diff()
+                .is_some_and(|diff| diff.status == FileStatus::Renamed);
+        self.model.is_ready()
+            && !self.model.is_binary()
+            && (!self.model.is_identical() || pure_rename_identical)
+    }
+
+    fn is_pane_active(&self, pane: DiffPane) -> bool {
+        match pane {
+            DiffPane::Unified => true,
+            DiffPane::Left => self.active_side == DiffSide::Left,
+            DiffPane::Right => self.active_side == DiffSide::Right,
+        }
+    }
+
+    /// 滚动条左右箭头按钮：与键盘 ←/→ 使用同一小步进（4 列）；到边界禁用。
+    fn scrollbar_arrow(
+        theme: &DiffTheme,
+        pane: DiffPane,
+        direction: f32,
+        enabled: bool,
+        weak: WeakEntity<Self>,
+        focus_handle: FocusHandle,
+    ) -> AnyElement {
+        let glyph = if direction < 0.0 { "◀" } else { "▶" };
+        let fg = if enabled {
+            theme.muted_text
+        } else {
+            theme.muted_text.opacity(0.28)
+        };
+        let hover_bg = theme.button_hover_bg;
+        let hover_fg = theme.text;
+        let id_index = pane_index(pane) * 2 + if direction > 0.0 { 1 } else { 0 };
+        let mut button = div()
+            .id(("diff-hscroll-arrow", id_index))
+            .flex_none()
+            .w(px(SCROLLBAR_ARROW_WIDTH))
+            .h_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_size(px(8.0))
+            .text_color(fg)
+            .child(glyph);
+        if enabled {
+            button = button
+                .cursor_pointer()
+                .hover(move |style| style.bg(hover_bg).text_color(hover_fg))
+                .on_click(move |_event, window, cx| {
+                    cx.stop_propagation();
+                    focus_handle.focus(window, cx);
+                    let _ = weak.update(cx, |view, cx| {
+                        view.scroll_horizontal_step_view(pane, direction, cx);
+                    });
+                });
+        }
+        button.into_any_element()
+    }
+
+    /// 滚动条轨道与可拖拽滑块（含轨道点击翻页与窗口级拖动起点）。
+    fn render_scrollbar_track(
+        &self,
+        pane: DiffPane,
+        theme: &DiffTheme,
+        weak: WeakEntity<Self>,
+        focus_handle: &FocusHandle,
+    ) -> AnyElement {
+        let Some((fraction, thumb_fraction)) = self.model.horizontal_scroll_metrics(pane) else {
+            return div().into_any_element();
+        };
+        let measured_track = self.track_bounds(pane).size.width.as_f32();
+        let track_width = if measured_track > 0.0 {
+            measured_track
+        } else {
+            (self.model.pane_width_px(pane) - 2.0 * SCROLLBAR_ARROW_WIDTH - 10.0).max(1.0)
+        };
+        let min_thumb = (SCROLLBAR_MIN_THUMB_PX / track_width).min(1.0);
+        let thumb_width_fraction = thumb_fraction.clamp(min_thumb, 1.0);
+        let thumb_left = fraction * (1.0 - thumb_width_fraction);
+        let dragging = matches!(self.drag, Some(DragState::Thumb { pane: p, .. }) if p == pane);
+        let track_bg = theme.muted_text.opacity(0.18);
+        let thumb_bg = if dragging || self.is_pane_active(pane) {
+            theme.accent
+        } else {
+            theme.muted_text.opacity(0.55)
+        };
+        let hover_thumb_bg = theme.accent;
+        let thumb_cursor = if dragging {
+            CursorStyle::ClosedHand
+        } else {
+            CursorStyle::OpenHand
+        };
+
+        let track_cell = self.scrollbar_track_bounds[pane_index(pane)].clone();
+        let track_measure = canvas(
+            move |bounds: Bounds<Pixels>, _window: &mut Window, _cx: &mut App| {
+                track_cell.set(bounds);
+            },
+            |_bounds, (), _window, _cx| {},
+        )
+        .absolute()
+        .left_0()
+        .top_0()
+        .size_full();
+
+        let thumb_weak = weak.clone();
+        let thumb_focus = focus_handle.clone();
+        let thumb = div()
+            .id(("diff-hscroll-thumb", pane_index(pane)))
+            .absolute()
+            .top(px(2.0))
+            .h(px(12.0))
+            .left(relative(thumb_left))
+            .w(relative(thumb_width_fraction))
+            .rounded(px(6.0))
+            .bg(thumb_bg)
+            .cursor(thumb_cursor)
+            .hover(move |style| style.bg(hover_thumb_bg))
+            .on_mouse_down(MouseButton::Left, move |event, window, cx| {
+                cx.stop_propagation();
+                thumb_focus.focus(window, cx);
+                let _ = thumb_weak.update(cx, |view, cx| view.begin_thumb_drag(pane, event, cx));
+            });
+
+        let track_weak = weak.clone();
+        let track_focus = focus_handle.clone();
+        div()
+            .id(("diff-hscroll-track", pane_index(pane)))
+            .relative()
+            .flex_1()
+            .min_w(px(24.0))
+            .h_full()
+            .child(track_measure)
+            .child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .top(px(5.0))
+                    .h(px(6.0))
+                    .rounded(px(3.0))
+                    .bg(track_bg),
+            )
+            .child(thumb)
+            .on_mouse_down(MouseButton::Left, move |event, window, cx| {
+                cx.stop_propagation();
+                track_focus.focus(window, cx);
+                let _ = track_weak.update(cx, |view, cx| {
+                    view.on_scrollbar_track_mouse_down(pane, event, cx);
+                });
+            })
+            .into_any_element()
+    }
+
+    /// 单个窗格的水平滚动条：◀ / 可拖拽滑块轨道 / ▶。
+    fn render_pane_scrollbar(
+        &self,
+        pane: DiffPane,
+        theme: &DiffTheme,
+        weak: WeakEntity<Self>,
+        focus_handle: &FocusHandle,
+    ) -> AnyElement {
+        if self.model.horizontal_scroll_metrics(pane).is_none() {
+            return div().w_full().h_full().into_any_element();
+        }
+        let offset = self.model.h_offset_px(pane);
+        let max = self.model.max_h_offset_px(pane);
+        let can_left = offset > 0.5;
+        let can_right = offset < max - 0.5;
+        let track = self.render_scrollbar_track(pane, theme, weak.clone(), focus_handle);
+        let left_arrow = Self::scrollbar_arrow(
+            theme,
+            pane,
+            -1.0,
+            can_left,
+            weak.clone(),
+            focus_handle.clone(),
+        );
+        let right_arrow =
+            Self::scrollbar_arrow(theme, pane, 1.0, can_right, weak, focus_handle.clone());
+
+        div()
+            .w_full()
+            .h_full()
+            .flex()
+            .flex_row()
+            .items_center()
+            .px(px(4.0))
+            .gap(px(2.0))
+            .child(left_arrow)
+            .child(track)
+            .child(right_arrow)
+            .into_any_element()
+    }
+
+    /// 每个窗格底部独立的水平滚动条行；仅在非换行模式且有窗格溢出时显示。
+    fn render_horizontal_scrollbar_row(
+        &self,
+        theme: &DiffTheme,
+        weak: WeakEntity<Self>,
+        focus_handle: &FocusHandle,
+    ) -> Option<AnyElement> {
+        if self.model.wrap_lines() || !self.shows_diff_body() {
+            return None;
+        }
+        let mode = self.model.display_mode();
+        let visible = match mode {
+            DiffDisplayMode::Unified => self
+                .model
+                .horizontal_scroll_metrics(DiffPane::Unified)
+                .is_some(),
+            DiffDisplayMode::SideBySide | DiffDisplayMode::Independent => {
+                self.model
+                    .horizontal_scroll_metrics(DiffPane::Left)
+                    .is_some()
+                    || self
+                        .model
+                        .horizontal_scroll_metrics(DiffPane::Right)
+                        .is_some()
+            }
+        };
+        if !visible {
+            return None;
+        }
+        let mut row = div()
+            .flex()
+            .flex_row()
+            .flex_none()
+            .w_full()
+            .h(px(SCROLLBAR_ROW_HEIGHT))
+            .bg(theme.background)
+            .border_t_1()
+            .border_color(theme.border);
+        match mode {
+            DiffDisplayMode::Unified => {
+                row = row.child(self.render_pane_scrollbar(
+                    DiffPane::Unified,
+                    theme,
+                    weak,
+                    focus_handle,
+                ));
+            }
+            DiffDisplayMode::SideBySide | DiffDisplayMode::Independent => {
+                let ratio = self.model.split_ratio();
+                row = row
+                    .child(div().flex_none().w(relative(ratio)).h_full().child(
+                        self.render_pane_scrollbar(
+                            DiffPane::Left,
+                            theme,
+                            weak.clone(),
+                            focus_handle,
+                        ),
+                    ))
+                    .child(div().flex_none().w(px(1.0)).h_full().bg(theme.border))
+                    .child(div().flex_1().min_w(px(0.0)).h_full().child(
+                        self.render_pane_scrollbar(DiffPane::Right, theme, weak, focus_handle),
+                    ));
+            }
+        }
+        Some(row.into_any_element())
+    }
+
+    /// 双栏 / 独立模式中间的窗格分隔条：拖拽改变比例，双击复位 50/50。
+    fn render_splitter(
+        &self,
+        theme: &DiffTheme,
+        weak: WeakEntity<Self>,
+        focus_handle: FocusHandle,
+    ) -> Option<AnyElement> {
+        if self.model.display_mode() == DiffDisplayMode::Unified || !self.model.is_ready() {
+            return None;
+        }
+        let width = self.model.viewport_width_px();
+        if width <= 1.0 {
+            return None;
+        }
+        let left = width * self.model.split_ratio();
+        let dragging = matches!(self.drag, Some(DragState::Splitter { .. }));
+        let accent = theme.accent;
+        let mut handle = div()
+            .id("diff-splitter")
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .w(px(SPLITTER_HANDLE_WIDTH))
+            .left(px(left - SPLITTER_HANDLE_WIDTH / 2.0))
+            .cursor(CursorStyle::ResizeLeftRight)
+            .on_mouse_down(MouseButton::Left, move |event, window, cx| {
+                cx.stop_propagation();
+                focus_handle.focus(window, cx);
+                let _ = weak.update(cx, |view, cx| view.begin_splitter_drag(event, cx));
+            });
+        handle = if dragging {
+            handle.bg(accent.opacity(0.30))
+        } else {
+            handle.hover(move |style| style.bg(accent.opacity(0.28)))
+        };
+        Some(handle.into_any_element())
+    }
+
     fn render_body(&mut self, theme: &DiffTheme, cx: &mut Context<Self>) -> AnyElement {
-        if !self.model.is_ready() || self.model.is_binary() || self.model.is_identical() {
+        if !self.shows_diff_body() {
             return self.render_state(theme);
         }
         match self.model.display_mode() {
@@ -1262,7 +2108,60 @@ impl DiffView {
             .into_any_element()
     }
 
+    /// 自动换行模式下的可变高度虚拟列表（每行按实际折行高度测量）。
+    fn render_wrapped_list(
+        &mut self,
+        list_id: DiffListId,
+        theme: &DiffTheme,
+        cx: &mut Context<Self>,
+        kind: WrapRenderKind,
+    ) -> AnyElement {
+        let count = self.model.row_count(list_id);
+        let state = self.wrap_state(list_id).clone();
+        if state.item_count() != count {
+            state.reset(count);
+        }
+        let scroll_weak = cx.weak_entity();
+        state.set_scroll_handler(move |event: &ListScrollEvent, _window, cx| {
+            let _ = scroll_weak.update(cx, |this, cx| {
+                this.on_wrap_scroll(list_id, event.visible_range.start, cx);
+            });
+        });
+        let theme = *theme;
+        let processor = cx.processor(
+            move |this: &mut Self, row: usize, window: &mut Window, cx: &mut Context<Self>| {
+                this.collect_syntax_requests(list_id, row..row + 1);
+                this.flush_syntax_requests(window, cx);
+                let layout = DiffLayout::from_model(&this.model);
+                let env = RowRenderEnv {
+                    model: &this.model,
+                    theme: &theme,
+                    layout: &layout,
+                    hovered: this.hovered,
+                };
+                let weak = cx.weak_entity();
+                match kind {
+                    WrapRenderKind::Shared => diff_render::render_sbs_row(&env, row, weak),
+                    WrapRenderKind::Independent(side) => {
+                        diff_render::render_independent_row(&env, side, row, weak)
+                    }
+                    WrapRenderKind::Unified => diff_render::render_unified_row(&env, row, weak),
+                }
+            },
+        );
+        div()
+            .size_full()
+            .flex()
+            .flex_row()
+            .overflow_hidden()
+            .child(list(state, processor).flex_1().min_w(px(0.0)))
+            .into_any_element()
+    }
+
     fn render_sbs_list(&mut self, theme: &DiffTheme, cx: &mut Context<Self>) -> AnyElement {
+        if self.model.wrap_lines() {
+            return self.render_wrapped_list(DiffListId::Shared, theme, cx, WrapRenderKind::Shared);
+        }
         let count = self.model.row_count(DiffListId::Shared);
         let theme = *theme;
         let processor = cx.processor(
@@ -1300,14 +2199,15 @@ impl DiffView {
     ) -> AnyElement {
         let left = self.render_independent_list(theme, DiffSide::Left, cx);
         let right = self.render_independent_list(theme, DiffSide::Right, cx);
+        let ratio = self.model.split_ratio();
         div()
             .size_full()
             .flex()
             .flex_row()
             .child(
                 div()
-                    .flex_1()
-                    .min_w(px(0.0))
+                    .flex_none()
+                    .w(relative(ratio))
                     .h_full()
                     .overflow_hidden()
                     .child(left),
@@ -1334,6 +2234,9 @@ impl DiffView {
             DiffSide::Left => DiffListId::Left,
             DiffSide::Right => DiffListId::Right,
         };
+        if self.model.wrap_lines() {
+            return self.render_wrapped_list(list_id, theme, cx, WrapRenderKind::Independent(side));
+        }
         let count = self.model.row_count(list_id);
         let theme = *theme;
         let processor = cx.processor(
@@ -1377,6 +2280,14 @@ impl DiffView {
     }
 
     fn render_unified_list(&mut self, theme: &DiffTheme, cx: &mut Context<Self>) -> AnyElement {
+        if self.model.wrap_lines() {
+            return self.render_wrapped_list(
+                DiffListId::Unified,
+                theme,
+                cx,
+                WrapRenderKind::Unified,
+            );
+        }
         let count = self.model.row_count(DiffListId::Unified);
         let theme = *theme;
         let processor = cx.processor(
@@ -1408,6 +2319,14 @@ impl DiffView {
     }
 }
 
+/// 自动换行列表的行渲染种类。
+#[derive(Clone, Copy)]
+enum WrapRenderKind {
+    Shared,
+    Independent(DiffSide),
+    Unified,
+}
+
 fn header_sep(theme: &DiffTheme) -> AnyElement {
     div()
         .flex_none()
@@ -1423,6 +2342,71 @@ fn inline_mode_label(mode: InlineMode) -> &'static str {
         InlineMode::Char => "Char",
         InlineMode::Grapheme => "Grapheme",
         InlineMode::Off => "Off",
+    }
+}
+
+/// 拖动期间注册窗口级鼠标监听：指针离开滑块 / 分隔条或窗口后仍继续拖动，松开结束。
+///
+/// 仅在 `drag.is_some()` 时渲染；每帧渲染时由 `Window::on_mouse_event` 重新注册监听。
+struct DiffDragTracker {
+    weak: WeakEntity<DiffView>,
+}
+
+impl Element for DiffDragTracker {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _global_id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, Self::RequestLayoutState) {
+        (window.request_layout(Style::default(), None, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _global_id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        _bounds: Bounds<Pixels>,
+        _request_layout: &mut Self::RequestLayoutState,
+        _window: &mut Window,
+        _cx: &mut App,
+    ) -> Self::PrepaintState {
+    }
+
+    fn paint(
+        &mut self,
+        _global_id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        _bounds: Bounds<Pixels>,
+        _request_layout: &mut Self::RequestLayoutState,
+        _prepaint: &mut Self::PrepaintState,
+        window: &mut Window,
+        _cx: &mut App,
+    ) {
+        let weak = self.weak.clone();
+        window.on_mouse_event(move |event: &MouseMoveEvent, phase, _window, cx| {
+            if phase.bubble() {
+                let _ = weak.update(cx, |view, cx| view.on_drag_mouse_move(event, cx));
+            }
+        });
+        let weak = self.weak.clone();
+        window.on_mouse_event(move |_: &MouseUpEvent, phase, _window, cx| {
+            if phase.bubble() {
+                let _ = weak.update(cx, |view, cx| view.end_drag(cx));
+            }
+        });
     }
 }
 
@@ -1442,11 +2426,15 @@ impl Render for DiffView {
         self.reset_horizontal_offsets();
         let theme = DiffTheme::from_theme(cx.theme());
         let weak = cx.weak_entity();
+        let focus_handle = self.focus_handle.clone();
+        let body_bounds_cell = self.body_bounds.clone();
+        let measure_weak = weak.clone();
         let measure = canvas(
             move |bounds: Bounds<Pixels>, _window: &mut Window, cx: &mut App| {
+                body_bounds_cell.set(bounds);
                 let width = bounds.size.width.as_f32();
                 let height = bounds.size.height.as_f32();
-                let _ = weak.update(cx, |view, cx| view.on_body_bounds(width, height, cx));
+                let _ = measure_weak.update(cx, |view, cx| view.on_body_bounds(width, height, cx));
             },
             |_bounds, (), _window, _cx| {},
         )
@@ -1456,6 +2444,41 @@ impl Render for DiffView {
         .size_full();
         let header = self.render_header(&theme, cx);
         let body = self.render_body(&theme, cx);
+        let splitter = self.render_splitter(&theme, weak.clone(), focus_handle.clone());
+        let drag_tracker = self
+            .drag
+            .is_some()
+            .then(|| DiffDragTracker { weak: weak.clone() });
+        let scrollbar_row =
+            self.render_horizontal_scrollbar_row(&theme, weak.clone(), &focus_handle);
+        let mut list_area = div()
+            .relative()
+            .flex_1()
+            .min_h(px(0.0))
+            .min_w(px(0.0))
+            .w_full()
+            .overflow_hidden()
+            .child(body);
+        if let Some(splitter) = splitter {
+            list_area = list_area.child(splitter);
+        }
+        if let Some(tracker) = drag_tracker {
+            list_area = list_area.child(tracker);
+        }
+        let mut body_area = div()
+            .relative()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h(px(0.0))
+            .min_w(px(0.0))
+            .w_full()
+            .overflow_hidden()
+            .child(measure)
+            .child(list_area);
+        if let Some(row) = scrollbar_row {
+            body_area = body_area.child(row);
+        }
         div()
             .id("diff-view-root")
             .size_full()
@@ -1477,18 +2500,16 @@ impl Render for DiffView {
             .on_action(cx.listener(Self::on_undo_decision))
             .on_action(cx.listener(Self::on_redo_decision))
             .on_action(cx.listener(Self::on_copy_selection))
+            .on_action(cx.listener(Self::on_scroll_left))
+            .on_action(cx.listener(Self::on_scroll_right))
+            .on_action(cx.listener(Self::on_scroll_up))
+            .on_action(cx.listener(Self::on_scroll_down))
+            .on_action(cx.listener(Self::on_cursor_up))
+            .on_action(cx.listener(Self::on_cursor_down))
+            .on_action(cx.listener(Self::on_extend_up))
+            .on_action(cx.listener(Self::on_extend_down))
             .child(header)
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h(px(0.0))
-                    .min_w(px(0.0))
-                    .w_full()
-                    .overflow_hidden()
-                    .child(measure)
-                    .child(body),
-            )
+            .child(body_area)
     }
 }
 

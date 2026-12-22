@@ -95,9 +95,12 @@ fn run_app(options: cli::CliOptions) {
     let pid = std::process::id();
     tracing::info!(
         target: "workbench",
-        "review-workbench starting: pid={} version={} data_dir={} human={}",
+        "review-workbench starting: pid={} version={} exe={} data_dir={} human={}",
         pid,
         env!("CARGO_PKG_VERSION"),
+        std::env::current_exe()
+            .map(|path| path.display().to_string())
+            .unwrap_or_else(|_| "unknown".to_string()),
         config.data_dir.display(),
         config.human_name
     );

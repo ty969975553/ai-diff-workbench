@@ -10,13 +10,13 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, ElementId, Font, FontFallbacks, FontStyle, FontWeight,
     HighlightStyle, Hsla, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
     MouseMoveEvent, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
-    StyledText, WeakEntity, Window, div, font, px, rgb,
+    StyledText, WeakEntity, Window, div, font, px, relative, rgb,
 };
 use gpui_kit::component::{Theme, h_flex};
 use rw_diff_engine::{InlineChange, SyntaxColor, SyntaxSpan};
 
 use crate::decisions::HunkDecision;
-use crate::diff_model::{DiffListId, DiffSide, DiffViewModel, LineSelection};
+use crate::diff_model::{DiffDisplayMode, DiffListId, DiffSide, DiffViewModel, LineSelection};
 use crate::diff_view::DiffView;
 use crate::model::row_height_px;
 use crate::whitespace::WhitespaceDisplay;
@@ -148,12 +148,21 @@ fn dim(color: Hsla, factor: f32) -> Hsla {
 #[derive(Clone, Copy)]
 pub(crate) struct DiffLayout {
     pub row_height: f32,
+    /// 是否自动换行超长行（启用时取消固定行高与水平偏移，文本在代码区内折行）。
+    pub wrap: bool,
     pub font_size: f32,
     pub gutter_font_size: f32,
     pub gutter_width: f32,
     pub unified_marker_width: f32,
     pub code_pad_left: f32,
-    pub h_offset: f32,
+    /// 左栏 / 右栏 / 统一视图各自的水平偏移（像素），行渲染按所属窗格取值。
+    pub left_h_offset_px: f32,
+    /// 右侧窗格的水平偏移（像素）。
+    pub right_h_offset_px: f32,
+    /// Unified 窗格的水平偏移（像素）。
+    pub unified_h_offset_px: f32,
+    /// 双栏 / 独立模式左栏占行宽的比例（与分隔条拖动同步）。
+    pub split_ratio: f32,
 }
 
 impl DiffLayout {
@@ -162,12 +171,16 @@ impl DiffLayout {
         let font_size = model.font_size();
         DiffLayout {
             row_height: row_height_px(font_size),
+            wrap: model.wrap_lines(),
             font_size,
             gutter_font_size: (font_size * 0.9).max(8.0),
             gutter_width: GUTTER_WIDTH_PX,
             unified_marker_width: UNIFIED_MARKER_WIDTH_PX,
             code_pad_left: CODE_PAD_LEFT_PX,
-            h_offset: model.h_offset_px(),
+            left_h_offset_px: model.h_offset_px(crate::diff_model::DiffPane::Left),
+            right_h_offset_px: model.h_offset_px(crate::diff_model::DiffPane::Right),
+            unified_h_offset_px: model.h_offset_px(crate::diff_model::DiffPane::Unified),
+            split_ratio: model.split_ratio(),
         }
     }
 }
@@ -210,6 +223,7 @@ pub(crate) fn render_sbs_row(
         list: DiffListId::Shared,
         row,
         side: DiffSide::Left,
+        pane_fraction: Some(layout.split_ratio),
         line_index: diff_row.left,
         kind: diff_row.kind,
         highlights: &diff_row.left_highlights,
@@ -222,6 +236,7 @@ pub(crate) fn render_sbs_row(
         list: DiffListId::Shared,
         row,
         side: DiffSide::Right,
+        pane_fraction: None,
         line_index: diff_row.right,
         kind: diff_row.kind,
         highlights: &diff_row.right_highlights,
@@ -238,12 +253,16 @@ pub(crate) fn render_sbs_row(
         .id(("sbs-row", row))
         .relative()
         .w_full()
-        .h(px(layout.row_height))
         .flex()
         .flex_row()
-        .items_center()
         .overflow_hidden()
-        .bg(theme.background)
+        .bg(theme.background);
+    row_el = if layout.wrap {
+        row_el.min_h(px(layout.row_height)).items_stretch()
+    } else {
+        row_el.h(px(layout.row_height)).items_center()
+    };
+    let mut row_el = row_el
         .on_hover(move |hovered: &bool, _window: &mut Window, cx: &mut App| {
             let hovered = *hovered;
             let _ = hover_weak.update(cx, |view, cx| {
@@ -281,6 +300,7 @@ pub(crate) fn render_independent_row(
         list,
         row,
         side,
+        pane_fraction: None,
         line_index: Some(row),
         kind: info.kind,
         highlights: &info.highlights,
@@ -302,12 +322,16 @@ pub(crate) fn render_independent_row(
         .id((base, row))
         .relative()
         .w_full()
-        .h(px(env.layout.row_height))
         .flex()
         .flex_row()
-        .items_center()
         .overflow_hidden()
-        .bg(bg)
+        .bg(bg);
+    row_el = if env.layout.wrap {
+        row_el.min_h(px(env.layout.row_height)).items_stretch()
+    } else {
+        row_el.h(px(env.layout.row_height)).items_center()
+    };
+    let mut row_el = row_el
         .on_hover(move |hovered: &bool, _window: &mut Window, cx: &mut App| {
             let hovered = *hovered;
             let _ = hover_weak.update(cx, |view, cx| view.set_hovered(list, row, hovered, cx));
@@ -336,6 +360,7 @@ pub(crate) fn render_independent_row(
 }
 
 /// 渲染 Unified 模式的一行：旧行号 | 新行号 | 增删标记 | 代码 + 悬停操作条。
+#[allow(clippy::too_many_lines)]
 pub(crate) fn render_unified_row(
     env: &RowRenderEnv<'_>,
     row: usize,
@@ -405,12 +430,16 @@ pub(crate) fn render_unified_row(
         .id(("unified-row", row))
         .relative()
         .w_full()
-        .h(px(layout.row_height))
         .flex()
         .flex_row()
-        .items_center()
         .overflow_hidden()
-        .bg(bg)
+        .bg(bg);
+    row_el = if layout.wrap {
+        row_el.min_h(px(layout.row_height)).items_stretch()
+    } else {
+        row_el.h(px(layout.row_height)).items_center()
+    };
+    let mut row_el = row_el
         .on_hover(move |hovered: &bool, _window: &mut Window, cx: &mut App| {
             let hovered = *hovered;
             let _ = hover_weak.update(cx, |view, cx| {
@@ -551,14 +580,18 @@ fn unified_marker_cell(
     bg: Hsla,
     font_family: &str,
 ) -> AnyElement {
-    div()
+    let mut cell = div()
         .flex_none()
         .w(px(layout.unified_marker_width))
         .h_full()
         .flex()
-        .items_center()
-        .justify_center()
-        .font(mono_font(font_family))
+        .justify_center();
+    cell = if layout.wrap {
+        cell.items_start()
+    } else {
+        cell.items_center()
+    };
+    cell.font(mono_font(font_family))
         .text_size(px(layout.font_size))
         .line_height(px(layout.row_height))
         .text_color(descriptor.marker_color)
@@ -573,6 +606,8 @@ struct HalfSpec<'a> {
     list: DiffListId,
     row: usize,
     side: DiffSide,
+    /// 双栏模式下左栏的宽度占行宽比例；`None` 表示按 flex 填满剩余空间。
+    pane_fraction: Option<f32>,
     line_index: Option<usize>,
     kind: rw_diff_engine::DiffRowKind,
     highlights: &'a [InlineChange],
@@ -703,34 +738,42 @@ fn render_sbs_half(
     let side = spec.side;
     let down_weak = weak.clone();
     let move_weak = weak;
-    div()
+    let mut half = div()
         .id((base, row))
-        .flex_1()
-        .min_w(px(0.0))
+        .flex_none()
         .h_full()
         .flex()
         .flex_row()
-        .items_center()
         .overflow_hidden()
-        .bg(bg)
-        .on_mouse_down(
-            MouseButton::Left,
-            move |_event: &MouseDownEvent, window: &mut Window, cx: &mut App| {
-                let _ = down_weak.update(cx, |view, cx| {
-                    view.handle_row_mouse_down(list, row, Some(side), window, cx);
-                });
-            },
-        )
-        .on_mouse_move(
-            move |event: &MouseMoveEvent, _window: &mut Window, cx: &mut App| {
-                let _ = move_weak.update(cx, |view, cx| {
-                    view.handle_row_mouse_move(list, row, Some(side), event, cx);
-                });
-            },
-        )
-        .child(gutter)
-        .child(code)
-        .into_any_element()
+        .bg(bg);
+    half = if let Some(fraction) = spec.pane_fraction {
+        half.w(relative(fraction))
+    } else {
+        half.flex_1().min_w(px(0.0))
+    };
+    half = if env.layout.wrap {
+        half.items_start()
+    } else {
+        half.items_center()
+    };
+    half.on_mouse_down(
+        MouseButton::Left,
+        move |_event: &MouseDownEvent, window: &mut Window, cx: &mut App| {
+            let _ = down_weak.update(cx, |view, cx| {
+                view.handle_row_mouse_down(list, row, Some(side), window, cx);
+            });
+        },
+    )
+    .on_mouse_move(
+        move |event: &MouseMoveEvent, _window: &mut Window, cx: &mut App| {
+            let _ = move_weak.update(cx, |view, cx| {
+                view.handle_row_mouse_move(list, row, Some(side), event, cx);
+            });
+        },
+    )
+    .child(gutter)
+    .child(code)
+    .into_any_element()
 }
 
 fn render_gutter(
@@ -767,12 +810,17 @@ fn render_gutter(
         .w(px(layout.gutter_width))
         .h_full()
         .flex()
-        .items_center()
         .justify_end()
         .pr(px(6.0))
         .bg(spec.bg)
         .border_r_1()
-        .border_color(theme.border)
+        .border_color(theme.border);
+    gutter = if layout.wrap {
+        gutter.items_start()
+    } else {
+        gutter.items_center()
+    };
+    let mut gutter = gutter
         .font(mono_font(font_family))
         .text_size(px(layout.gutter_font_size))
         .line_height(px(layout.row_height))
@@ -851,16 +899,28 @@ fn render_code_cell(
         find_current_fg: theme.find_current_fg,
     });
     let mut inner = div()
-        .flex_none()
-        .flex()
-        .flex_row()
-        .items_center()
-        .ml(px(-layout.h_offset))
-        .whitespace_nowrap()
         .font(mono_font(model.font_family()))
         .text_size(px(layout.font_size))
         .line_height(px(layout.row_height))
         .text_color(default_color);
+    inner = if layout.wrap {
+        inner.flex_1().min_w(px(0.0)).whitespace_normal()
+    } else {
+        let h_offset = match model.display_mode() {
+            DiffDisplayMode::Unified => layout.unified_h_offset_px,
+            DiffDisplayMode::SideBySide | DiffDisplayMode::Independent => match spec.side {
+                DiffSide::Left => layout.left_h_offset_px,
+                DiffSide::Right => layout.right_h_offset_px,
+            },
+        };
+        inner
+            .flex_none()
+            .flex()
+            .flex_row()
+            .items_center()
+            .ml(px(-h_offset))
+            .whitespace_nowrap()
+    };
     if !display_text.is_empty() {
         let shared = SharedString::from(display_text);
         let styled = if highlights.is_empty() {
@@ -870,17 +930,20 @@ fn render_code_cell(
         };
         inner = inner.child(styled);
     }
-    div()
+    let mut code = div()
         .flex()
         .flex_row()
-        .items_center()
         .flex_1()
         .min_w(px(0.0))
         .h_full()
         .overflow_hidden()
-        .pl(px(layout.code_pad_left))
-        .child(inner)
-        .into_any_element()
+        .pl(px(layout.code_pad_left));
+    code = if layout.wrap {
+        code.items_start()
+    } else {
+        code.items_center()
+    };
+    code.child(inner).into_any_element()
 }
 
 // ---- 文本高亮合成 --------------------------------------------------------

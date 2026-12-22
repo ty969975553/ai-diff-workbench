@@ -54,6 +54,8 @@ pub struct TextDocument {
     lines: Vec<LineSpan>,
     /// 最长行的字符数（Unicode 标量值个数），用于水平滚动宽度估算。
     max_line_chars: usize,
+    /// 最长行的显示列数（东亚全角 / 宽字符按 2 列估算），用于水平滚动范围估算。
+    max_line_display_cols: usize,
 }
 
 /// 一行在文本中的字节范围。
@@ -141,6 +143,11 @@ impl TextDocument {
         self.max_line_chars
     }
 
+    /// 最长行的显示列数（不含行终止符；东亚全角 / 宽字符按 2 列估算），用于水平滚动范围估算。
+    pub fn max_line_display_cols(&self) -> usize {
+        self.max_line_display_cols
+    }
+
     /// 检测或声明的编码。
     pub fn encoding(&self) -> &TextEncoding {
         &self.decoded.encoding
@@ -178,20 +185,22 @@ impl TextDocument {
 
     /// 由已解码文本建立行索引。
     fn from_decoded(decoded: DecodedText) -> TextDocument {
-        let (lines, max_line_chars) = build_index(&decoded.text);
+        let (lines, max_line_chars, max_line_display_cols) = build_index(&decoded.text);
         TextDocument {
             decoded,
             lines,
             max_line_chars,
+            max_line_display_cols,
         }
     }
 }
 
-/// 扫描文本一次，生成每行的字节范围与最长行字符数。
-fn build_index(text: &str) -> (Vec<LineSpan>, usize) {
+/// 扫描文本一次，生成每行的字节范围、最长行字符数与最长行显示列数。
+fn build_index(text: &str) -> (Vec<LineSpan>, usize, usize) {
     let slices = split_lines(text);
     let mut spans = Vec::with_capacity(slices.len());
     let mut max_chars = 0usize;
+    let mut max_display_cols = 0usize;
     let mut offset = 0usize;
     for slice in slices {
         let content_start = offset;
@@ -203,9 +212,38 @@ fn build_index(text: &str) -> (Vec<LineSpan>, usize) {
             eol_end,
         });
         max_chars = max_chars.max(slice.content.chars().count());
+        max_display_cols = max_display_cols.max(display_columns(slice.content));
         offset = eol_end;
     }
-    (spans, max_chars)
+    (spans, max_chars, max_display_cols)
+}
+
+/// 一行的显示列数：东亚全角 / 宽字符（含常见 emoji）按 2 列，控制字符按 0 列，其余按 1 列。
+fn display_columns(line: &str) -> usize {
+    line.chars().map(char_display_columns).sum()
+}
+
+/// 单个字符的近似显示列数（与常见等宽字体的渲染宽度一致）。
+fn char_display_columns(ch: char) -> usize {
+    if ch.is_control() {
+        return 0;
+    }
+    match u32::from(ch) {
+        0x1100..=0x115F
+        | 0x2E80..=0x303E
+        | 0x3041..=0x33FF
+        | 0x3400..=0x4DBF
+        | 0x4E00..=0x9FFF
+        | 0xA000..=0xA4CF
+        | 0xAC00..=0xD7A3
+        | 0xF900..=0xFAFF
+        | 0xFE30..=0xFE4F
+        | 0xFF00..=0xFF60
+        | 0xFFE0..=0xFFE6
+        | 0x1F300..=0x1FAFF
+        | 0x20000..=0x3FFFD => 2,
+        _ => 1,
+    }
 }
 
 /// 读取文件内容，并在读取前后按 [`MAX_FILE_BYTES`] 检查大小。
@@ -264,6 +302,13 @@ mod tests {
         assert_eq!(doc.max_line_chars(), "second line".chars().count());
         assert_eq!(doc.byte_len(), doc.text().len());
         assert_eq!(doc.encode().unwrap(), doc.text().as_bytes());
+    }
+
+    #[test]
+    fn display_columns_count_wide_chars_as_two() {
+        let doc = TextDocument::from_text("中文注释\nabcd\n");
+        assert_eq!(doc.max_line_chars(), 4);
+        assert_eq!(doc.max_line_display_cols(), 8);
     }
 
     #[test]

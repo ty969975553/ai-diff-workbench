@@ -201,15 +201,6 @@ impl CompareScope {
             CompareScope::CommitPair => "提交 A ↔ 提交 B",
         }
     }
-
-    /// 该分组对应的默认比较范围。
-    pub(crate) fn default_for_group(group: ChangeGroup) -> CompareScope {
-        match group {
-            ChangeGroup::Staged => CompareScope::HeadIndex,
-            ChangeGroup::Unstaged => CompareScope::IndexWorktree,
-            ChangeGroup::Untracked | ChangeGroup::Conflicted => CompareScope::HeadWorktree,
-        }
-    }
 }
 
 /// 提交引用（用于 A / B 两个比较槽）。
@@ -318,12 +309,13 @@ impl ComparisonModel {
         true
     }
 
-    /// 在更改标签页点击一个文件：记录选中项并按分组切换到对应的默认比较范围。
+    /// 在更改标签页点击一个文件：记录选中项，并统一回到「HEAD ↔ 工作区」比较，
+    /// 即本地修改（含已暂存与未暂存）相对 HEAD 的差异；多轮版本比较仅用于 AI 会话。
     ///
     /// 返回该文件实际应使用的比较范围（见 [`target_for_status_file`]）。
     pub(crate) fn select_change(&mut self, file: &StatusFile) -> CompareScope {
         self.selected_change = Some(file.clone());
-        self.scope = CompareScope::default_for_group(file.group);
+        self.scope = CompareScope::HeadWorktree;
         self.scope
     }
 
@@ -1421,7 +1413,7 @@ mod tests {
     }
 
     #[test]
-    fn comparison_model_selects_default_scope_per_group() {
+    fn comparison_model_selects_head_worktree_for_all_groups() {
         let mut model = ComparisonModel::new();
         assert_eq!(model.scope(), CompareScope::HeadWorktree);
         assert_eq!(model.available_scopes().len(), 3);
@@ -1434,8 +1426,8 @@ mod tests {
             untracked: false,
             conflicted: false,
         };
-        assert_eq!(model.select_change(&staged), CompareScope::HeadIndex);
-        assert_eq!(model.scope(), CompareScope::HeadIndex);
+        assert_eq!(model.select_change(&staged), CompareScope::HeadWorktree);
+        assert_eq!(model.scope(), CompareScope::HeadWorktree);
         let unstaged = StatusFile {
             path: "x.rs".into(),
             group: ChangeGroup::Unstaged,
@@ -1445,11 +1437,13 @@ mod tests {
             untracked: false,
             conflicted: false,
         };
-        assert_eq!(model.select_change(&unstaged), CompareScope::IndexWorktree);
-        assert!(model.set_scope(CompareScope::HeadWorktree));
-        assert!(!model.set_scope(CompareScope::HeadWorktree));
+        assert_eq!(model.select_change(&unstaged), CompareScope::HeadWorktree);
+        // 手动切换比较范围仍然可用。
+        assert!(model.set_scope(CompareScope::HeadIndex));
+        assert!(model.set_scope(CompareScope::IndexWorktree));
+        assert!(!model.set_scope(CompareScope::IndexWorktree));
         assert!(!model.set_scope(CompareScope::CommitPair));
-        assert_eq!(model.scope_label(), "HEAD ↔ 工作区");
+        assert_eq!(model.scope_label(), "暂存区 ↔ 工作区");
     }
 
     #[test]

@@ -166,6 +166,7 @@ impl Workbench {
                     self.set_status("文件标签页仅在仓库模式可用", true, cx);
                 }
             }
+            PaletteCommand::OpenCommitLog => self.open_commit_log(cx),
             PaletteCommand::QuickOpenFiles => self.open_quick_file_picker(window, cx),
             PaletteCommand::OpenReaderForCurrent => self.open_reader_for_current(cx),
             PaletteCommand::ToggleBlameView => self.toggle_blame_view(cx),
@@ -330,21 +331,21 @@ impl Workbench {
             }
             PaletteCommand::NextHunk => {
                 self.diff_view.update(cx, |view, cx| view.next_hunk(cx));
-                self.set_status("已跳到下一个 Hunk", false, cx);
+                self.set_status("已跳到下一个变更块", false, cx);
             }
             PaletteCommand::PreviousHunk => {
                 self.diff_view.update(cx, |view, cx| view.previous_hunk(cx));
-                self.set_status("已跳到上一个 Hunk", false, cx);
+                self.set_status("已跳到上一个变更块", false, cx);
             }
             PaletteCommand::UndoHunkDecision => {
                 self.diff_view
                     .update(cx, |view, cx| view.undo_hunk_decision(cx));
-                self.set_status("已撤销最近一次 Hunk 决策", false, cx);
+                self.set_status("已撤销最近一次变更块决策", false, cx);
             }
             PaletteCommand::RedoHunkDecision => {
                 self.diff_view
                     .update(cx, |view, cx| view.redo_hunk_decision(cx));
-                self.set_status("已重做被撤销的 Hunk 决策", false, cx);
+                self.set_status("已重做被撤销的变更块决策", false, cx);
             }
             PaletteCommand::IncreaseFont => self.change_font(FontOp::Increase, cx),
             PaletteCommand::DecreaseFont => self.change_font(FontOp::Decrease, cx),
@@ -572,6 +573,9 @@ impl Workbench {
             cx.stop_propagation();
         } else if self.help_open {
             self.close_help(cx);
+            cx.stop_propagation();
+        } else if self.feedback_open {
+            self.close_feedback(cx);
             cx.stop_propagation();
         } else if self.export_dialog.is_some() {
             self.close_export_dialog(cx);

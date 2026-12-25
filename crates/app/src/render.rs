@@ -496,6 +496,14 @@ impl Workbench {
                     .text_color(palette.foreground)
                     .child(APP_NAME),
             );
+        let feedback = Self::titlebar_button(
+            "titlebar-feedback",
+            "反馈",
+            self.feedback_open,
+            palette,
+            cx,
+            |this, cx| this.open_feedback(cx),
+        );
         let settings = Self::titlebar_button(
             "titlebar-settings",
             "设置",
@@ -520,6 +528,7 @@ impl Workbench {
                     .items_center()
                     .gap(px(6.0))
                     .child(settings)
+                    .child(feedback)
                     .child(about),
             )
             .into_any_element()
@@ -961,17 +970,10 @@ impl Workbench {
         let mut children: Vec<AnyElement> = Vec::new();
         self.push_file_history_section(state, palette, cx, &mut children);
         self.push_compare_section(state, palette, cx, &mut children);
-        self.push_selected_commit_section(state, palette, cx, &mut children);
-        children.push(section_header(
-            format!("提交历史（{}）", state.log.len()),
-            palette,
-        ));
-        if state.log.is_empty() {
-            children.push(note_text("没有提交记录", palette));
+        if state.commit_detail_open && state.selected_commit.is_some() {
+            self.push_commit_detail_section(state, palette, cx, &mut children);
         } else {
-            for (index, commit) in state.log.iter().enumerate() {
-                children.push(self.render_commit_row(state, commit, index, palette, cx));
-            }
+            self.push_commit_log_section(state, palette, cx, &mut children);
         }
         div()
             .id("history-scroll")
@@ -981,6 +983,82 @@ impl Workbench {
             .py(px(2.0))
             .children(children)
             .into_any_element()
+    }
+
+    /// 提交日志列表：当前分支第一父链 / HEAD 可达全部提交、HEAD 与合并标记、本地已审阅标记。
+    fn push_commit_log_section(
+        &self,
+        state: &RepoState,
+        palette: UiPalette,
+        cx: &mut Context<Self>,
+        children: &mut Vec<AnyElement>,
+    ) {
+        let branch = self.repo_head_label();
+        let commits = crate::repo_model::history_commits(
+            &state.log,
+            state.head.commit.as_deref(),
+            state.history_first_parent,
+        );
+        children.push(
+            h_flex()
+                .w_full()
+                .px(px(8.0))
+                .py(px(5.0))
+                .gap(px(4.0))
+                .items_center()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .truncate()
+                        .text_size(px(11.5))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.foreground)
+                        .child(format!("提交日志 · 当前分支 {branch}（{}）", commits.len())),
+                )
+                .child(toolbar_button(
+                    "history-scope-branch",
+                    "当前分支",
+                    state.history_first_parent,
+                    true,
+                    palette,
+                    cx,
+                    |this, cx| this.set_history_scope(true, cx),
+                ))
+                .child(toolbar_button(
+                    "history-scope-all",
+                    "全部",
+                    !state.history_first_parent,
+                    true,
+                    palette,
+                    cx,
+                    |this, cx| this.set_history_scope(false, cx),
+                ))
+                .into_any_element(),
+        );
+        if state.log.len() >= crate::repo_job::LOG_LIMIT {
+            children.push(note_text(
+                format!(
+                    "显示最近 {} 条（F5 刷新，更早提交可用 git log 查看）",
+                    crate::repo_job::LOG_LIMIT
+                ),
+                palette,
+            ));
+        }
+        if commits.is_empty() {
+            let message = if state.head.unborn {
+                "当前分支尚无提交"
+            } else if state.history_first_parent {
+                "当前分支没有可显示的提交（可切换「全部可达」）"
+            } else {
+                "没有提交记录"
+            };
+            children.push(note_text(message, palette));
+            return;
+        }
+        for (index, commit) in commits.iter().enumerate() {
+            children.push(self.render_commit_row(state, commit, index, palette, cx));
+        }
     }
 
     fn push_file_history_section(
@@ -1127,7 +1205,8 @@ impl Workbench {
         children.push(section_divider(palette));
     }
 
-    fn push_selected_commit_section(
+    #[allow(clippy::too_many_lines)]
+    fn push_commit_detail_section(
         &self,
         state: &RepoState,
         palette: UiPalette,
@@ -1137,14 +1216,91 @@ impl Workbench {
         let Some(commit) = &state.selected_commit else {
             return;
         };
-        children.push(section_header(
-            format!("提交 {}：{}", commit.short_id, commit.summary),
-            palette,
-        ));
+        let reviewed = self.commit_reviewed(&commit.id);
+        let total = state.commit_changes.len();
+        let paths: Vec<String> = state
+            .commit_changes
+            .iter()
+            .map(|change| change.path.clone())
+            .collect();
+        let viewed = self.commit_viewed_count(&commit.id, &paths);
+        let commit_for_toggle = commit.clone();
+        let parents = if commit.parent_ids.is_empty() {
+            "根提交".to_string()
+        } else {
+            let short_ids: Vec<String> = commit
+                .parent_ids
+                .iter()
+                .map(|id| short_commit_id(id))
+                .collect();
+            if commit.parent_ids.len() > 1 {
+                format!(
+                    "合并提交（{} 个父提交）：{}",
+                    commit.parent_ids.len(),
+                    short_ids.join("、")
+                )
+            } else {
+                short_ids.join("、")
+            }
+        };
+        let summary = if commit.summary.is_empty() {
+            "（无提交说明）".to_string()
+        } else {
+            commit.summary.clone()
+        };
+        children.push(
+            h_flex()
+                .w_full()
+                .px(px(8.0))
+                .py(px(5.0))
+                .gap(px(4.0))
+                .items_center()
+                .child(toolbar_button(
+                    "commit-detail-back",
+                    "← 提交日志",
+                    false,
+                    true,
+                    palette,
+                    cx,
+                    |this, cx| this.close_commit_detail(cx),
+                ))
+                .child(div().flex_1())
+                .child(toolbar_button(
+                    "commit-detail-review",
+                    if reviewed {
+                        "✓ 已审阅"
+                    } else {
+                        "标记已审阅"
+                    },
+                    reviewed,
+                    true,
+                    palette,
+                    cx,
+                    move |this, cx| this.toggle_commit_reviewed(commit_for_toggle.clone(), cx),
+                ))
+                .into_any_element(),
+        );
+        children.push(section_header(format!("提交 {}", commit.short_id), palette));
+        children.push(note_text(summary, palette));
         children.push(note_text(
-            format!("作者：{} <{}>", commit.author_name, commit.author_email),
+            format!(
+                "作者：{} <{}> · 日期：{} UTC",
+                commit.author_name,
+                commit.author_email,
+                crate::updater::utc_date_from_unix_seconds(commit.time)
+            ),
             palette,
         ));
+        children.push(note_text(format!("父提交：{parents}"), palette));
+        if total > 0 {
+            children.push(note_text(
+                format!(
+                    "变更文件：{total} · 已打开 {viewed}/{total}{}",
+                    if reviewed { " · 已审阅" } else { "" }
+                ),
+                palette,
+            ));
+        }
         if state.commit_changes_loading {
             children.push(note_text("正在读取提交变更…", palette));
         } else if state.commit_changes.is_empty() {
@@ -1172,6 +1328,7 @@ impl Workbench {
                                     if commit_id == &commit.id && path == &change.path
                             );
                             let commit_for_click = commit.clone();
+                            let viewed = self.commit_file_viewed(&commit.id, &change.path);
                             children.push(self.render_commit_file_row(
                                 commit_for_click,
                                 change,
@@ -1179,6 +1336,7 @@ impl Workbench {
                                 selected,
                                 &name,
                                 depth,
+                                viewed,
                                 palette,
                                 cx,
                             ));
@@ -1194,6 +1352,7 @@ impl Workbench {
                         if commit_id == &commit.id && path == &change.path
                 );
                 let commit_for_click = commit.clone();
+                let viewed = self.commit_file_viewed(&commit.id, &change.path);
                 children.push(self.render_commit_file_row(
                     commit_for_click,
                     change,
@@ -1201,6 +1360,7 @@ impl Workbench {
                     selected,
                     &change.path,
                     0,
+                    viewed,
                     palette,
                     cx,
                 ));
@@ -1218,17 +1378,23 @@ impl Workbench {
         selected: bool,
         name: &str,
         depth: usize,
+        viewed: bool,
         palette: UiPalette,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let badge = badge_for_kind(change.kind);
         let change_for_click = change.clone();
         let commit_for_click = commit;
+        let display_name = if viewed {
+            format!("{name} ✓")
+        } else {
+            name.to_string()
+        };
         indented_list_row(
             ("commit-file-row", index),
             badge,
             badge_color(badge, palette),
-            name.to_string(),
+            display_name,
             change.old_path.clone(),
             selected,
             depth,
@@ -1240,6 +1406,7 @@ impl Workbench {
         )
     }
 
+    #[allow(clippy::too_many_lines)]
     fn render_commit_row(
         &self,
         state: &RepoState,
@@ -1260,6 +1427,9 @@ impl Workbench {
             .comparison
             .picked_b()
             .is_some_and(|picked| picked.id == commit.id);
+        let is_head = state.head.commit.as_deref() == Some(commit.id.as_str());
+        let is_merge = commit.parent_ids.len() > 1;
+        let reviewed = self.commit_reviewed(&commit.id);
         let weak = cx.weak_entity();
         let commit_for_click = commit.clone();
         let row_bg = if selected {
@@ -1268,6 +1438,36 @@ impl Workbench {
             palette.sidebar
         };
         let hover_bg = palette.list_hover;
+        let mut first_line = h_flex().gap(px(5.0)).items_center().child(
+            div()
+                .flex_none()
+                .text_size(px(10.5))
+                .text_color(palette.blue)
+                .child(commit.short_id.clone()),
+        );
+        if is_head {
+            first_line = first_line.child(commit_badge("HEAD", palette.blue));
+        }
+        if is_merge {
+            first_line = first_line.child(commit_badge("合并", palette.yellow));
+        }
+        if reviewed {
+            first_line = first_line.child(commit_badge("✓ 已审阅", palette.green));
+        }
+        first_line = first_line.child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .truncate()
+                .text_size(px(11.5))
+                .text_color(palette.foreground)
+                .child(commit.summary.clone()),
+        );
+        let second_line = format!(
+            "{} · {}",
+            commit.author_name,
+            crate::updater::utc_date_from_unix_seconds(commit.time)
+        );
         let body = div()
             .id(("commit-row", index))
             .flex_1()
@@ -1285,33 +1485,13 @@ impl Workbench {
                     });
                 },
             )
-            .child(
-                h_flex()
-                    .gap(px(5.0))
-                    .items_center()
-                    .child(
-                        div()
-                            .flex_none()
-                            .text_size(px(10.5))
-                            .text_color(palette.blue)
-                            .child(commit.short_id.clone()),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w(px(0.0))
-                            .truncate()
-                            .text_size(px(11.5))
-                            .text_color(palette.foreground)
-                            .child(commit.summary.clone()),
-                    ),
-            )
+            .child(first_line)
             .child(
                 div()
                     .text_size(px(10.0))
                     .text_color(palette.muted_foreground)
                     .truncate()
-                    .child(commit.author_name.clone()),
+                    .child(second_line),
             );
         let commit_for_a = commit.clone();
         let commit_for_b = commit.clone();
@@ -1490,18 +1670,176 @@ impl Workbench {
                 if self.current.is_some() {
                     crate::frame_stats::note_diff_rendered();
                 }
-                div()
+                let mut column = div()
                     .size_full()
                     .min_w(px(0.0))
                     .min_h(px(0.0))
-                    .child(self.diff_view.clone())
+                    .flex()
+                    .flex_col();
+                if let Some(bar) = self.render_commit_review_bar(palette, cx) {
+                    column = column.child(bar);
+                }
+                column
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .min_h(px(0.0))
+                            .w_full()
+                            .child(self.diff_view.clone()),
+                    )
                     .into_any_element()
             }
         }
     }
+
+    /// 提交后本地审核条：显示当前正在审阅的提交、文件进度与上下文件 / 已审阅切换。
+    #[allow(clippy::too_many_lines)]
+    fn render_commit_review_bar(
+        &self,
+        palette: UiPalette,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let Workspace::Repo(state) = &self.workspace else {
+            return None;
+        };
+        let commit = state.selected_commit.as_ref()?;
+        let Some(LeftSelection::CommitFile { commit_id, path }) = &state.selection else {
+            return None;
+        };
+        if commit_id != &commit.id {
+            return None;
+        }
+        let total = state.commit_changes.len();
+        let index = state.commit_changes.iter().position(|change| {
+            change.path == *path || change.old_path.as_deref() == Some(path.as_str())
+        })?;
+        let paths: Vec<String> = state
+            .commit_changes
+            .iter()
+            .map(|change| change.path.clone())
+            .collect();
+        let viewed = self.commit_viewed_count(&commit.id, &paths);
+        let reviewed = self.commit_reviewed(&commit.id);
+        let summary = if commit.summary.is_empty() {
+            "（无提交说明）".to_string()
+        } else {
+            commit.summary.clone()
+        };
+        let short = commit.short_id.clone();
+        let commit_for_toggle = commit.clone();
+        let has_prev = index > 0;
+        let has_next = index + 1 < total;
+        Some(
+            h_flex()
+                .w_full()
+                .flex_none()
+                .h(px(32.0))
+                .px(px(10.0))
+                .gap(px(6.0))
+                .items_center()
+                .bg(palette.title_bar)
+                .border_b_1()
+                .border_color(palette.border)
+                .child(
+                    div()
+                        .flex_none()
+                        .text_size(px(11.5))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(palette.foreground)
+                        .child(format!("审阅提交 {short}")),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .truncate()
+                        .text_size(px(11.0))
+                        .text_color(palette.muted_foreground)
+                        .child(summary),
+                )
+                .child(toolbar_button(
+                    "commit-review-prev",
+                    "上一文件",
+                    false,
+                    has_prev,
+                    palette,
+                    cx,
+                    |this, cx| this.review_step_file(-1, cx),
+                ))
+                .child(
+                    div()
+                        .flex_none()
+                        .text_size(px(11.0))
+                        .text_color(palette.muted_foreground)
+                        .child(format!("文件 {}/{}", index + 1, total)),
+                )
+                .child(toolbar_button(
+                    "commit-review-next",
+                    "下一文件",
+                    false,
+                    has_next,
+                    palette,
+                    cx,
+                    |this, cx| this.review_step_file(1, cx),
+                ))
+                .child(
+                    div()
+                        .flex_none()
+                        .text_size(px(10.5))
+                        .text_color(palette.muted_foreground)
+                        .child(format!("已打开 {viewed}/{total}")),
+                )
+                .child(toolbar_button(
+                    "commit-review-toggle",
+                    if reviewed {
+                        "✓ 已审阅"
+                    } else {
+                        "标记已审阅"
+                    },
+                    reviewed,
+                    true,
+                    palette,
+                    cx,
+                    move |this, cx| this.toggle_commit_reviewed(commit_for_toggle.clone(), cx),
+                ))
+                .child(toolbar_button(
+                    "commit-review-detail",
+                    "提交详情",
+                    false,
+                    true,
+                    palette,
+                    cx,
+                    |this, cx| this.open_commit_detail(cx),
+                ))
+                .into_any_element(),
+        )
+    }
 }
 
 /// 分组标题（带计数）。
+/// 提交行内的小徽标（HEAD / 合并 / 已审阅）。
+fn commit_badge(label: impl Into<SharedString>, color: Hsla) -> AnyElement {
+    div()
+        .flex_none()
+        .h(px(14.0))
+        .px(px(4.0))
+        .rounded(px(3.0))
+        .bg(color.opacity(0.18))
+        .flex()
+        .items_center()
+        .text_size(px(9.0))
+        .line_height(px(14.0))
+        .text_color(color)
+        .child(label.into())
+        .into_any_element()
+}
+
+/// 提交 ID 的前 7 位短写（父提交等仅保存完整哈希的位置使用）。
+fn short_commit_id(id: &str) -> String {
+    id.chars().take(7).collect()
+}
+
 fn group_header(group: &StatusGroup, palette: UiPalette) -> AnyElement {
     section_header(format!("{}（{}）", group.label, group.files.len()), palette)
 }
@@ -1598,6 +1936,15 @@ impl Render for Workbench {
                 }
             });
         }
+        if self.feedback_reset_pending {
+            self.feedback_reset_pending = false;
+            let body = self.feedback_body.clone();
+            body.update(cx, |state, cx| {
+                if !state.value().is_empty() {
+                    state.set_value("", window, cx);
+                }
+            });
+        }
         let title_bar = self.render_title_bar(palette, cx);
         let top_bar = self.render_top_bar(cx);
         let picker_panel = self.render_session_picker_panel(palette, cx);
@@ -1626,7 +1973,7 @@ impl Render for Workbench {
                 )
                 .child(
                     resizable_panel()
-                        .size_range(px(320.0)..px(2000.0))
+                        .size_range(px(320.0)..px(10_000.0))
                         .child(center),
                 );
             let split = match &self.workspace {
@@ -1703,11 +2050,43 @@ impl Render for Workbench {
         if let Some(overlay) = overlay {
             root = root.child(overlay);
         }
+        if let Some(toast) = self.render_toast(palette) {
+            root = root.child(toast);
+        }
         root
     }
 }
 
 impl Workbench {
+    /// 轻量 Toast：悬浮在状态栏上方居中的提示胶囊，自动消失。
+    fn render_toast(&self, palette: UiPalette) -> Option<AnyElement> {
+        let toast = self.toast.as_ref()?;
+        Some(
+            div()
+                .absolute()
+                .left_0()
+                .right_0()
+                .bottom(px(52.0))
+                .flex()
+                .justify_center()
+                .child(
+                    div()
+                        .id("workbench-toast")
+                        .px(px(14.0))
+                        .py(px(7.0))
+                        .rounded(px(6.0))
+                        .bg(palette.title_bar)
+                        .border_1()
+                        .border_color(palette.blue.opacity(0.70))
+                        .text_size(px(12.0))
+                        .line_height(px(18.0))
+                        .text_color(palette.foreground)
+                        .child(toast.text.clone()),
+                )
+                .into_any_element(),
+        )
+    }
+
     /// 当前最上层覆盖层（命令面板 > 设置 > 帮助 > Apply > 导出 / 导入 > Blame 提交右键菜单），仅渲染一个。
     fn render_top_overlay(
         &self,
@@ -1725,6 +2104,9 @@ impl Workbench {
             return Some(element);
         }
         if let Some(element) = self.render_help_overlay(palette, cx) {
+            return Some(element);
+        }
+        if let Some(element) = self.render_feedback_overlay(palette, cx) {
             return Some(element);
         }
         if let Some(element) = self.render_apply_overlay(palette, cx) {

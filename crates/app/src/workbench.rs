@@ -14,12 +14,13 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use gpui::{
     App, AppContext as _, Context, Entity, FocusHandle, KeyBinding, PathPromptOptions,
     Subscription, UniformListScrollHandle, Window,
 };
-use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::component::resizable::ResizableState;
 use rw_diff_engine::{DiffOptions, FileStatus, SyntaxError, TextDocument};
 use rw_service::{
@@ -27,7 +28,7 @@ use rw_service::{
     TreeChange, ValidationIssue, Version, VersionId, VersionParent,
 };
 use rw_ui_diff::{
-    DiffSide, DiffView, DiffViewEvent, FileSyntaxRangeRequested, FileView, FileViewEvent,
+    CopyKind, DiffSide, DiffView, DiffViewEvent, FileSyntaxRangeRequested, FileView, FileViewEvent,
     HunkDecision, SyntaxRangeRequested,
 };
 use rw_ui_review::{ReviewPanel, ReviewPanelEvent};
@@ -199,6 +200,10 @@ pub(crate) struct RepoState {
     pub groups: Vec<StatusGroup>,
     /// 提交日志。
     pub log: Vec<CommitInfo>,
+    /// 提交日志范围：`true` 仅当前分支第一父链，`false` 为 HEAD 可达全部提交。
+    pub history_first_parent: bool,
+    /// 历史标签页是否展开提交详情（提交文件列表）；`false` 显示提交日志列表。
+    pub commit_detail_open: bool,
     /// 比较选择模型。
     pub comparison: ComparisonModel,
     /// 当前标签页。
@@ -270,6 +275,8 @@ impl RepoState {
             head: snapshot.head,
             groups,
             log: snapshot.log,
+            history_first_parent: true,
+            commit_detail_open: false,
             comparison: ComparisonModel::new(),
             tab: LeftTab::Changes,
             selected_commit: None,
@@ -410,6 +417,16 @@ impl BlameCache {
         self.entries.len()
     }
 }
+
+/// 轻量 Toast 提示（自动消失）。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ToastState {
+    /// 提示文本。
+    pub text: String,
+}
+
+/// Toast 自动消失时长（毫秒）。
+const TOAST_DURATION_MS: u64 = 2200;
 
 /// Blame 列右键菜单状态（针对某一行的提交）。
 #[derive(Clone, Debug, PartialEq)]
@@ -631,6 +648,36 @@ pub(crate) struct Workbench {
     pub(crate) left_collapsed: bool,
     pub(crate) status_message: String,
     pub(crate) status_is_error: bool,
+    /// 当前显示的 Toast 提示（自动消失）。
+    pub(crate) toast: Option<ToastState>,
+    /// Toast 代次：新 Toast 让旧定时器失效。
+    pub(crate) toast_generation: u64,
+    /// 反馈对话框是否展开。
+    pub(crate) feedback_open: bool,
+    /// 反馈截图是否正在后台截取。
+    pub(crate) feedback_capture_pending: bool,
+    /// 反馈分类（缺陷 / 体验 / 建议）。
+    pub(crate) feedback_category: crate::feedback::FeedbackCategory,
+    /// 反馈问题描述输入框。
+    pub(crate) feedback_body: Entity<TextareaState>,
+    /// 已截取的反馈截图（路径 + PNG 字节）。
+    pub(crate) feedback_screenshot: Option<crate::feedback::CapturedScreenshot>,
+    /// 反馈是否附带截图（默认开启；截图失败时关闭）。
+    pub(crate) feedback_screenshot_enabled: bool,
+    /// 反馈截图失败说明。
+    pub(crate) feedback_screenshot_error: Option<String>,
+    /// 反馈对话框提示（文本，是否错误）。
+    pub(crate) feedback_notice: Option<(String, bool)>,
+    /// 反馈截图代次（丢弃过期结果）。
+    pub(crate) feedback_generation: u64,
+    /// 下次渲染时清空反馈输入框（需要 window）。
+    pub(crate) feedback_reset_pending: bool,
+    /// 是否正在执行 GitHub 点赞请求。
+    pub(crate) github_like_busy: bool,
+    /// 点赞任务代次（丢弃过期结果）。
+    pub(crate) github_like_generation: u64,
+    /// 点赞结果提示（文本，是否错误 / 部分失败）。
+    pub(crate) github_like_notice: Option<(String, bool)>,
     pub(crate) task_state: String,
     pub(crate) current: Option<CurrentDiff>,
     /// 正在后台加载的仓库 Diff 目标（`current` 在加载完成前为空，刷新时需要据此取消 / 重载）。
@@ -653,6 +700,8 @@ pub(crate) struct Workbench {
     pub(crate) syntax_epoch: u64,
     /// 本轮内存中的逐文件 Hunk 决策（路径 → 已决定的 `(hunk_id, decision)` 列表）。
     pub(crate) decision_memory: BTreeMap<String, Vec<(String, HunkDecision)>>,
+    /// 提交后本地审核状态（已审阅标记与已查看文件，持久化在应用数据目录）。
+    pub(crate) commit_reviews: crate::commit_review::CommitReviewStore,
     /// 启动环境、应用服务与恢复摘要。
     pub(crate) app: AppRuntime,
     /// 会话任务代次与进度。
@@ -719,6 +768,7 @@ fn subscribe_events(
     session_title_input: &Entity<InputState>,
     version_input: &Entity<InputState>,
     palette_input: &Entity<InputState>,
+    feedback_body: &Entity<TextareaState>,
 ) -> Vec<Subscription> {
     let mut subscriptions = Vec::new();
     subscriptions.push(cx.subscribe_in(
@@ -797,6 +847,15 @@ fn subscribe_events(
             this.on_palette_input_event(event, window, cx);
         },
     ));
+    subscriptions.push(cx.subscribe_in(
+        feedback_body,
+        &*window,
+        |_this, _input, event: &InputEvent, _window, cx| {
+            if matches!(event, InputEvent::Change) {
+                cx.notify();
+            }
+        },
+    ));
     subscriptions
 }
 
@@ -811,6 +870,8 @@ impl Workbench {
     ) -> Self {
         window.set_window_title(APP_NAME);
         let (settings, settings_warning) = Settings::load(&config.data_dir);
+        let (commit_reviews, review_warning) =
+            crate::commit_review::CommitReviewStore::load(&config.data_dir);
         crate::settings_ui::apply_theme_preferences(&settings, Some(window), cx);
 
         let focus_handle = cx.focus_handle();
@@ -841,6 +902,11 @@ impl Workbench {
                 .placeholder("输入命令（支持中文与英文关键词，例如：导出 / apply / 字号）")
         });
         let review_panel = cx.new(|cx| ReviewPanel::new(window, cx));
+        let feedback_body = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .rows(6)
+                .placeholder("请描述遇到的问题、复现步骤或建议（支持中文与粘贴）…")
+        });
         let split_state = cx.new(|_| ResizableState::default());
 
         let subscriptions = subscribe_events(
@@ -854,6 +920,7 @@ impl Workbench {
             &session_title_input,
             &version_input,
             &palette_input,
+            &feedback_body,
         );
 
         let scale = window.scale_factor();
@@ -898,6 +965,21 @@ impl Workbench {
             left_collapsed: false,
             status_message: "就绪".to_string(),
             status_is_error: false,
+            toast: None,
+            toast_generation: 0,
+            feedback_open: false,
+            feedback_capture_pending: false,
+            feedback_category: crate::feedback::FeedbackCategory::Bug,
+            feedback_body,
+            feedback_screenshot: None,
+            feedback_screenshot_enabled: false,
+            feedback_screenshot_error: None,
+            feedback_notice: None,
+            feedback_generation: 0,
+            feedback_reset_pending: false,
+            github_like_busy: false,
+            github_like_generation: 0,
+            github_like_notice: None,
             task_state: "空闲".to_string(),
             current: None,
             in_flight_repo_target: None,
@@ -914,6 +996,7 @@ impl Workbench {
             syntax_cancel: Arc::new(AtomicBool::new(false)),
             syntax_epoch: 0,
             decision_memory: BTreeMap::new(),
+            commit_reviews,
             app: AppRuntime::new(&config, 1),
             session_jobs: SessionJobs::default(),
             picker: SessionPickerState::default(),
@@ -945,6 +1028,9 @@ impl Workbench {
         if let Some(warning) = settings_warning {
             tracing::warn!(target: "workbench", "settings warning: {warning}");
             workbench.set_status(format!("设置告警：{warning}"), true, cx);
+        }
+        if let Some(warning) = review_warning {
+            tracing::warn!(target: "workbench", "commit review store warning: {warning}");
         }
         workbench.start_service_task(cx);
         workbench.maybe_schedule_daily_update_check(cx);
@@ -988,6 +1074,31 @@ impl Workbench {
         self.status_message = text.into();
         self.status_is_error = is_error;
         cx.notify();
+    }
+
+    /// 显示一条自动消失的 Toast 提示（约 2.2 秒）；新提示会让旧提示的定时器失效。
+    pub(crate) fn show_toast(&mut self, text: impl Into<String>, cx: &mut Context<Self>) {
+        let text = text.into();
+        if text.is_empty() {
+            return;
+        }
+        self.toast_generation = self.toast_generation.wrapping_add(1);
+        let generation = self.toast_generation;
+        tracing::info!(target: "workbench", "toast: {text}");
+        self.toast = Some(ToastState { text });
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(TOAST_DURATION_MS))
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                if this.toast_generation == generation {
+                    this.toast = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     /// 设置后台任务状态文本。
@@ -1274,7 +1385,7 @@ impl Workbench {
             right_title,
             status,
             binary,
-            summary,
+            status::stats_log_text(&stats),
             left_meta,
             right_meta,
             eol_note.is_some()
@@ -1370,6 +1481,7 @@ impl Workbench {
     }
 
     /// DiffView 事件处理。
+    #[allow(clippy::too_many_lines)]
     fn on_diff_event(
         &mut self,
         event: &DiffViewEvent,
@@ -1387,13 +1499,38 @@ impl Workbench {
                 self.on_view_annotations(*side, *line_range, window, cx);
             }
             DiffViewEvent::SelectionChanged { selection } => {
+                match selection {
+                    Some(selection) => {
+                        let range = selection.range();
+                        let side = match selection.side {
+                            DiffSide::Left => "左侧",
+                            DiffSide::Right => "右侧",
+                        };
+                        self.set_status(
+                            format!(
+                                "已选 {} 行 · {side} L{} · Ctrl+C 复制",
+                                range.line_count(),
+                                range.compact()
+                            ),
+                            false,
+                            cx,
+                        );
+                    }
+                    None => self.set_status("已清除选区", false, cx),
+                }
                 tracing::info!(
                     target: "workbench",
                     "diff selection changed: {:?}",
                     selection.as_ref().map(|sel| (sel.side.label(), sel.anchor, sel.focus))
                 );
             }
-            DiffViewEvent::HunkDecisionChanged { hunk_id, decision } => {
+            DiffViewEvent::HunkDecisionChanged {
+                hunk_id,
+                decision,
+                index,
+                total,
+                location,
+            } => {
                 let label = decision_label(*decision);
                 self.remember_decision(hunk_id, *decision);
                 tracing::info!(
@@ -1402,7 +1539,116 @@ impl Workbench {
                     hunk_id,
                     label
                 );
-                self.set_status(format!("Hunk {hunk_id}：{label}（内存记录）"), false, cx);
+                let prefix = match decision {
+                    HunkDecision::Accepted => "已接受",
+                    HunkDecision::Rejected => "已拒绝",
+                    HunkDecision::Undecided => "已取消",
+                };
+                let ordinal = match index {
+                    Some(position) => format!("变更块 {}/{}", position + 1, total),
+                    None => format!("变更块（共 {total} 块）"),
+                };
+                self.set_status(
+                    format!("{prefix}{ordinal}（{location}）· 仅内存标记，不修改文件"),
+                    false,
+                    cx,
+                );
+            }
+            DiffViewEvent::Copied {
+                kind,
+                lines,
+                detail,
+            } => {
+                let message = match kind {
+                    CopyKind::Code => format!("已复制 {lines} 行代码（{detail}）"),
+                    CopyKind::Location => format!("已复制位置：{detail}"),
+                    CopyKind::MarkdownLink => format!("已复制 Markdown 链接：{detail}"),
+                };
+                tracing::info!(
+                    target: "workbench",
+                    "diff copy: kind={kind:?} lines={lines} detail={detail}"
+                );
+                self.set_status(message, false, cx);
+            }
+            DiffViewEvent::OpenInEditor { path, line } => {
+                self.open_in_vscode(path, *line, cx);
+            }
+            DiffViewEvent::HunkNavigationWrapped {
+                wrapped_to_first,
+                index,
+                total,
+            } => {
+                let message = if *total <= 1 {
+                    "当前只有一个变更块".to_string()
+                } else if *wrapped_to_first {
+                    format!(
+                        "已是最后一个变更块，已回到第一个（{}/{}）",
+                        index + 1,
+                        total
+                    )
+                } else {
+                    format!(
+                        "已是第一个变更块，已跳到最后一个（{}/{}）",
+                        index + 1,
+                        total
+                    )
+                };
+                self.show_toast(message, cx);
+            }
+        }
+    }
+
+    /// 解析当前工作区里的仓库相对路径（绝对路径直接返回）。
+    fn resolve_worktree_path(&self, path: &str) -> Option<PathBuf> {
+        let candidate = Path::new(path);
+        if candidate.is_absolute() {
+            return Some(candidate.to_path_buf());
+        }
+        match &self.workspace {
+            Workspace::Repo(state) => state.repo.workdir().map(|root| root.join(path)),
+            Workspace::Session(state) => Some(state.repo_root.join(path)),
+            Workspace::Compare(_) | Workspace::Welcome => None,
+        }
+    }
+
+    /// 在 VS Code 中打开工作区文件并定位到指定行（`path` 为仓库相对路径）。
+    pub(crate) fn open_in_vscode(&mut self, path: &str, line: u32, cx: &mut Context<Self>) {
+        let Some(abs) = self.resolve_worktree_path(path) else {
+            self.set_status(
+                format!("无法在 VS Code 中打开：找不到 {path} 对应的磁盘文件"),
+                true,
+                cx,
+            );
+            return;
+        };
+        if !abs.is_file() {
+            self.set_status(
+                format!("无法在 VS Code 中打开：工作区中没有 {path}（可能只存在于旧版本 / 提交）"),
+                true,
+                cx,
+            );
+            return;
+        }
+        match crate::external_editor::open_in_vscode(&abs, line) {
+            Ok(uri) => {
+                tracing::info!(
+                    target: "workbench",
+                    "open in vscode requested: path={} line={} uri={}",
+                    abs.display(),
+                    line,
+                    uri
+                );
+                self.set_status(format!("已在 VS Code 中打开：{path}:{line}"), false, cx);
+            }
+            Err(message) => {
+                tracing::warn!(
+                    target: "workbench",
+                    "open in vscode failed: path={} line={} error={}",
+                    abs.display(),
+                    line,
+                    message
+                );
+                self.set_status(format!("无法在 VS Code 中打开：{message}"), true, cx);
             }
         }
     }
@@ -1594,7 +1840,7 @@ impl Workbench {
                 tracing::info!(
                     target: "workbench",
                     "recompute completed: stats=\"{}\"",
-                    status::stats_text(&stats)
+                    status::stats_log_text(&stats)
                 );
             }
             Err(JobError::Cancelled) => {
@@ -1889,19 +2135,28 @@ impl Workbench {
             Ok(snapshot) => {
                 let entries = snapshot.status.len();
                 let commits = snapshot.log.len();
-                let selected_commit = match &mut self.workspace {
+                let (selected_commit, new_head) = match &mut self.workspace {
                     Workspace::Repo(state) => {
+                        let previous_head = state.head.commit.clone();
+                        let new_head = snapshot
+                            .head
+                            .commit
+                            .clone()
+                            .filter(|commit| Some(commit) != previous_head.as_ref());
                         state.apply_snapshot(snapshot);
-                        state.selected_commit.clone()
+                        (state.selected_commit.clone(), new_head)
                     }
-                    _ => None,
+                    _ => (None, None),
                 };
                 self.set_task("空闲", cx);
-                self.set_status(
-                    format!("已刷新仓库：{} 个变更条目，{} 个提交", entries, commits),
-                    false,
-                    cx,
-                );
+                let message = match new_head.as_deref() {
+                    Some(commit) => format!(
+                        "已刷新仓库：{entries} 个变更条目，{commits} 个提交 · 检测到新提交 {}（可在「历史」查看提交日志并审阅）",
+                        short7(commit)
+                    ),
+                    None => format!("已刷新仓库：{entries} 个变更条目，{commits} 个提交"),
+                };
+                self.set_status(message, false, cx);
                 tracing::info!(
                     target: "workbench",
                     "repo refreshed: entries={} commits={}",
@@ -1936,11 +2191,7 @@ impl Workbench {
             Workspace::Repo(state) if state.tab == LeftTab::History
         );
         if let Some(commit) = selected_commit {
-            if announce {
-                self.select_commit(commit, cx);
-            } else {
-                self.select_commit_inner(commit, false, cx);
-            }
+            self.select_commit_inner(commit, announce, false, cx);
         }
         let compare_pair = match &self.workspace {
             Workspace::Repo(state) => {
@@ -2169,13 +2420,197 @@ impl Workbench {
 
     // ---- 仓库模式：历史 / 提交 / 文件历史 ---------------------------------
 
-    /// 选中提交并加载其变更文件列表。
-    pub(crate) fn select_commit(&mut self, commit: CommitInfo, cx: &mut Context<Self>) {
-        self.select_commit_inner(commit, true, cx);
+    /// 打开当前分支的提交日志（历史标签页的日志列表视图）。
+    pub(crate) fn open_commit_log(&mut self, cx: &mut Context<Self>) {
+        if !matches!(self.workspace, Workspace::Repo(_)) {
+            self.set_status("提交日志仅在仓库模式可用", true, cx);
+            return;
+        }
+        if let Workspace::Repo(state) = &mut self.workspace {
+            state.tab = LeftTab::History;
+            state.commit_detail_open = false;
+        }
+        let branch = self.repo_head_label();
+        let count = match &self.workspace {
+            Workspace::Repo(state) => crate::repo_model::history_commits(
+                &state.log,
+                state.head.commit.as_deref(),
+                state.history_first_parent,
+            )
+            .len(),
+            _ => 0,
+        };
+        tracing::info!(target: "workbench", "commit log opened: branch={branch} count={count}");
+        self.set_status(
+            format!("提交日志：当前分支 {branch}（{count} 个提交）"),
+            false,
+            cx,
+        );
+        cx.notify();
     }
 
-    /// 选中提交并加载变更列表；`announce` 为假时静默刷新（不切标签页、不抢状态栏）。
-    fn select_commit_inner(&mut self, commit: CommitInfo, announce: bool, cx: &mut Context<Self>) {
+    /// 打开当前选中提交的详情视图（提交文件列表）。
+    pub(crate) fn open_commit_detail(&mut self, cx: &mut Context<Self>) {
+        if let Workspace::Repo(state) = &mut self.workspace
+            && state.selected_commit.is_some()
+        {
+            state.tab = LeftTab::History;
+            state.commit_detail_open = true;
+            cx.notify();
+        }
+    }
+
+    /// 关闭提交详情，回到提交日志列表。
+    pub(crate) fn close_commit_detail(&mut self, cx: &mut Context<Self>) {
+        if let Workspace::Repo(state) = &mut self.workspace {
+            state.commit_detail_open = false;
+            cx.notify();
+        }
+    }
+
+    /// 切换提交日志范围（`true` = 当前分支第一父链，`false` = HEAD 可达全部提交）。
+    pub(crate) fn set_history_scope(&mut self, first_parent: bool, cx: &mut Context<Self>) {
+        if let Workspace::Repo(state) = &mut self.workspace
+            && state.history_first_parent != first_parent
+        {
+            state.history_first_parent = first_parent;
+            cx.notify();
+        }
+    }
+
+    /// 当前仓库本地审核记录的键（工作区绝对路径）；非仓库模式返回 `None`。
+    fn repo_review_key(&self) -> Option<String> {
+        match &self.workspace {
+            Workspace::Repo(state) => state
+                .repo
+                .workdir()
+                .map(|path| path.to_string_lossy().into_owned()),
+            _ => None,
+        }
+    }
+
+    /// 指定提交是否已标记为已审阅（本地记录）。
+    pub(crate) fn commit_reviewed(&self, commit_id: &str) -> bool {
+        self.repo_review_key()
+            .is_some_and(|key| self.commit_reviews.is_reviewed(&key, commit_id))
+    }
+
+    /// 指定提交的某个文件是否已查看过（本地记录）。
+    pub(crate) fn commit_file_viewed(&self, commit_id: &str, path: &str) -> bool {
+        self.repo_review_key()
+            .is_some_and(|key| self.commit_reviews.is_file_viewed(&key, commit_id, path))
+    }
+
+    /// 指定提交的 `paths` 中已查看过的文件数量。
+    pub(crate) fn commit_viewed_count(&self, commit_id: &str, paths: &[String]) -> usize {
+        self.repo_review_key().map_or(0, |key| {
+            self.commit_reviews.viewed_count(&key, commit_id, paths)
+        })
+    }
+
+    /// 保存本地审核记录；失败时写日志并在状态栏提示。
+    fn persist_commit_reviews(&mut self, cx: &mut Context<Self>) -> bool {
+        let data_dir = self.app.data_dir.clone();
+        match self.commit_reviews.save(&data_dir) {
+            Ok(path) => {
+                tracing::debug!(target: "workbench", "commit review store saved: path={}", path.display());
+                true
+            }
+            Err(error) => {
+                tracing::warn!(target: "workbench", "commit review store save failed: {error}");
+                self.set_status(format!("无法保存本地审核记录：{error}"), true, cx);
+                false
+            }
+        }
+    }
+
+    /// 记录提交文件已查看（首次查看时写盘）。
+    fn mark_commit_file_viewed(&mut self, commit_id: &str, path: &str, cx: &mut Context<Self>) {
+        let Some(key) = self.repo_review_key() else {
+            return;
+        };
+        if self.commit_reviews.mark_file_viewed(&key, commit_id, path) {
+            let _ = self.persist_commit_reviews(cx);
+            cx.notify();
+        }
+    }
+
+    /// 切换指定提交的「已审阅」本地标记并写入应用数据目录。
+    pub(crate) fn toggle_commit_reviewed(&mut self, commit: CommitInfo, cx: &mut Context<Self>) {
+        let Some(key) = self.repo_review_key() else {
+            self.set_status("本地审核仅在仓库模式可用", true, cx);
+            return;
+        };
+        let next = !self.commit_reviews.is_reviewed(&key, &commit.id);
+        self.commit_reviews.set_reviewed(&key, &commit.id, next);
+        if self.persist_commit_reviews(cx) {
+            let message = if next {
+                format!("已将提交 {} 标记为已审阅（本地记录）", commit.short_id)
+            } else {
+                format!("已取消提交 {} 的已审阅标记", commit.short_id)
+            };
+            tracing::info!(
+                target: "workbench",
+                "commit review toggled: commit={} reviewed={next}",
+                commit.short_id
+            );
+            self.set_status(message, false, cx);
+        }
+        cx.notify();
+    }
+
+    /// 在提交的文件列表中前进 / 后退一个文件（提交审阅条）。
+    pub(crate) fn review_step_file(&mut self, delta: i32, cx: &mut Context<Self>) {
+        let (commit, changes, current_path) = match &self.workspace {
+            Workspace::Repo(state) => {
+                let Some(commit) = state.selected_commit.clone() else {
+                    return;
+                };
+                let Some(LeftSelection::CommitFile { commit_id, path }) = &state.selection else {
+                    return;
+                };
+                if commit_id != &commit.id {
+                    return;
+                }
+                (commit, state.commit_changes.clone(), path.clone())
+            }
+            _ => return,
+        };
+        if changes.is_empty() {
+            return;
+        }
+        let Some(index) = changes.iter().position(|change| {
+            change.path == current_path || change.old_path.as_deref() == Some(current_path.as_str())
+        }) else {
+            return;
+        };
+        let last = changes.len().saturating_sub(1);
+        let next = usize::try_from((index as i32 + delta).clamp(0, last as i32)).unwrap_or(index);
+        if next == index {
+            return;
+        }
+        let Some(change) = changes.get(next).cloned() else {
+            return;
+        };
+        self.open_commit_file(&commit, &change, cx);
+    }
+
+    /// 选中提交并加载其变更文件列表。
+    pub(crate) fn select_commit(&mut self, commit: CommitInfo, cx: &mut Context<Self>) {
+        self.select_commit_inner(commit, true, true, cx);
+    }
+
+    /// 选中提交并加载变更列表。
+    ///
+    /// `announce` 为假时静默刷新（不切标签页、不抢状态栏）；`open_detail` 为真时进入
+    /// 历史标签页的提交详情视图（提交文件列表），否则保留当前日志 / 详情状态（F5 刷新）。
+    fn select_commit_inner(
+        &mut self,
+        commit: CommitInfo,
+        announce: bool,
+        open_detail: bool,
+        cx: &mut Context<Self>,
+    ) {
         let leaving_files = matches!(
             &self.workspace,
             Workspace::Repo(state) if state.tab == LeftTab::Files
@@ -2184,6 +2619,9 @@ impl Workbench {
             Workspace::Repo(state) => {
                 if announce {
                     state.tab = LeftTab::History;
+                }
+                if open_detail {
+                    state.commit_detail_open = true;
                 }
                 state.selected_commit = Some(commit.clone());
                 state.commit_changes.clear();
@@ -2284,6 +2722,23 @@ impl Workbench {
                 return;
             }
         }
+        // 从提交日志进入详情时，自动打开第一个变更文件，提交后可直接开始逐文件本地审核。
+        if announce && let Workspace::Repo(state) = &self.workspace {
+            let already_selected = matches!(
+                &state.selection,
+                Some(LeftSelection::CommitFile { commit_id, path })
+                    if state.selected_commit.as_ref().is_some_and(|commit| commit_id == &commit.id)
+                        && state.commit_changes.iter().any(|change| change.path == *path)
+            );
+            if state.commit_detail_open && !already_selected {
+                let first = state.commit_changes.first().cloned();
+                let commit = state.selected_commit.clone();
+                if let (Some(change), Some(commit)) = (first, commit) {
+                    self.open_commit_file(&commit, &change, cx);
+                    return;
+                }
+            }
+        }
         if announce {
             self.set_status(format!("提交 {commit_id}：{count} 个文件变更"), false, cx);
         }
@@ -2305,6 +2760,7 @@ impl Workbench {
             });
             state.comparison.clear_selected_change();
         }
+        self.mark_commit_file_viewed(&commit.id, &change.path, cx);
         tracing::info!(
             target: "workbench",
             "commit file selected: commit={} path={} kind={:?}",
@@ -2886,7 +3342,11 @@ impl Workbench {
     fn apply_go_to_line(&mut self, input: &str, window: &mut Window, cx: &mut Context<Self>) {
         let Some(line) = parse_line_number(input) else {
             tracing::info!(target: "workbench", "go-to-line rejected: input={:?}", input);
-            self.set_status("请输入有效的行号（正整数）", true, cx);
+            self.set_status(
+                "请输入有效的行号（正整数）或位置标记（path:line）",
+                true,
+                cx,
+            );
             return;
         };
         if self.reader_active() {
@@ -3489,7 +3949,31 @@ fn head_label(head: &GitHeadInfo) -> String {
 
 /// 解析跳转行输入（必须是正整数）。
 fn parse_line_number(input: &str) -> Option<usize> {
-    input.trim().parse::<usize>().ok().filter(|line| *line > 0)
+    let trimmed = input.trim();
+    if let Ok(line) = trimmed.parse::<usize>() {
+        return (line > 0).then_some(line);
+    }
+    // VS Code / GitHub Markdown 行锚点：path#L12 或 path#L12-L20（取起始行）。
+    if let Some((_, anchor)) = trimmed.rsplit_once("#L") {
+        let start = anchor.split('-').next().unwrap_or(anchor);
+        return start.parse::<usize>().ok().filter(|line| *line > 0);
+    }
+    // VS Code 终端位置标记：path:12、path:12:3、path:12-20。
+    let (prefix, tail) = trimmed.rsplit_once(':')?;
+    let last = parse_positive_or_range_start(tail)?;
+    // `path:12:3` 的末段是列号；若前一段也是正整数，则它才是行号。
+    if let Some((_, maybe_line)) = prefix.rsplit_once(':')
+        && let Some(line) = parse_positive_or_range_start(maybe_line)
+    {
+        return Some(line);
+    }
+    Some(last)
+}
+
+/// 解析正整数或 `start-end` 形式的起始正整数（`0` 与负数返回 `None`）。
+fn parse_positive_or_range_start(text: &str) -> Option<usize> {
+    let start = text.split('-').next().unwrap_or(text);
+    start.parse::<usize>().ok().filter(|line| *line > 0)
 }
 
 /// 截取提交 ID 前 7 位。
@@ -3517,6 +4001,17 @@ mod tests {
         assert_eq!(parse_line_number("-3"), None);
         assert_eq!(parse_line_number("abc"), None);
         assert_eq!(parse_line_number(""), None);
+        // VS Code 终端 / Markdown 位置标记同样可粘贴跳转。
+        assert_eq!(
+            parse_line_number("Client/Platform/Engine/ClassicLib/src/EmuLib.cpp:1257"),
+            Some(1257)
+        );
+        assert_eq!(parse_line_number("src/a.cpp:12:3"), Some(12));
+        assert_eq!(parse_line_number("src/a.cpp:12-20"), Some(12));
+        assert_eq!(parse_line_number("src/a.cpp#L12"), Some(12));
+        assert_eq!(parse_line_number("src/a.cpp#L12-L20"), Some(12));
+        assert_eq!(parse_line_number("src/a.cpp:0"), None);
+        assert_eq!(parse_line_number("src/a.cpp"), None);
     }
 
     #[test]

@@ -1,6 +1,6 @@
 //! Apply 预检 / 历史 / 撤销的 GPUI 无关视图模型（spec 11）。
 //!
-//! - [`build_apply_scope`]：把界面上的范围选择（整个版本 / 勾选的文件 / 已接受的 Hunk）转换为
+//! - [`build_apply_scope`]：把界面上的范围选择（整个版本 / 勾选的文件 / 已接受的变更块）转换为
 //!   `rw-service::ApplyScope`，缺少选择时返回中文说明；
 //! - [`build_apply_preview`]：把 `ApplyPlanPreview` 与当前审批状态转换为逐文件预检行、写入摘要与
 //!   人工审批门禁说明；
@@ -22,7 +22,7 @@ pub(crate) enum ApplyScopeKind {
     Entire,
     /// 左侧列表勾选的选中文件。
     Files,
-    /// Diff 中已接受的 Hunk。
+    /// Diff 中已接受的变更块。
     Hunks,
 }
 
@@ -35,7 +35,7 @@ impl ApplyScopeKind {
         match self {
             Self::Entire => "整个版本",
             Self::Files => "选中文件",
-            Self::Hunks => "已接受的 Hunk",
+            Self::Hunks => "已接受的变更块",
         }
     }
 
@@ -88,7 +88,7 @@ pub(crate) fn build_apply_scope(
             }
             if map.is_empty() {
                 return Err(
-                    "当前版本没有已接受的 Hunk：请在 Original ↔ 版本 对比中打开文件并接受 Hunk 后重试"
+                    "当前版本没有已接受的变更块：请在 Original ↔ 版本 对比中打开文件并接受变更块后重试"
                         .to_string(),
                 );
             }
@@ -97,7 +97,7 @@ pub(crate) fn build_apply_scope(
     }
 }
 
-/// 统计已接受的 Hunk 数量（用于范围按钮计数）。
+/// 统计已接受的变更块数量（用于范围按钮计数）。
 pub(crate) fn accepted_hunk_count(hunks: &BTreeMap<String, Vec<String>>) -> usize {
     hunks.values().map(Vec::len).sum()
 }
@@ -135,7 +135,7 @@ pub(crate) struct ApplyPreviewRow {
 pub(crate) struct ApplyPreviewModel {
     /// 目标版本标签（如 `A2`）。
     pub(crate) version_label: String,
-    /// 应用模式标签（`整个版本` / `选中文件` / `已接受的 Hunk`）。
+    /// 应用模式标签（`整个版本` / `选中文件` / `已接受的变更块`）。
     pub(crate) mode_label: &'static str,
     /// 用户工作区根目录（展示用）。
     pub(crate) workspace_root: String,
@@ -307,7 +307,7 @@ pub(crate) fn apply_mode_label(mode: ApplyMode) -> &'static str {
     match mode {
         ApplyMode::Entire => "整个版本",
         ApplyMode::Files => "选中文件",
-        ApplyMode::Hunks => "已接受的 Hunk",
+        ApplyMode::Hunks => "已接受的变更块",
     }
 }
 
@@ -853,7 +853,7 @@ mod tests {
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].id, 7);
         assert_eq!(rows[0].version_label, "版本 B2");
-        assert_eq!(rows[0].mode_label, "已接受的 Hunk");
+        assert_eq!(rows[0].mode_label, "已接受的变更块");
         assert_eq!(rows[0].state_label, "已提交");
         assert!(rows[0].can_undo);
         assert!(rows[0].created_text.contains("UTC"));

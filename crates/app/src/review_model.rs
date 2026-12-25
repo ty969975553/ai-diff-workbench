@@ -90,6 +90,8 @@ pub(crate) struct ReviewNavigation {
     pub side: DiffSide,
     /// 目标行号（1 起始）。
     pub line: u32,
+    /// 目标范围结束行号（1 起始闭区间；单行时等于 `line`）。
+    pub end_line: u32,
 }
 
 /// 会话模式下的 Review 面板状态（不含 GPUI 实体）。

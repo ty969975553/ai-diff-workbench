@@ -191,6 +191,8 @@ pub(crate) struct RowRenderEnv<'a> {
     pub theme: &'a DiffTheme,
     pub layout: &'a DiffLayout,
     pub hovered: Option<(DiffListId, usize)>,
+    /// 双栏 / 独立模式当前悬停在左 / 右哪一半行（悬停操作条按该侧复制 / 批注）。
+    pub hovered_side: Option<DiffSide>,
 }
 
 /// 构造等宽字体：首选给定字体族（默认 Cascadia Mono），回退 Consolas 与微软雅黑 UI（CJK / emoji 由系统回退）。
@@ -273,7 +275,13 @@ pub(crate) fn render_sbs_row(
         .child(div().flex_none().w(px(1.0)).h_full().bg(theme.border))
         .child(right);
     if env.hovered == Some((DiffListId::Shared, row)) {
-        row_el = row_el.child(render_hover_bar(env, DiffListId::Shared, row, weak));
+        row_el = row_el.child(render_hover_bar(
+            env,
+            DiffListId::Shared,
+            row,
+            env.hovered_side,
+            weak,
+        ));
     }
     row_el.into_any_element()
 }
@@ -318,6 +326,7 @@ pub(crate) fn render_independent_row(
     let hover_weak = weak.clone();
     let down_weak = weak.clone();
     let move_weak = weak.clone();
+    let right_weak = weak.clone();
     let mut row_el = div()
         .id((base, row))
         .relative()
@@ -338,9 +347,18 @@ pub(crate) fn render_independent_row(
         })
         .on_mouse_down(
             MouseButton::Left,
-            move |_event: &MouseDownEvent, window: &mut Window, cx: &mut App| {
+            move |event: &MouseDownEvent, window: &mut Window, cx: &mut App| {
+                let shift = event.modifiers.shift;
                 let _ = down_weak.update(cx, |view, cx| {
-                    view.handle_row_mouse_down(list, row, Some(side), window, cx);
+                    view.handle_row_mouse_down(list, row, Some(side), shift, window, cx);
+                });
+            },
+        )
+        .on_mouse_down(
+            MouseButton::Right,
+            move |event: &MouseDownEvent, window: &mut Window, cx: &mut App| {
+                let _ = right_weak.update(cx, |view, cx| {
+                    view.open_row_context_menu(list, row, Some(side), event, window, cx);
                 });
             },
         )
@@ -354,7 +372,7 @@ pub(crate) fn render_independent_row(
         .child(gutter)
         .child(code);
     if env.hovered == Some((list, row)) {
-        row_el = row_el.child(render_hover_bar(env, list, row, weak));
+        row_el = row_el.child(render_hover_bar(env, list, row, Some(side), weak));
     }
     row_el.into_any_element()
 }
@@ -426,6 +444,8 @@ pub(crate) fn render_unified_row(
     let hover_weak = weak.clone();
     let down_weak = weak.clone();
     let move_weak = weak.clone();
+    let right_weak = weak.clone();
+    let row_side = descriptor.side;
     let mut row_el = div()
         .id(("unified-row", row))
         .relative()
@@ -448,9 +468,25 @@ pub(crate) fn render_unified_row(
         })
         .on_mouse_down(
             MouseButton::Left,
-            move |_event: &MouseDownEvent, window: &mut Window, cx: &mut App| {
+            move |event: &MouseDownEvent, window: &mut Window, cx: &mut App| {
+                let shift = event.modifiers.shift;
                 let _ = down_weak.update(cx, |view, cx| {
-                    view.handle_row_mouse_down(DiffListId::Unified, row, None, window, cx);
+                    view.handle_row_mouse_down(DiffListId::Unified, row, None, shift, window, cx);
+                });
+            },
+        )
+        .on_mouse_down(
+            MouseButton::Right,
+            move |event: &MouseDownEvent, window: &mut Window, cx: &mut App| {
+                let _ = right_weak.update(cx, |view, cx| {
+                    view.open_row_context_menu(
+                        DiffListId::Unified,
+                        row,
+                        Some(row_side),
+                        event,
+                        window,
+                        cx,
+                    );
                 });
             },
         )
@@ -466,7 +502,13 @@ pub(crate) fn render_unified_row(
         .child(marker_cell)
         .child(code);
     if env.hovered == Some((DiffListId::Unified, row)) {
-        row_el = row_el.child(render_hover_bar(env, DiffListId::Unified, row, weak));
+        row_el = row_el.child(render_hover_bar(
+            env,
+            DiffListId::Unified,
+            row,
+            Some(row_side),
+            weak,
+        ));
     }
     row_el.into_any_element()
 }
@@ -736,8 +778,10 @@ fn render_sbs_half(
     let list = spec.list;
     let row = spec.row;
     let side = spec.side;
+    let hover_side_weak = weak.clone();
     let down_weak = weak.clone();
-    let move_weak = weak;
+    let move_weak = weak.clone();
+    let right_weak = weak;
     let mut half = div()
         .id((base, row))
         .flex_none()
@@ -756,11 +800,25 @@ fn render_sbs_half(
     } else {
         half.items_center()
     };
-    half.on_mouse_down(
+    half.on_hover(move |hovered: &bool, _window: &mut Window, cx: &mut App| {
+        if *hovered {
+            let _ = hover_side_weak.update(cx, |view, cx| view.set_hovered_side(side, cx));
+        }
+    })
+    .on_mouse_down(
         MouseButton::Left,
-        move |_event: &MouseDownEvent, window: &mut Window, cx: &mut App| {
+        move |event: &MouseDownEvent, window: &mut Window, cx: &mut App| {
+            let shift = event.modifiers.shift;
             let _ = down_weak.update(cx, |view, cx| {
-                view.handle_row_mouse_down(list, row, Some(side), window, cx);
+                view.handle_row_mouse_down(list, row, Some(side), shift, window, cx);
+            });
+        },
+    )
+    .on_mouse_down(
+        MouseButton::Right,
+        move |event: &MouseDownEvent, window: &mut Window, cx: &mut App| {
+            let _ = right_weak.update(cx, |view, cx| {
+                view.open_row_context_menu(list, row, Some(side), event, window, cx);
             });
         },
     )
@@ -1343,10 +1401,12 @@ pub(crate) fn toolbar_button(
     el.into_any_element()
 }
 
+#[allow(clippy::too_many_lines)]
 fn render_hover_bar(
     env: &RowRenderEnv<'_>,
     list: DiffListId,
     row: usize,
+    side: Option<DiffSide>,
     weak: WeakEntity<DiffView>,
 ) -> AnyElement {
     let theme = env.theme;
@@ -1357,6 +1417,15 @@ fn render_hover_bar(
         DiffListId::Left => "ind-left-row",
         DiffListId::Right => "ind-right-row",
     };
+    let overlap = model.row_selection_overlap(list, row);
+    let selected_count = overlap.map_or(0, |(_, range)| range.line_count());
+    let resolved = model.row_effective_side_line(list, row, side);
+    let has_code = resolved.is_some_and(|(resolved_side, _)| {
+        model
+            .copy_text_for_row_on_side(list, row, resolved_side)
+            .is_some()
+    });
+    let annotation_target = model.annotation_target_for_row_on_side(list, row, side);
     let mut bar = h_flex()
         .absolute()
         .right(px(8.0))
@@ -1370,15 +1439,20 @@ fn render_hover_bar(
         .border_1()
         .border_color(theme.border);
 
-    if model.annotation_target_for_row(list, row).is_some() {
+    if annotation_target.is_some() {
+        let label: SharedString = if overlap.is_some() {
+            format!("添加批注（{selected_count} 行）").into()
+        } else {
+            "添加批注".into()
+        };
         bar = bar.child(toolbar_button(
             theme,
             row_element_id(base, row, "add-annotation"),
-            "添加批注",
+            label,
             false,
             true,
             weak.clone(),
-            move |view, cx| view.emit_add_annotation(list, row, cx),
+            move |view, cx| view.emit_add_annotation(list, row, side, cx),
         ));
     }
     if model.view_annotation_target_for_row(list, row).is_some() {
@@ -1400,7 +1474,7 @@ fn render_hover_bar(
             .child(toolbar_button(
                 theme,
                 accept_id,
-                "接受 Hunk",
+                "接受此块",
                 decision == HunkDecision::Accepted,
                 true,
                 weak.clone(),
@@ -1411,7 +1485,7 @@ fn render_hover_bar(
             .child(toolbar_button(
                 theme,
                 reject_id,
-                "拒绝 Hunk",
+                "拒绝此块",
                 decision == HunkDecision::Rejected,
                 true,
                 weak.clone(),
@@ -1420,26 +1494,42 @@ fn render_hover_bar(
                 },
             ));
     }
-    if model.copy_text_for_row(list, row).is_some() {
+    if overlap.is_some() {
         bar = bar.child(toolbar_button(
             theme,
             row_element_id(base, row, "copy-code"),
-            "复制代码",
+            format!("复制选区 {selected_count} 行"),
             false,
             true,
             weak.clone(),
-            move |view, cx| view.copy_row_code(list, row, cx),
+            |view, cx| view.copy_selection(cx),
+        ));
+    } else if has_code {
+        let side_label = match (list, resolved.map(|(resolved_side, _)| resolved_side)) {
+            (DiffListId::Unified, _) => "复制代码",
+            (_, Some(DiffSide::Left)) => "复制左侧",
+            (_, Some(DiffSide::Right)) => "复制右侧",
+            _ => "复制代码",
+        };
+        bar = bar.child(toolbar_button(
+            theme,
+            row_element_id(base, row, "copy-code"),
+            side_label,
+            false,
+            true,
+            weak.clone(),
+            move |view, cx| view.copy_row_code(list, row, side, cx),
         ));
     }
-    if model.copy_location_for_row(list, row).is_some() {
+    if overlap.is_some() || has_code {
         bar = bar.child(toolbar_button(
             theme,
             row_element_id(base, row, "copy-location"),
             "复制位置",
             false,
             true,
-            weak.clone(),
-            move |view, cx| view.copy_row_location(list, row, cx),
+            weak,
+            move |view, cx| view.copy_row_location(list, row, side, cx),
         ));
     }
     bar.into_any_element()

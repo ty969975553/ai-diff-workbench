@@ -710,6 +710,7 @@ impl ReviewPanel {
         } else {
             palette.hover
         };
+        let location_el = row_location_el(row, palette, cx);
         let line_one = h_flex()
             .w_full()
             .items_center()
@@ -719,11 +720,10 @@ impl ReviewPanel {
                 div()
                     .flex_1()
                     .min_w(px(0.0))
-                    .truncate()
-                    .text_size(px(11.5))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(palette.text)
-                    .child(row.location.clone()),
+                    .flex()
+                    .items_center()
+                    .overflow_hidden()
+                    .child(location_el),
             )
             .child(
                 div()
@@ -1069,6 +1069,34 @@ fn link_text(
         .into_any_element()
 }
 
+/// 批注列表行的位置：锚点完整时渲染为可点击链接（跳转到 Diff 对应行范围），
+/// 否则退回普通文本。
+fn row_location_el(
+    row: &AnnotationRowView,
+    palette: &Palette,
+    cx: &mut Context<ReviewPanel>,
+) -> AnyElement {
+    match (&row.target_file, row.anchor_side, row.anchor_range) {
+        (Some(file), Some(side), Some(range)) => {
+            let file = file.clone();
+            link_text(
+                SharedString::from(format!("rw-review-row-location-{}", row.id)),
+                row.location.clone(),
+                palette,
+                cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                    this.handle_navigate(file.clone(), side, range, cx);
+                }),
+            )
+        }
+        _ => div()
+            .text_size(px(11.5))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(palette.text)
+            .child(row.location.clone())
+            .into_any_element(),
+    }
+}
+
 impl ReviewPanel {
     fn render_annotation_card(
         &self,
@@ -1117,15 +1145,34 @@ impl ReviewPanel {
             .items_center()
             .justify_between()
             .gap(px(6.0))
-            .child(
+            .child({
+                let location_el: AnyElement =
+                    match (&detail.target_file, detail.anchor_side, detail.anchor_range) {
+                        (Some(file), Some(side), Some(range)) => {
+                            let file = file.clone();
+                            link_text(
+                                SharedString::from(format!("rw-review-location-{}", detail.id)),
+                                detail.location.clone(),
+                                palette,
+                                cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                                    this.handle_navigate(file.clone(), side, range, cx);
+                                }),
+                            )
+                        }
+                        _ => div()
+                            .text_size(px(11.5))
+                            .text_color(palette.accent)
+                            .child(detail.location.clone())
+                            .into_any_element(),
+                    };
                 div()
                     .flex_1()
                     .min_w(px(0.0))
-                    .truncate()
-                    .text_size(px(11.5))
-                    .text_color(palette.accent)
-                    .child(detail.location.clone()),
-            )
+                    .flex()
+                    .items_center()
+                    .overflow_hidden()
+                    .child(location_el)
+            })
             .child(
                 div()
                     .flex_none()

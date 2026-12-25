@@ -135,6 +135,12 @@ pub struct AnnotationRowView {
     pub selected: bool,
     /// 位置显示（文件 + 行范围 / 文件级 / 全局）。
     pub location: String,
+    /// 目标文件（全局批注为 `None`）。
+    pub target_file: Option<String>,
+    /// 锚点所在侧（文件级 / 全局为 `None`）。
+    pub anchor_side: Option<AnchorSide>,
+    /// 锚点行范围（文件级 / 全局为 `None`）。
+    pub anchor_range: Option<LineRange>,
     /// 目标类型名称（行级批注 / 多行批注 / ...）。
     pub kind_label: &'static str,
     /// 正文单行预览（已截断）。
@@ -1270,10 +1276,18 @@ impl ReviewPanelModel {
             &self.data.version_labels,
         );
         let stale = is_entry_stale(entry).then(|| BadgeView::new("已失效", BadgeTone::Warning));
+        let anchor = annotation.target().anchor();
+        let anchor_range = anchor
+            .map(|anchor| LineRange::new(anchor.start_line, anchor.end_line))
+            .filter(LineRange::is_valid);
+        let anchor_side = anchor.map(|anchor| anchor.side);
         AnnotationRowView {
             id: annotation.id(),
             selected: self.selected_id() == Some(annotation.id()),
             location: format::location_label(annotation.target()),
+            target_file: annotation.target().file().map(str::to_string),
+            anchor_side,
+            anchor_range,
             kind_label: format::target_kind_label(annotation.target()),
             body_preview: format::preview_text(annotation.body(), 96),
             created_at: format::format_time(annotation.created_at()),
@@ -2129,12 +2143,19 @@ mod tests {
         assert_eq!(
             locations,
             vec![
-                "src/a.rs : 3",
-                "src/a.rs : 20",
-                "src/b.rs : 5",
+                "src/a.rs:3",
+                "src/a.rs:20",
+                "src/b.rs:5",
                 "全局 Review 意见"
             ]
         );
+        // 行级批注行携带可点击跳转目标（文件 / 侧 / 行范围）；全局批注没有。
+        assert_eq!(rows[0].target_file.as_deref(), Some("src/a.rs"));
+        assert!(rows[0].anchor_side.is_some());
+        assert!(rows[0].anchor_range.is_some());
+        assert_eq!(rows[3].target_file, None);
+        assert!(rows[3].anchor_side.is_none());
+        assert!(rows[3].anchor_range.is_none());
         let tabs = model.filter_tabs();
         assert_eq!(tabs[0].count, 4);
         assert_eq!(tabs[2].count, 0);
@@ -2157,7 +2178,7 @@ mod tests {
 
         model.set_filter(AnnotationFilter::Stale);
         assert_eq!(model.list_rows().len(), 1);
-        assert_eq!(model.list_rows()[0].location, "src/b.rs : 5");
+        assert_eq!(model.list_rows()[0].location, "src/b.rs:5");
         assert_eq!(model.selected_id(), Some(model.list_rows()[0].id));
     }
 
@@ -2573,7 +2594,7 @@ mod tests {
         model.set_data(data.clone());
         let view = model.composer_view().expect("composer");
         assert_eq!(view.selected_kind, AnnotationKind::Selection);
-        assert_eq!(view.context_label, "src/network.cpp : 120-125");
+        assert_eq!(view.context_label, "src/network.cpp:120-125");
         assert_eq!(view.selected_text_preview.as_deref(), Some("example code"));
         assert!(!model.set_composer_kind(AnnotationKind::Line));
         assert!(model.set_composer_kind(AnnotationKind::MultiLine));
@@ -2729,7 +2750,7 @@ mod tests {
         let selected_rows: Vec<_> = rows.iter().filter(|row| row.selected).collect();
         assert_eq!(selected_rows.len(), 1);
         assert_eq!(selected_rows[0].id, second_id);
-        assert_eq!(selected_rows[0].location, "src/b.rs : 8");
+        assert_eq!(selected_rows[0].location, "src/b.rs:8");
     }
 
     #[test]

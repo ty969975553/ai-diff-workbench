@@ -4,7 +4,7 @@
 //! 所有类型都可以在普通单元测试中验证；UI 层只负责把用户点击转发到这里，再根据
 //! [`DiffTarget`] 在后台读取数据并计算 Diff。
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use rw_diff_engine::FileStatus;
 use rw_service::{CommitInfo, GitChangeKind as ChangeKind, StatusEntry, TreeChange};
@@ -18,6 +18,40 @@ pub(crate) enum LeftTab {
     Files,
     /// 历史（提交日志、提交文件列表、文件历史）。
     History,
+}
+
+/// 按「当前分支」范围过滤提交日志。
+///
+/// - `first_parent_only == true`：从 HEAD 沿第一父提交链取提交（`git log --first-parent`），
+///   展示当前分支的线性历史，合并提交作为单个节点出现；
+/// - `first_parent_only == false`：保持日志原有顺序（HEAD 可达的全部提交，含合并进来的分支）。
+///
+/// `head_commit` 为 `None`（unborn）或 HEAD 不在已加载日志中时，当前分支模式返回空列表。
+pub(crate) fn history_commits<'a>(
+    log: &'a [CommitInfo],
+    head_commit: Option<&str>,
+    first_parent_only: bool,
+) -> Vec<&'a CommitInfo> {
+    if !first_parent_only {
+        return log.iter().collect();
+    }
+    let Some(head) = head_commit else {
+        return Vec::new();
+    };
+    let by_id: HashMap<&str, &CommitInfo> = log
+        .iter()
+        .map(|commit| (commit.id.as_str(), commit))
+        .collect();
+    let mut out = Vec::new();
+    let mut current = Some(head);
+    while let Some(id) = current {
+        let Some(commit) = by_id.get(id) else {
+            break;
+        };
+        out.push(*commit);
+        current = commit.parent_ids.first().map(String::as_str);
+    }
+    out
 }
 
 impl LeftTab {
@@ -1908,5 +1942,35 @@ mod tests {
                 "README.md"
             ]
         );
+    }
+
+    #[test]
+    fn history_commits_filters_to_first_parent_chain() {
+        let commit = |id: &str, parents: &[&str]| CommitInfo {
+            id: id.to_string(),
+            short_id: id.chars().take(7).collect(),
+            summary: format!("commit {id}"),
+            author_name: "alice".to_string(),
+            author_email: "alice@example.com".to_string(),
+            time: 0,
+            parent_ids: parents.iter().map(|parent| (*parent).to_string()).collect(),
+        };
+        // merge -> branch(second parent) 上还有一个提交，仅「全部可达」能看到它。
+        let log = vec![
+            commit("merge001", &["main000", "side000"]),
+            commit("side000", &["base000"]),
+            commit("main000", &["base000"]),
+            commit("base000", &[]),
+        ];
+        let branch = history_commits(&log, Some("merge001"), true);
+        let ids: Vec<&str> = branch.iter().map(|commit| commit.id.as_str()).collect();
+        assert_eq!(ids, vec!["merge001", "main000", "base000"]);
+
+        let all = history_commits(&log, Some("merge001"), false);
+        let all_ids: Vec<&str> = all.iter().map(|commit| commit.id.as_str()).collect();
+        assert_eq!(all_ids, vec!["merge001", "side000", "main000", "base000"]);
+        assert!(history_commits(&log, None, true).is_empty());
+        // HEAD 不在已加载日志中时当前分支视图为空。
+        assert!(history_commits(&log, Some("missing"), true).is_empty());
     }
 }

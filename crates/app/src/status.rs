@@ -32,8 +32,16 @@ pub(crate) fn eol_style_text(style: EolStyle) -> &'static str {
     }
 }
 
-/// 增删改与 Hunk 统计文本，例如 `+3 -1 ~2 · 4 Hunk`。
+/// 增删改与变更块统计文本，例如 `+3 -1 ~2 · 4 个变更块`。
 pub(crate) fn stats_text(stats: &DiffStats) -> String {
+    format!(
+        "+{} -{} ~{} · {} 个变更块",
+        stats.added, stats.deleted, stats.modified, stats.hunks
+    )
+}
+
+/// 日志用统计文本，保持稳定的 `+3 -1 ~2 · 4 Hunk` 格式（供验收脚本与日志检索匹配）。
+pub(crate) fn stats_log_text(stats: &DiffStats) -> String {
     format!(
         "+{} -{} ~{} · {} Hunk",
         stats.added, stats.deleted, stats.modified, stats.hunks
@@ -205,7 +213,8 @@ mod tests {
             modified: 2,
             hunks: 4,
         };
-        assert_eq!(stats_text(&stats), "+3 -1 ~2 · 4 Hunk");
+        assert_eq!(stats_text(&stats), "+3 -1 ~2 · 4 个变更块");
+        assert_eq!(stats_log_text(&stats), "+3 -1 ~2 · 4 Hunk");
         assert_eq!(scale_text(1.0), "Scale 1.00");
         assert_eq!(scale_text(1.5), "Scale 1.50");
         assert_eq!(gpu_text(Some("RTX 2060")), "GPU: RTX 2060");

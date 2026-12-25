@@ -54,14 +54,17 @@ pub(crate) fn target_kind_label(target: &AnnotationTarget) -> &'static str {
     }
 }
 
-/// 批注目标的位置显示：`src/network.cpp : 120-125`、`src/file.rs（文件级）`、`全局 Review 意见`。
+/// 批注目标的位置显示：`src/network.cpp:120-125`、`src/file.rs（文件级）`、`全局 Review 意见`。
+///
+/// 行位置统一使用 VS Code 终端可点击的 `path:line` / `path:start-end` 标记格式
+/// （与 Diff 行「复制位置」、AI 证据位置保持一致）。
 pub(crate) fn location_label(target: &AnnotationTarget) -> String {
     match target {
         AnnotationTarget::Line { anchor }
         | AnnotationTarget::Range { anchor }
         | AnnotationTarget::Selection { anchor } => {
             let range = LineRange::new(anchor.start_line, anchor.end_line);
-            format!("{} : {}", anchor.file, format_line_range(range))
+            format!("{}:{}", anchor.file, format_line_range(range))
         }
         AnnotationTarget::File { file } => format!("{file}（文件级）"),
         AnnotationTarget::Global => "全局 Review 意见".to_string(),
@@ -72,7 +75,7 @@ pub(crate) fn location_label(target: &AnnotationTarget) -> String {
 pub(crate) fn composer_context_label(file: Option<&str>, range: Option<LineRange>) -> String {
     match (file, range) {
         (Some(file), Some(range)) if range.is_valid() => {
-            format!("{file} : {}", format_line_range(range))
+            format!("{file}:{}", format_line_range(range))
         }
         (Some(file), _) => format!("{file}（文件级）"),
         (None, _) => "全局 Review 意见".to_string(),

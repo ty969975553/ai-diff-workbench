@@ -17,11 +17,11 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, Bounds, ClipboardItem, Context, CursorStyle, Element, ElementId, EventEmitter,
-    FocusHandle, Focusable, FontWeight, GlobalElementId, InspectorElementId,
+    AnyElement, App, Bounds, ClickEvent, ClipboardItem, Context, CursorStyle, Element, ElementId,
+    EventEmitter, FocusHandle, Focusable, FontWeight, GlobalElementId, InspectorElementId,
     InteractiveElement as _, IntoElement, KeyBinding, LayoutId, ListAlignment, ListOffset,
     ListScrollEvent, ListState, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    Overflow, ParentElement as _, Pixels, Render, ScrollEvent, ScrollStrategy,
+    Overflow, ParentElement as _, Pixels, Render, ScrollEvent, ScrollStrategy, SharedString,
     StatefulInteractiveElement as _, Style, Styled as _, UniformListScrollHandle, WeakEntity,
     Window, canvas, div, list, point, px, relative, uniform_list,
 };
@@ -34,6 +34,7 @@ use crate::decisions::{HunkDecision, HunkDecisionChange};
 use crate::diff_model::{
     DEFAULT_SYNTAX_PREFETCH_LINES, DEFAULT_SYNTAX_VIEWPORT_MARGIN_LINES, DiffDisplayMode,
     DiffListId, DiffPane, DiffSide, DiffViewModel, DiffViewStatus, LineRange, LineSelection,
+    format_location,
 };
 use crate::diff_render::{self, DiffLayout, DiffTheme, RowRenderEnv};
 use crate::model::{row_height_px, top_row_for_offset};
@@ -103,6 +104,12 @@ gpui_kit::actions!(
         RedoHunkDecision,
         /// 复制当前选区（Ctrl+C）。
         CopySelection,
+        /// 复制当前选区或悬停行的位置标记（Ctrl+Shift+C）。
+        CopyLocation,
+        /// 选中当前侧的全部行（Ctrl+A）。
+        SelectAllLines,
+        /// 清除选区并关闭右键菜单（Esc）。
+        ClearSelection,
         /// 向左横向滚动（←）。
         ScrollLeft,
         /// 向右横向滚动（→）。
@@ -140,6 +147,9 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-z", UndoHunkDecision, Some(KEY_CONTEXT)),
         KeyBinding::new("ctrl-y", RedoHunkDecision, Some(KEY_CONTEXT)),
         KeyBinding::new("ctrl-c", CopySelection, Some(KEY_CONTEXT)),
+        KeyBinding::new("ctrl-shift-c", CopyLocation, Some(KEY_CONTEXT)),
+        KeyBinding::new("ctrl-a", SelectAllLines, Some(KEY_CONTEXT)),
+        KeyBinding::new("escape", ClearSelection, Some(KEY_CONTEXT)),
         KeyBinding::new(
             "ctrl-c",
             crate::file_view::CopyFileSelection,
@@ -234,7 +244,49 @@ pub enum DiffViewEvent {
         hunk_id: String,
         /// 变更后的决策状态。
         decision: HunkDecision,
+        /// 该变更块在当前 Diff 中的 0 开始下标（找不到时为 `None`）。
+        index: Option<usize>,
+        /// 当前 Diff 的变更块总数。
+        total: usize,
+        /// 可读位置标记（`path:start-end`，优先新侧）。
+        location: String,
     },
+    /// 复制操作完成（宿主在状态栏给出反馈）。
+    Copied {
+        /// 复制内容类别。
+        kind: CopyKind,
+        /// 复制的代码行数（位置 / 链接为 1）。
+        lines: usize,
+        /// 可读位置或链接文本（代码复制时为 `path:start-end`）。
+        detail: String,
+    },
+    /// 请求在外部编辑器（VS Code）中打开指定文件并定位到行。
+    OpenInEditor {
+        /// 仓库相对路径（宿主负责解析为绝对路径）。
+        path: String,
+        /// 1 开始行号。
+        line: u32,
+    },
+    /// 变更块导航在首尾循环回绕（宿主可显示 Toast 提示）。
+    HunkNavigationWrapped {
+        /// `true`：下一个从最后一个回到第一个；`false`：上一个从第一个回到最后一个。
+        wrapped_to_first: bool,
+        /// 回绕后选中的变更块下标（0 开始）。
+        index: usize,
+        /// 变更块总数。
+        total: usize,
+    },
+}
+
+/// [`DiffViewEvent::Copied`] 的复制类别。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CopyKind {
+    /// 代码行（单行或选区）。
+    Code,
+    /// 位置标记 `path:line` / `path:start-end`。
+    Location,
+    /// Markdown 可点击链接 `[file:line](path#Lline)`。
+    MarkdownLink,
 }
 
 /// DiffView 向宿主发出的视口懒语法高亮请求（独立事件类型，保持既有 [`DiffViewEvent`] 兼容）。
@@ -249,6 +301,21 @@ pub struct SyntaxRangeRequested {
     pub start_line: usize,
     /// 结束行下标（0 开始，不包含）。
     pub end_line: usize,
+}
+
+/// 行右键菜单状态（相对 Diff 主体区域的坐标）。
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct RowContextMenu {
+    /// 命中的列表。
+    list: DiffListId,
+    /// 命中的列表行。
+    row: usize,
+    /// 命中的侧（双栏半行 / 独立窗格 / Unified 行所属侧）。
+    side: Option<DiffSide>,
+    /// 相对代码主体区域左上角的 X（逻辑像素）。
+    x: f32,
+    /// 相对代码主体区域左上角的 Y（逻辑像素）。
+    y: f32,
 }
 
 /// 双栏 / 独立 / Unified Diff Viewer 视图（GPUI Entity）。
@@ -267,6 +334,10 @@ pub struct DiffView {
     /// 最近一次记录的视口宽度（宽度变化时重置换行列表的行高缓存）。
     wrap_width: f32,
     hovered: Option<(DiffListId, usize)>,
+    /// 双栏模式下当前悬停在左 / 右哪一半行（复制 / 批注按该侧生效）。
+    hovered_side: Option<DiffSide>,
+    /// 行右键菜单（打开时显示在代码主体上方）。
+    context_menu: Option<RowContextMenu>,
     measured_width: f32,
     measured_height: f32,
     pending_syntax_requests: Vec<(DiffSide, usize, usize)>,
@@ -298,6 +369,8 @@ impl DiffView {
             unified_wrap: ListState::new(0, ListAlignment::Top, px(300.0)),
             wrap_width: 0.0,
             hovered: None,
+            hovered_side: None,
+            context_menu: None,
             measured_width: 0.0,
             measured_height: 0.0,
             pending_syntax_requests: Vec::new(),
@@ -334,6 +407,8 @@ impl DiffView {
         self.model
             .set_diff(diff, left, right, left_title, right_title, file_path);
         self.hovered = None;
+        self.hovered_side = None;
+        self.context_menu = None;
         self.pending_syntax_requests.clear();
         self.drag = None;
         self.reset_wrap_states();
@@ -358,6 +433,8 @@ impl DiffView {
         self.model
             .set_diff_scoped(diff, left, right, left_title, right_title, file_path, scope);
         self.hovered = None;
+        self.hovered_side = None;
+        self.context_menu = None;
         self.pending_syntax_requests.clear();
         self.drag = None;
         self.reset_wrap_states();
@@ -368,6 +445,8 @@ impl DiffView {
     pub fn clear(&mut self, cx: &mut Context<Self>) {
         self.model.clear();
         self.hovered = None;
+        self.hovered_side = None;
+        self.context_menu = None;
         self.pending_syntax_requests.clear();
         self.drag = None;
         self.reset_wrap_states();
@@ -378,6 +457,8 @@ impl DiffView {
     pub fn set_loading(&mut self, cx: &mut Context<Self>) {
         self.model.set_loading();
         self.hovered = None;
+        self.hovered_side = None;
+        self.context_menu = None;
         self.pending_syntax_requests.clear();
         self.drag = None;
         self.reset_wrap_states();
@@ -388,6 +469,8 @@ impl DiffView {
     pub fn set_error(&mut self, message: impl Into<String>, cx: &mut Context<Self>) {
         self.model.set_error(message);
         self.hovered = None;
+        self.hovered_side = None;
+        self.context_menu = None;
         self.pending_syntax_requests.clear();
         cx.notify();
     }
@@ -532,6 +615,37 @@ impl DiffView {
         moved
     }
 
+    /// 滚动并选中指定侧的一段行范围（证据 / 位置标记点击跳转）。
+    ///
+    /// 即使滚动未命中（例如目标行在当前模式下不可见），仍会尝试建立选区。返回是否至少
+    /// 滚动或选中成功。
+    pub fn reveal_range(
+        &mut self,
+        side: DiffSide,
+        range: LineRange,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let moved = self.model.scroll_to_line(side, range.start);
+        let before = self.model.selection();
+        let selected = self.model.select_range(side, range);
+        if selected {
+            let selection = self.model.selection();
+            if selection != before {
+                cx.emit(DiffViewEvent::SelectionChanged { selection });
+            }
+        }
+        if moved || selected {
+            self.active_side = side;
+            self.hovered = None;
+            self.hovered_side = None;
+            self.context_menu = None;
+            self.model
+                .sync_current_hunk_for_side_line(side, range.start);
+            cx.notify();
+        }
+        moved || selected
+    }
+
     /// 聚焦本视图（使其接收 [`KEY_CONTEXT`] 下的快捷键）。
     pub fn focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.focus_handle.focus(window, cx);
@@ -598,13 +712,31 @@ impl DiffView {
     // ---- 动作与按钮处理（pub(crate)，供渲染辅助调用） ----------------------
 
     pub(crate) fn goto_next_hunk(&mut self, cx: &mut Context<Self>) {
-        self.model.next_hunk();
+        if let Some((index, wrapped)) = self.model.next_hunk_with_wrap()
+            && wrapped
+        {
+            let total = self.model.hunk_count();
+            cx.emit(DiffViewEvent::HunkNavigationWrapped {
+                wrapped_to_first: true,
+                index,
+                total,
+            });
+        }
         self.hovered = None;
         cx.notify();
     }
 
     pub(crate) fn goto_prev_hunk(&mut self, cx: &mut Context<Self>) {
-        self.model.previous_hunk();
+        if let Some((index, wrapped)) = self.model.previous_hunk_with_wrap()
+            && wrapped
+        {
+            let total = self.model.hunk_count();
+            cx.emit(DiffViewEvent::HunkNavigationWrapped {
+                wrapped_to_first: false,
+                index,
+                total,
+            });
+        }
         self.hovered = None;
         cx.notify();
     }
@@ -673,15 +805,52 @@ impl DiffView {
     }
 
     pub(crate) fn copy_selection(&mut self, cx: &mut Context<Self>) {
-        if let Some(text) = self.model.selected_text() {
-            cx.write_to_clipboard(ClipboardItem::new_string(text));
+        let Some(text) = self.model.selected_text() else {
+            return;
+        };
+        if text.is_empty() {
+            return;
         }
+        let lines = self
+            .model
+            .selection()
+            .map_or(0, |selection| selection.range().line_count() as usize);
+        let detail = self.model.selection_location().unwrap_or_default();
+        cx.write_to_clipboard(ClipboardItem::new_string(text));
+        cx.emit(DiffViewEvent::Copied {
+            kind: CopyKind::Code,
+            lines,
+            detail,
+        });
+        self.context_menu = None;
+        cx.notify();
+    }
+
+    pub(crate) fn copy_selection_location(&mut self, cx: &mut Context<Self>) {
+        if let Some(detail) = self.model.selection_location() {
+            cx.write_to_clipboard(ClipboardItem::new_string(detail.clone()));
+            cx.emit(DiffViewEvent::Copied {
+                kind: CopyKind::Location,
+                lines: 1,
+                detail,
+            });
+        }
+        self.context_menu = None;
+        cx.notify();
     }
 
     fn emit_hunk_change(&mut self, change: HunkDecisionChange, cx: &mut Context<Self>) {
+        let index = self.model.hunk_index_by_id(&change.hunk_id);
+        let total = self.model.hunk_count();
+        let location = index
+            .and_then(|hunk| self.model.hunk_location_label(hunk))
+            .unwrap_or_else(|| self.model.path().to_string());
         cx.emit(DiffViewEvent::HunkDecisionChanged {
             hunk_id: change.hunk_id,
             decision: change.decision,
+            index,
+            total,
+            location,
         });
     }
 
@@ -699,6 +868,15 @@ impl DiffView {
             }
         } else if self.hovered == Some((list, row)) {
             self.hovered = None;
+            self.hovered_side = None;
+            cx.notify();
+        }
+    }
+
+    /// 记录双栏模式下当前悬停在左 / 右半行（用于按侧复制 / 批注）。
+    pub(crate) fn set_hovered_side(&mut self, side: DiffSide, cx: &mut Context<Self>) {
+        if self.hovered_side != Some(side) {
+            self.hovered_side = Some(side);
             cx.notify();
         }
     }
@@ -708,22 +886,30 @@ impl DiffView {
         list: DiffListId,
         row: usize,
         side: Option<DiffSide>,
+        shift: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         self.focus_handle.focus(window, cx);
-        let Some((side, line)) = self.selection_target_line(list, row, side) else {
+        self.context_menu = None;
+        let Some((side, line)) = self.selection_target_line(list, row, side, shift) else {
             return;
         };
         self.active_side = side;
         let before = self.model.selection();
-        if self.model.begin_selection(side, line) {
+        let changed = if shift {
+            self.model.extend_selection(side, line)
+        } else {
+            self.model.begin_selection(side, line)
+        };
+        if changed {
             let selection = self.model.selection();
             if selection != before {
                 cx.emit(DiffViewEvent::SelectionChanged { selection });
             }
-            cx.notify();
         }
+        self.model.sync_current_hunk_for_row(list, row);
+        cx.notify();
     }
 
     pub(crate) fn handle_row_mouse_move(
@@ -737,7 +923,7 @@ impl DiffView {
         if event.pressed_button != Some(MouseButton::Left) {
             return;
         }
-        let Some((side, line)) = self.selection_target_line(list, row, side) else {
+        let Some((side, line)) = self.selection_target_line(list, row, side, true) else {
             return;
         };
         self.active_side = side;
@@ -751,6 +937,7 @@ impl DiffView {
         if self.model.extend_selection(side, line) {
             let selection = self.model.selection();
             cx.emit(DiffViewEvent::SelectionChanged { selection });
+            self.model.sync_current_hunk_for_row(list, row);
             cx.notify();
         }
     }
@@ -759,11 +946,17 @@ impl DiffView {
         &mut self,
         list: DiffListId,
         row: usize,
+        side: Option<DiffSide>,
         cx: &mut Context<Self>,
     ) {
-        if let Some((side, line_range)) = self.model.annotation_target_for_row(list, row) {
+        if let Some((side, line_range)) = self
+            .model
+            .annotation_target_for_row_on_side(list, row, side)
+        {
             cx.emit(DiffViewEvent::AddAnnotation { side, line_range });
         }
+        self.context_menu = None;
+        cx.notify();
     }
 
     pub(crate) fn emit_view_annotations(
@@ -790,23 +983,171 @@ impl DiffView {
         if let Some(change) = self.model.set_hunk_decision(&hunk_id, decision) {
             self.emit_hunk_change(change, cx);
         }
+        self.context_menu = None;
         cx.notify();
     }
 
-    pub(crate) fn copy_row_code(&mut self, list: DiffListId, row: usize, cx: &mut Context<Self>) {
-        if let Some(text) = self.model.copy_text_for_row(list, row) {
-            cx.write_to_clipboard(ClipboardItem::new_string(text));
+    pub(crate) fn copy_row_code(
+        &mut self,
+        list: DiffListId,
+        row: usize,
+        side: Option<DiffSide>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.model.row_selection_overlap(list, row).is_some() {
+            self.copy_selection(cx);
+            return;
         }
+        let Some((side, line)) = self.model.row_effective_side_line(list, row, side) else {
+            return;
+        };
+        let Some(text) = self.model.copy_text_for_row_on_side(list, row, side) else {
+            return;
+        };
+        cx.write_to_clipboard(ClipboardItem::new_string(text));
+        let detail = format_location(self.model.path_for_side(side), LineRange::single(line));
+        cx.emit(DiffViewEvent::Copied {
+            kind: CopyKind::Code,
+            lines: 1,
+            detail,
+        });
+        self.context_menu = None;
+        cx.notify();
     }
 
     pub(crate) fn copy_row_location(
         &mut self,
         list: DiffListId,
         row: usize,
+        side: Option<DiffSide>,
         cx: &mut Context<Self>,
     ) {
-        if let Some(text) = self.model.copy_location_for_row(list, row) {
-            cx.write_to_clipboard(ClipboardItem::new_string(text));
+        let location = if self.model.row_selection_overlap(list, row).is_some() {
+            self.model.selection_location()
+        } else {
+            self.model
+                .row_effective_side_line(list, row, side)
+                .map(|(side, line)| {
+                    format_location(self.model.path_for_side(side), LineRange::single(line))
+                })
+        };
+        if let Some(detail) = location {
+            cx.write_to_clipboard(ClipboardItem::new_string(detail.clone()));
+            cx.emit(DiffViewEvent::Copied {
+                kind: CopyKind::Location,
+                lines: 1,
+                detail,
+            });
+        }
+        self.context_menu = None;
+        cx.notify();
+    }
+
+    pub(crate) fn copy_row_markdown_link(
+        &mut self,
+        list: DiffListId,
+        row: usize,
+        side: Option<DiffSide>,
+        cx: &mut Context<Self>,
+    ) {
+        let link = if self.model.row_selection_overlap(list, row).is_some() {
+            self.model.selection_markdown_link()
+        } else {
+            self.model.markdown_link_for_row_on_side(list, row, side)
+        };
+        if let Some(detail) = link {
+            cx.write_to_clipboard(ClipboardItem::new_string(detail.clone()));
+            cx.emit(DiffViewEvent::Copied {
+                kind: CopyKind::MarkdownLink,
+                lines: 1,
+                detail,
+            });
+        }
+        self.context_menu = None;
+        cx.notify();
+    }
+
+    /// 在外部编辑器（VS Code）中打开该行所属侧的文件并定位到行。
+    pub(crate) fn open_row_in_editor(
+        &mut self,
+        list: DiffListId,
+        row: usize,
+        side: Option<DiffSide>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some((side, line)) = self.model.row_effective_side_line(list, row, side) {
+            let path = self.model.path_for_side(side).to_string();
+            cx.emit(DiffViewEvent::OpenInEditor { path, line });
+        }
+        self.context_menu = None;
+        cx.notify();
+    }
+
+    /// 选中该行所属的整个变更块（不滚动）。
+    pub(crate) fn select_hunk_for_row(
+        &mut self,
+        list: DiffListId,
+        row: usize,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(index) = self.model.row_hunk_index(list, row) else {
+            return;
+        };
+        let before = self.model.selection();
+        if self.model.select_hunk_range(index) {
+            let selection = self.model.selection();
+            if selection != before {
+                cx.emit(DiffViewEvent::SelectionChanged { selection });
+            }
+        }
+        self.context_menu = None;
+        cx.notify();
+    }
+
+    /// 右键某行：打开行上下文菜单。
+    ///
+    /// 右键落在选区外时先把选区改为该行（标准编辑器行为）；落在选区内时保留整块选区，
+    /// 菜单中的「复制选区」即复制整块。
+    pub(crate) fn open_row_context_menu(
+        &mut self,
+        list: DiffListId,
+        row: usize,
+        side: Option<DiffSide>,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.focus_handle.focus(window, cx);
+        let Some((resolved_side, line)) = self.model.row_effective_side_line(list, row, side)
+        else {
+            return;
+        };
+        if self.model.row_selection_overlap(list, row).is_none() {
+            let before = self.model.selection();
+            if self.model.begin_selection(resolved_side, line) {
+                let selection = self.model.selection();
+                if selection != before {
+                    cx.emit(DiffViewEvent::SelectionChanged { selection });
+                }
+            }
+        }
+        self.model.sync_current_hunk_for_row(list, row);
+        let bounds = self.body_bounds.get();
+        let x = event.position.x.as_f32() - bounds.origin.x.as_f32();
+        let y = event.position.y.as_f32() - bounds.origin.y.as_f32();
+        self.context_menu = Some(RowContextMenu {
+            list,
+            row,
+            side: Some(resolved_side),
+            x,
+            y,
+        });
+        cx.notify();
+    }
+
+    fn close_context_menu(&mut self, cx: &mut Context<Self>) {
+        if self.context_menu.take().is_some() {
+            cx.notify();
         }
     }
 
@@ -815,12 +1156,14 @@ impl DiffView {
         list: DiffListId,
         row: usize,
         side: Option<DiffSide>,
+        extend: bool,
     ) -> Option<(DiffSide, u32)> {
         match side {
             Some(side) => {
                 let line = self.model.row_side_line(list, row, side)?;
                 Some((side, line))
             }
+            None if extend => self.model.extend_target_for_row(list, row, None),
             None => self.model.row_primary_side(list, row),
         }
     }
@@ -905,6 +1248,55 @@ impl DiffView {
         cx: &mut Context<Self>,
     ) {
         self.copy_selection(cx);
+    }
+
+    fn on_copy_location(&mut self, _: &CopyLocation, _window: &mut Window, cx: &mut Context<Self>) {
+        if self.model.selection().is_some() {
+            self.copy_selection_location(cx);
+        } else if let Some((list, row)) = self.hovered {
+            self.copy_row_location(list, row, self.hovered_side, cx);
+        }
+    }
+
+    fn on_select_all_lines(
+        &mut self,
+        _: &SelectAllLines,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let side = self
+            .model
+            .selection()
+            .map(|selection| selection.side)
+            .unwrap_or(self.active_side);
+        self.active_side = side;
+        let before = self.model.selection();
+        if self.model.select_all_on_side(side) {
+            let selection = self.model.selection();
+            if selection != before {
+                cx.emit(DiffViewEvent::SelectionChanged { selection });
+            }
+            cx.notify();
+        }
+    }
+
+    fn on_clear_selection(
+        &mut self,
+        _: &ClearSelection,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let had_menu = self.context_menu.take().is_some();
+        let had_selection = self.model.selection().is_some();
+        if had_selection {
+            self.model.clear_selection();
+            cx.emit(DiffViewEvent::SelectionChanged { selection: None });
+        }
+        if had_menu || had_selection {
+            self.hovered = None;
+            self.hovered_side = None;
+            cx.notify();
+        }
     }
 
     // ---- 滚动 -------------------------------------------------------------
@@ -1117,6 +1509,8 @@ impl DiffView {
             let selection = self.model.selection();
             cx.emit(DiffViewEvent::SelectionChanged { selection });
         }
+        self.model.sync_current_hunk_for_side_line(side, line);
+        self.context_menu = None;
         // 光标行在视口外时才滚动（队列目标在下一帧渲染前应用）。
         let list = match self.model.display_mode() {
             DiffDisplayMode::SideBySide => DiffListId::Shared,
@@ -1488,8 +1882,8 @@ impl DiffView {
                     .child(header_sep(theme))
                     .child(self.render_header_hunk_nav(theme, weak.clone())),
             )
-            .child(
-                div()
+            .child({
+                let mut controls = div()
                     .flex()
                     .flex_row()
                     .flex_wrap()
@@ -1503,9 +1897,65 @@ impl DiffView {
                     .child(header_sep(theme))
                     .child(self.render_header_options(theme, weak.clone()))
                     .child(header_sep(theme))
-                    .child(self.render_header_decisions(theme, weak)),
-            )
+                    .child(self.render_header_decisions(theme, weak.clone()));
+                if let Some(chip) = self.render_header_selection(theme, weak) {
+                    controls = controls.child(header_sep(theme)).child(chip);
+                }
+                controls
+            })
             .into_any_element()
+    }
+
+    /// 有选区时在标题栏显示选区摘要与「复制 / 复制位置」入口。
+    fn render_header_selection(
+        &self,
+        theme: &DiffTheme,
+        weak: WeakEntity<Self>,
+    ) -> Option<AnyElement> {
+        let selection = self.model.selection()?;
+        let range = selection.range();
+        let side_label = match selection.side {
+            DiffSide::Left => "左侧",
+            DiffSide::Right => "右侧",
+        };
+        let count = range.line_count();
+        Some(
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap(px(3.0))
+                .flex_none()
+                .child(
+                    div()
+                        .px(px(3.0))
+                        .text_size(px(11.0))
+                        .text_color(theme.accent)
+                        .child(format!(
+                            "已选 {count} 行 · {side_label} L{}",
+                            range.compact()
+                        )),
+                )
+                .child(diff_render::toolbar_button(
+                    theme,
+                    "diff-copy-selection",
+                    format!("复制 {count} 行"),
+                    false,
+                    true,
+                    weak.clone(),
+                    |view, cx| view.copy_selection(cx),
+                ))
+                .child(diff_render::toolbar_button(
+                    theme,
+                    "diff-copy-selection-location",
+                    "复制位置",
+                    false,
+                    true,
+                    weak,
+                    |view, cx| view.copy_selection_location(cx),
+                ))
+                .into_any_element(),
+        )
     }
 
     fn render_header_title(&self, theme: &DiffTheme) -> AnyElement {
@@ -1571,7 +2021,7 @@ impl DiffView {
             .child(diff_render::toolbar_button(
                 theme,
                 "diff-prev-hunk",
-                "上一个",
+                "上一块",
                 false,
                 enabled,
                 weak.clone(),
@@ -1587,7 +2037,7 @@ impl DiffView {
             .child(diff_render::toolbar_button(
                 theme,
                 "diff-next-hunk",
-                "下一个",
+                "下一块",
                 false,
                 enabled,
                 weak,
@@ -1699,7 +2149,7 @@ impl DiffView {
             .child(diff_render::toolbar_button(
                 theme,
                 "diff-accept-hunk",
-                "接受 Hunk",
+                "接受此块",
                 decision == HunkDecision::Accepted,
                 has_current,
                 weak.clone(),
@@ -1708,7 +2158,7 @@ impl DiffView {
             .child(diff_render::toolbar_button(
                 theme,
                 "diff-reject-hunk",
-                "拒绝 Hunk",
+                "拒绝此块",
                 decision == HunkDecision::Rejected,
                 has_current,
                 weak.clone(),
@@ -2138,6 +2588,7 @@ impl DiffView {
                     theme: &theme,
                     layout: &layout,
                     hovered: this.hovered,
+                    hovered_side: this.hovered_side,
                 };
                 let weak = cx.weak_entity();
                 match kind {
@@ -2177,6 +2628,7 @@ impl DiffView {
                     theme: &theme,
                     layout: &layout,
                     hovered: this.hovered,
+                    hovered_side: this.hovered_side,
                 };
                 let weak = cx.weak_entity();
                 range
@@ -2252,6 +2704,7 @@ impl DiffView {
                     theme: &theme,
                     layout: &layout,
                     hovered: this.hovered,
+                    hovered_side: this.hovered_side,
                 };
                 let weak = cx.weak_entity();
                 range
@@ -2303,6 +2756,7 @@ impl DiffView {
                     theme: &theme,
                     layout: &layout,
                     hovered: this.hovered,
+                    hovered_side: this.hovered_side,
                 };
                 let weak = cx.weak_entity();
                 range
@@ -2317,6 +2771,240 @@ impl DiffView {
         list.on_scroll(cx.listener(Self::on_unified_scroll))
             .into_any_element()
     }
+
+    /// 渲染行右键菜单与点击外部关闭的透明遮罩。
+    #[allow(clippy::too_many_lines)]
+    fn render_row_context_menu(
+        &self,
+        theme: &DiffTheme,
+        weak: WeakEntity<Self>,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let menu = self.context_menu?;
+        let model = &self.model;
+        let list = menu.list;
+        let row = menu.row;
+        let side = menu.side;
+        let overlap = model.row_selection_overlap(list, row);
+        let selected_lines = overlap.map_or(0, |(_, range)| range.line_count());
+        let location = if overlap.is_some() {
+            model.selection_location().unwrap_or_default()
+        } else {
+            model
+                .row_effective_side_line(list, row, side)
+                .map(|(resolved, line)| {
+                    format_location(model.path_for_side(resolved), LineRange::single(line))
+                })
+                .unwrap_or_default()
+        };
+        let copy_label = if overlap.is_some() {
+            format!("复制选中 {selected_lines} 行代码")
+        } else {
+            "复制此行代码".to_string()
+        };
+        let has_hunk = model.row_hunk_index(list, row).is_some();
+        let has_annotation = model
+            .annotation_target_for_row_on_side(list, row, side)
+            .is_some();
+
+        let mut items: Vec<AnyElement> = vec![
+            context_menu_item(
+                "diff-menu-copy-code",
+                copy_label,
+                theme,
+                weak.clone(),
+                move |view, cx| view.copy_row_code(list, row, side, cx),
+            ),
+            context_menu_item(
+                "diff-menu-copy-location",
+                "复制位置（path:line）",
+                theme,
+                weak.clone(),
+                move |view, cx| view.copy_row_location(list, row, side, cx),
+            ),
+            context_menu_item(
+                "diff-menu-copy-vscode",
+                "复制 Markdown 链接（可在 VS Code 中跳转）",
+                theme,
+                weak.clone(),
+                move |view, cx| view.copy_row_markdown_link(list, row, side, cx),
+            ),
+            context_menu_item(
+                "diff-menu-open-vscode",
+                "在 VS Code 中打开",
+                theme,
+                weak.clone(),
+                move |view, cx| view.open_row_in_editor(list, row, side, cx),
+            ),
+        ];
+        if has_hunk {
+            items.push(context_menu_separator(theme));
+            items.push(context_menu_item(
+                "diff-menu-select-hunk",
+                "选中整个变更块",
+                theme,
+                weak.clone(),
+                move |view, cx| view.select_hunk_for_row(list, row, cx),
+            ));
+            items.push(context_menu_item(
+                "diff-menu-accept-hunk",
+                "接受此变更块",
+                theme,
+                weak.clone(),
+                move |view, cx| {
+                    view.apply_hunk_decision_for_row(list, row, HunkDecision::Accepted, cx);
+                },
+            ));
+            items.push(context_menu_item(
+                "diff-menu-reject-hunk",
+                "拒绝此变更块",
+                theme,
+                weak.clone(),
+                move |view, cx| {
+                    view.apply_hunk_decision_for_row(list, row, HunkDecision::Rejected, cx);
+                },
+            ));
+        }
+        if has_annotation {
+            items.push(context_menu_separator(theme));
+            items.push(context_menu_item(
+                "diff-menu-add-annotation",
+                "添加批注…",
+                theme,
+                weak,
+                move |view, cx| view.emit_add_annotation(list, row, side, cx),
+            ));
+        }
+
+        let menu_width = 300.0_f32;
+        let slots = 4 + if has_hunk { 4 } else { 0 } + if has_annotation { 2 } else { 0 };
+        let menu_height = 48.0 + slots as f32 * 26.0;
+        let max_x = (self.measured_width - menu_width - 4.0).max(4.0);
+        let max_y = (self.measured_height - menu_height - 4.0).max(4.0);
+        let x = menu.x.clamp(4.0, max_x);
+        let y = menu.y.clamp(4.0, max_y);
+        let subtitle = if overlap.is_some() {
+            format!("已选 {selected_lines} 行 · 右键菜单")
+        } else {
+            "当前行".to_string()
+        };
+        let mut panel = div()
+            .id("diff-row-context-menu")
+            .absolute()
+            .left(px(x))
+            .top(px(y))
+            .w(px(menu_width))
+            .flex()
+            .flex_col()
+            .bg(theme.title_bar)
+            .border_1()
+            .border_color(theme.border)
+            .rounded(px(6.0))
+            .py(px(4.0))
+            .on_mouse_down(MouseButton::Left, |_event, _window, cx| {
+                cx.stop_propagation();
+            })
+            .on_mouse_down(MouseButton::Right, |_event, _window, cx| {
+                cx.stop_propagation();
+            })
+            .child(
+                div()
+                    .px(px(10.0))
+                    .py(px(6.0))
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.0))
+                    .child(
+                        div()
+                            .w_full()
+                            .truncate()
+                            .text_size(px(11.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(theme.accent)
+                            .child(location),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(10.0))
+                            .text_color(theme.muted_text)
+                            .child(subtitle),
+                    ),
+            );
+        for item in items {
+            panel = panel.child(item);
+        }
+        let backdrop = div()
+            .id("diff-row-context-menu-backdrop")
+            .absolute()
+            .left_0()
+            .top_0()
+            .size_full()
+            .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                cx.stop_propagation();
+                this.close_context_menu(cx);
+            }))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|this, _: &MouseDownEvent, _window, cx| {
+                    cx.stop_propagation();
+                    this.close_context_menu(cx);
+                }),
+            );
+        Some(
+            div()
+                .absolute()
+                .left_0()
+                .top_0()
+                .size_full()
+                .child(backdrop)
+                .child(panel)
+                .into_any_element(),
+        )
+    }
+}
+
+/// 行右键菜单中的一行操作项。
+fn context_menu_item<F>(
+    id: &'static str,
+    label: impl Into<SharedString>,
+    theme: &DiffTheme,
+    weak: WeakEntity<DiffView>,
+    handler: F,
+) -> AnyElement
+where
+    F: Fn(&mut DiffView, &mut Context<DiffView>) + 'static,
+{
+    let hover = theme.button_hover_bg;
+    div()
+        .id(id)
+        .w_full()
+        .h(px(26.0))
+        .px(px(10.0))
+        .flex()
+        .items_center()
+        .cursor_pointer()
+        .text_size(px(11.5))
+        .text_color(theme.text)
+        .hover(move |style| style.bg(hover))
+        .on_mouse_down(MouseButton::Left, |_event, _window, cx| {
+            cx.stop_propagation();
+        })
+        .on_click(move |_: &ClickEvent, _window, cx| {
+            cx.stop_propagation();
+            let _ = weak.update(cx, |view, cx| handler(view, cx));
+        })
+        .child(label.into())
+        .into_any_element()
+}
+
+/// 行右键菜单分隔线。
+fn context_menu_separator(theme: &DiffTheme) -> AnyElement {
+    div()
+        .w_full()
+        .h(px(1.0))
+        .my(px(4.0))
+        .bg(theme.border)
+        .into_any_element()
 }
 
 /// 自动换行列表的行渲染种类。
@@ -2479,6 +3167,9 @@ impl Render for DiffView {
         if let Some(row) = scrollbar_row {
             body_area = body_area.child(row);
         }
+        if let Some(menu) = self.render_row_context_menu(&theme, weak.clone(), cx) {
+            body_area = body_area.child(menu);
+        }
         div()
             .id("diff-view-root")
             .size_full()
@@ -2500,6 +3191,9 @@ impl Render for DiffView {
             .on_action(cx.listener(Self::on_undo_decision))
             .on_action(cx.listener(Self::on_redo_decision))
             .on_action(cx.listener(Self::on_copy_selection))
+            .on_action(cx.listener(Self::on_copy_location))
+            .on_action(cx.listener(Self::on_select_all_lines))
+            .on_action(cx.listener(Self::on_clear_selection))
             .on_action(cx.listener(Self::on_scroll_left))
             .on_action(cx.listener(Self::on_scroll_right))
             .on_action(cx.listener(Self::on_scroll_up))

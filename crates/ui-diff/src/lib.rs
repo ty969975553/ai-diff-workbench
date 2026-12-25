@@ -28,11 +28,13 @@ pub use diff_model::{
     DEFAULT_SPLIT_RATIO, DEFAULT_SYNTAX_PREFETCH_LINES, DEFAULT_SYNTAX_VIEWPORT_MARGIN_LINES,
     DiffDisplayMode, DiffFindMatch, DiffListId, DiffPane, DiffScrollTarget, DiffSide,
     DiffViewModel, DiffViewStatus, HORIZONTAL_STEP_CHARS, LineMarkers, LineRange, LineSelection,
-    MAX_SPLIT_RATIO, MIN_PANE_WIDTH_PX, MIN_SPLIT_RATIO, SideLineInfo,
+    MAX_SPLIT_RATIO, MIN_PANE_WIDTH_PX, MIN_SPLIT_RATIO, SideLineInfo, format_location,
+    format_markdown_link,
 };
 pub use diff_view::{
-    CopySelection, CycleInlineMode, DiffView, DiffViewEvent, KEY_CONTEXT, NextHunk, PreviousHunk,
-    RedoHunkDecision, SyntaxRangeRequested, ToggleIgnoreWhitespace, ToggleSyncMode, ToggleUnified,
+    ClearSelection, CopyKind, CopyLocation, CopySelection, CycleInlineMode, DiffView,
+    DiffViewEvent, KEY_CONTEXT, NextHunk, PreviousHunk, RedoHunkDecision, SelectAllLines,
+    SyntaxRangeRequested, ToggleIgnoreWhitespace, ToggleSyncMode, ToggleUnified,
     ToggleWhitespaceDisplay, UndoHunkDecision, bind_keys,
 };
 pub use file_view::{BlameRow, FileSyntaxRangeRequested, FileView, FileViewEvent};

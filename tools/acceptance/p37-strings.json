@@ -89,10 +89,10 @@
     "cmp_orig_a3": "comparison=Original ↔ 版本 A3",
     "version_a2": "版本 A2",
     "hunk_accepted": "已接受",
-    "hunk_selected": "Hunk 1/2",
+    "hunk_selected": "变更块 1/2",
     "ingest_a2_to_a3": "重定位 A2 → A3",
     "reopen_versions": "versions=",
     "scope_files": "选中文件",
-    "scope_hunks": "已接受的 Hunk"
+    "scope_hunks": "已接受的变更块"
   }
 }

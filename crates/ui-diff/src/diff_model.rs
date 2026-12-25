@@ -189,6 +189,60 @@ impl LineRange {
     pub fn line_count(&self) -> u32 {
         self.end.saturating_sub(self.start).saturating_add(1)
     }
+
+    /// 紧凑范围文本：单行 `12`，多行 `12-20`。
+    pub fn compact(&self) -> String {
+        if self.start == self.end {
+            self.start.to_string()
+        } else {
+            format!("{}-{}", self.start, self.end)
+        }
+    }
+}
+
+/// 位置标记文本：单行 `path:line`、多行 `path:start-end`。
+///
+/// 这是 VS Code 终端与编辑器链接识别（Ctrl+点击跳转）通用的 `path:line` 风格，
+/// 也是「复制位置」写剪贴板的标准格式。
+pub fn format_location(path: &str, range: LineRange) -> String {
+    format!("{path}:{}", range.compact())
+}
+
+/// VS Code / GitHub Markdown 可点击文件链接：单行 `[file.cpp:12](path#L12)`、
+/// 多行 `[file.cpp:12-20](path#L12-L20)`。
+///
+/// 粘贴进 Markdown 文档、Issue、PR 描述、AI 对话或 VS Code Markdown 预览时点击可跳到
+/// 对应文件与行；比裸 `path#Lline` 更通用（裸文本不会自动成为链接）。
+pub fn format_markdown_link(path: &str, range: LineRange) -> String {
+    let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
+    let target = encode_markdown_path(&path.replace('\\', "/"));
+    if range.start == range.end {
+        format!("[{name}:{}]({target}#L{})", range.start, range.start)
+    } else {
+        format!(
+            "[{name}:{}]({target}#L{}-L{})",
+            range.compact(),
+            range.start,
+            range.end
+        )
+    }
+}
+
+/// 对 Markdown 链接目标路径做最小百分号编码（空格、括号、`#`、`%` 等），保留 `/ : - _ . ~`。
+fn encode_markdown_path(path: &str) -> String {
+    use std::fmt::Write as _;
+
+    let mut out = String::with_capacity(path.len());
+    for byte in path.as_bytes() {
+        let ch = char::from(*byte);
+        let keep = byte.is_ascii_alphanumeric() || matches!(ch, '/' | ':' | '-' | '_' | '.' | '~');
+        if keep {
+            out.push(ch);
+        } else {
+            let _ = write!(out, "%{byte:02X}");
+        }
+    }
+    out
 }
 
 /// 某一侧的一段连续行选区（anchor / focus 方向无关，1 开始闭区间）。
@@ -1939,23 +1993,132 @@ impl DiffViewModel {
         }
     }
 
-    /// 该行「复制位置」的文本：`path:line`（1 开始行号）。
-    pub fn copy_location_for_row(&self, list: DiffListId, row: usize) -> Option<String> {
-        let (side, line) = self.row_primary_side(list, row)?;
-        let path = self.path_for_side(side);
-        Some(format!("{path}:{line}"))
+    /// 该行在指定侧的代码文本（SideBySide 悬停到左 / 右半行时按该侧复制）。
+    pub fn copy_text_for_row_on_side(
+        &self,
+        list: DiffListId,
+        row: usize,
+        side: DiffSide,
+    ) -> Option<String> {
+        let line = self.row_side_line(list, row, side)?;
+        let index = usize::try_from(line.saturating_sub(1)).ok()?;
+        self.line_text(side, index).map(str::to_string)
     }
 
-    /// 添加批注的目标：若存在选区则优先使用选区；否则为该行默认侧的单行范围。
+    /// 该行「复制位置」的文本：`path:line`（1 开始行号，主操作侧）。
+    pub fn copy_location_for_row(&self, list: DiffListId, row: usize) -> Option<String> {
+        let (side, line) = self.row_primary_side(list, row)?;
+        Some(format_location(
+            self.path_for_side(side),
+            LineRange::single(line),
+        ))
+    }
+
+    /// 该行在指定侧的「复制位置」文本：`path:line`。
+    pub fn copy_location_for_row_on_side(
+        &self,
+        list: DiffListId,
+        row: usize,
+        side: DiffSide,
+    ) -> Option<String> {
+        let line = self.row_side_line(list, row, side)?;
+        Some(format_location(
+            self.path_for_side(side),
+            LineRange::single(line),
+        ))
+    }
+
+    /// 该行的 Markdown 可点击链接（`[file:line](path#Lline)`），`side` 为 `None` 时使用主操作侧。
+    pub fn markdown_link_for_row(&self, list: DiffListId, row: usize) -> Option<String> {
+        self.markdown_link_for_row_on_side(list, row, None)
+    }
+
+    /// 该行在指定侧（或主操作侧）的 Markdown 可点击链接。
+    pub fn markdown_link_for_row_on_side(
+        &self,
+        list: DiffListId,
+        row: usize,
+        side: Option<DiffSide>,
+    ) -> Option<String> {
+        let (side, line) = self.row_effective_side_line(list, row, side)?;
+        Some(format_markdown_link(
+            self.path_for_side(side),
+            LineRange::single(line),
+        ))
+    }
+
+    /// 该行应使用的侧与 1 开始行号：显式 `side` 在该行有行时优先，否则回退主操作侧。
+    pub fn row_effective_side_line(
+        &self,
+        list: DiffListId,
+        row: usize,
+        side: Option<DiffSide>,
+    ) -> Option<(DiffSide, u32)> {
+        match side {
+            Some(side) => self
+                .row_side_line(list, row, side)
+                .map(|line| (side, line))
+                .or_else(|| self.row_primary_side(list, row)),
+            None => self.row_primary_side(list, row),
+        }
+    }
+
+    /// 当前选区是否覆盖该行（按选区所在侧）；覆盖时返回选区侧与范围。
+    ///
+    /// 用于悬停操作条 / 右键菜单决定「复制选区 / 复制此行」及「为选区添加批注」，
+    /// 避免选区外的行被过期选区劫持。
+    pub fn row_selection_overlap(
+        &self,
+        list: DiffListId,
+        row: usize,
+    ) -> Option<(DiffSide, LineRange)> {
+        let selection = self.selection?;
+        let range = selection.range();
+        let line = self.row_side_line(list, row, selection.side)?;
+        range.contains(line).then_some((selection.side, range))
+    }
+
+    /// 当前选区的位置标记：`path:start-end`（单行时为 `path:line`）。
+    pub fn selection_location(&self) -> Option<String> {
+        let selection = self.selection?;
+        Some(format_location(
+            self.path_for_side(selection.side),
+            selection.range(),
+        ))
+    }
+
+    /// 当前选区的 Markdown 可点击链接：`[file:start-end](path#Lstart-Lend)`。
+    pub fn selection_markdown_link(&self) -> Option<String> {
+        let selection = self.selection?;
+        Some(format_markdown_link(
+            self.path_for_side(selection.side),
+            selection.range(),
+        ))
+    }
+
+    /// 添加批注的目标：悬停行落在选区内时使用选区；否则为该行默认侧的单行范围。
     pub fn annotation_target_for_row(
         &self,
         list: DiffListId,
         row: usize,
     ) -> Option<(DiffSide, LineRange)> {
-        if let Some(selection) = self.selection {
-            return Some((selection.side, selection.range()));
+        self.annotation_target_for_row_on_side(list, row, None)
+    }
+
+    /// 带显式侧（SideBySide 悬停半行）的添加批注目标。
+    ///
+    /// 仅当悬停行确实落在当前选区内时才使用选区；否则使用该行指定侧（或默认侧）的单行，
+    /// 避免在另一行悬停时仍误用旧选区。
+    pub fn annotation_target_for_row_on_side(
+        &self,
+        list: DiffListId,
+        row: usize,
+        side: Option<DiffSide>,
+    ) -> Option<(DiffSide, LineRange)> {
+        if let Some(overlap) = self.row_selection_overlap(list, row) {
+            return Some(overlap);
         }
-        let (side, line) = self.row_primary_side(list, row)?;
+        let (side, line) = self.row_effective_side_line(list, row, side)?;
         Some((side, LineRange::single(line)))
     }
 
@@ -1984,7 +2147,8 @@ impl DiffViewModel {
         None
     }
 
-    fn path_for_side(&self, side: DiffSide) -> &str {
+    /// 指定侧对应的显示路径：左侧在重命名场景优先使用旧路径。
+    pub fn path_for_side(&self, side: DiffSide) -> &str {
         if side == DiffSide::Left
             && let Some(old_path) = self.diff.as_ref().and_then(|d| d.old_path.as_deref())
         {
@@ -2004,6 +2168,32 @@ impl DiffViewModel {
     pub fn selected_range(&self) -> Option<(DiffSide, LineRange)> {
         self.selection
             .map(|selection| (selection.side, selection.range()))
+    }
+
+    /// 选中某一侧的一段连续行范围；任一端点越界返回 `false`。
+    pub fn select_range(&mut self, side: DiffSide, range: LineRange) -> bool {
+        if !self.is_valid_side_line(side, range.start) || !self.is_valid_side_line(side, range.end)
+        {
+            return false;
+        }
+        self.selection = Some(LineSelection {
+            side,
+            anchor: range.start,
+            focus: range.end,
+        });
+        true
+    }
+
+    /// 选中某一侧的整个文档（`Ctrl+A`）；空文档返回 `false`。
+    pub fn select_all_on_side(&mut self, side: DiffSide) -> bool {
+        let count = self.side_line_count(side);
+        if count == 0 {
+            return false;
+        }
+        let Ok(end) = u32::try_from(count) else {
+            return false;
+        };
+        self.select_range(side, LineRange::new(1, end))
     }
 
     /// 在某一侧某一行（1 开始）开始新选区（单行）。无效行返回 `false`。
@@ -2045,6 +2235,27 @@ impl DiffViewModel {
         }
     }
 
+    /// 拖选时把鼠标所在行映射到选区侧：优先保持当前选区所在侧；
+    /// 该行在选区所在侧没有行时返回 `None`（调用方跳过该行，不重置选区）。
+    ///
+    /// 用于 Unified 模式跨过纯删除 / 纯新增行时保持多行选区连续。
+    pub fn extend_target_for_row(
+        &self,
+        list: DiffListId,
+        row: usize,
+        side: Option<DiffSide>,
+    ) -> Option<(DiffSide, u32)> {
+        match side {
+            Some(side) => self.row_side_line(list, row, side).map(|line| (side, line)),
+            None => match self.selection {
+                Some(selection) => self
+                    .row_side_line(list, row, selection.side)
+                    .map(|line| (selection.side, line)),
+                None => self.row_primary_side(list, row),
+            },
+        }
+    }
+
     /// 清除选区。
     pub fn clear_selection(&mut self) {
         if let Some(selection) = self.selection.take() {
@@ -2053,10 +2264,31 @@ impl DiffViewModel {
     }
 
     /// 当前选区覆盖的代码文本（按行拼接，行间使用 `\n`）。
+    ///
+    /// Unified 模式只复制当前选区侧**可见**的变更块行，绝不把两个变更块之间未显示的行
+    /// 一起拷进剪贴板；双栏 / 独立模式按该侧文档连续行范围复制。
     pub fn selected_text(&self) -> Option<String> {
         let selection = self.selection?;
-        let doc = self.doc_for_side(selection.side)?;
         let range = selection.range();
+        if self.display_mode == DiffDisplayMode::Unified {
+            let mut lines = Vec::new();
+            for row in 0..self.unified_rows.len() {
+                let Some(line) = self.row_side_line(DiffListId::Unified, row, selection.side)
+                else {
+                    continue;
+                };
+                if !range.contains(line) {
+                    continue;
+                }
+                if let Some(index) = usize::try_from(line.saturating_sub(1)).ok()
+                    && let Some(text) = self.line_text(selection.side, index)
+                {
+                    lines.push(text.to_string());
+                }
+            }
+            return Some(lines.join("\n"));
+        }
+        let doc = self.doc_for_side(selection.side)?;
         let start = usize::try_from(range.start).ok()?.saturating_sub(1);
         let end = usize::try_from(range.end).ok()?.min(doc.line_count());
         if start >= end {
@@ -2103,41 +2335,145 @@ impl DiffViewModel {
         Some(self.diff.as_ref()?.hunks.get(index)?.header())
     }
 
-    /// 顶部显示的当前 hunk 标签：`Hunk i/N`（未选中时 `Hunk -/N`）。
+    /// 指定 hunk 的位置标记：优先新侧的 `path:start-end`，纯删除块回退旧侧。
+    pub fn hunk_location_label(&self, index: usize) -> Option<String> {
+        let hunk = self.diff.as_ref()?.hunks.get(index)?;
+        let (side, start, count) = if hunk.new_count > 0 {
+            (DiffSide::Right, hunk.new_start, hunk.new_count)
+        } else if hunk.old_count > 0 {
+            (DiffSide::Left, hunk.old_start, hunk.old_count)
+        } else {
+            return None;
+        };
+        let end = start.saturating_add(count.saturating_sub(1));
+        Some(format_location(
+            self.path_for_side(side),
+            LineRange::new(start, end),
+        ))
+    }
+
+    /// 当前变更块的展示标签 `变更块 i/N`（未选中时 `变更块 -/N`）。
+    ///
+    /// 「变更块」即 git diff 中的 hunk（`@@ -a,b +c,d @@` 区块）。
     pub fn current_hunk_label(&self) -> String {
         let total = self.hunk_count();
         match self.current_hunk() {
-            Some(index) => format!("Hunk {}/{}", index + 1, total),
-            None => format!("Hunk -/{}", total),
+            Some(index) => format!("变更块 {}/{}", index + 1, total),
+            None => format!("变更块 -/{}", total),
         }
+    }
+
+    /// 按稳定 hunk ID 查找当前 Diff 中的下标。
+    pub fn hunk_index_by_id(&self, hunk_id: &str) -> Option<usize> {
+        self.diff
+            .as_ref()?
+            .hunks
+            .iter()
+            .position(|hunk| hunk.id == hunk_id)
+    }
+
+    /// 点击 / 选行时把当前变更块同步为命中行所属的变更块（不滚动）。
+    ///
+    /// 仅当该行属于某个变更块时更新；返回命中的变更块下标。
+    pub fn sync_current_hunk_for_row(&mut self, list: DiffListId, row: usize) -> Option<usize> {
+        let index = self.row_hunk_index(list, row)?;
+        if index < self.hunk_count() {
+            self.current_hunk = Some(index);
+            Some(index)
+        } else {
+            None
+        }
+    }
+
+    /// 键盘光标移动时把当前变更块同步为指定侧行号所属的变更块（不滚动）。
+    pub fn sync_current_hunk_for_side_line(&mut self, side: DiffSide, line: u32) {
+        let Some(row) = self.row_for_side_line(side, line) else {
+            return;
+        };
+        let list = match self.display_mode {
+            DiffDisplayMode::SideBySide => DiffListId::Shared,
+            DiffDisplayMode::Independent => match side {
+                DiffSide::Left => DiffListId::Left,
+                DiffSide::Right => DiffListId::Right,
+            },
+            DiffDisplayMode::Unified => DiffListId::Unified,
+        };
+        if let Some(index) = self.row_hunk_index(list, row)
+            && index < self.hunk_count()
+        {
+            self.current_hunk = Some(index);
+        }
+    }
+
+    /// 指定变更块在首选的语义侧（新侧优先，纯删除回退旧侧）上的行范围。
+    pub fn hunk_selection_range(&self, index: usize) -> Option<(DiffSide, LineRange)> {
+        let hunk = self.diff.as_ref()?.hunks.get(index)?;
+        let (side, start, count) = if hunk.new_count > 0 {
+            (DiffSide::Right, hunk.new_start, hunk.new_count)
+        } else if hunk.old_count > 0 {
+            (DiffSide::Left, hunk.old_start, hunk.old_count)
+        } else {
+            return None;
+        };
+        if start == 0 {
+            return None;
+        }
+        let end = start.saturating_add(count.saturating_sub(1));
+        Some((side, LineRange::new(start, end)))
+    }
+
+    /// 选中指定变更块覆盖的行范围（不滚动）；越界或范围无效返回 `false`。
+    pub fn select_hunk_range(&mut self, index: usize) -> bool {
+        let Some((side, range)) = self.hunk_selection_range(index) else {
+            return false;
+        };
+        if !self.select_range(side, range) {
+            return false;
+        }
+        if index < self.hunk_count() {
+            self.current_hunk = Some(index);
+        }
+        true
     }
 
     /// 跳到下一个 hunk（回绕）；更新当前 hunk 并入队滚动目标。
     pub fn next_hunk(&mut self) -> Option<usize> {
-        let total = self.hunk_count();
-        if total == 0 {
-            self.current_hunk = None;
-            return None;
-        }
-        let next = match self.current_hunk() {
-            Some(index) => (index + 1) % total,
-            None => 0,
-        };
-        self.select_hunk(next)
+        self.next_hunk_with_wrap().map(|(index, _)| index)
     }
 
-    /// 跳到上一个 hunk（回绕）；更新当前 hunk 并入队滚动目标。
-    pub fn previous_hunk(&mut self) -> Option<usize> {
+    /// 跳到下一个变更块（首尾循环）；返回 `(下标, 是否从最后一个回绕到第一个)`。
+    pub fn next_hunk_with_wrap(&mut self) -> Option<(usize, bool)> {
         let total = self.hunk_count();
         if total == 0 {
             self.current_hunk = None;
             return None;
         }
-        let previous = match self.current_hunk() {
-            Some(index) => (index + total - 1) % total,
-            None => total - 1,
+        let (next, wrapped) = match self.current_hunk() {
+            Some(index) if index + 1 >= total => (0, true),
+            Some(index) => (index + 1, false),
+            None => (0, false),
         };
-        self.select_hunk(previous)
+        self.select_hunk(next).map(|index| (index, wrapped))
+    }
+
+    /// 跳到上一个变更块（首尾循环）；返回 `(下标, 是否从第一个回绕到最后一个)`。
+    pub fn previous_hunk(&mut self) -> Option<usize> {
+        self.previous_hunk_with_wrap().map(|(index, _)| index)
+    }
+
+    /// 跳到上一个变更块（首尾循环）；返回 `(下标, 是否从第一个回绕到最后一个)`。
+    pub fn previous_hunk_with_wrap(&mut self) -> Option<(usize, bool)> {
+        let total = self.hunk_count();
+        if total == 0 {
+            self.current_hunk = None;
+            return None;
+        }
+        let (previous, wrapped) = match self.current_hunk() {
+            Some(0) => (total - 1, true),
+            Some(index) => (index - 1, false),
+            None => (total - 1, false),
+        };
+        self.select_hunk(previous).map(|index| (index, wrapped))
     }
 
     /// 选中指定 hunk 并滚动到其开始行；越界返回 `None`。
@@ -2719,11 +3055,11 @@ mod tests {
         let mut model = two_hunk_model();
         assert_eq!(model.hunk_count(), 2);
         assert_eq!(model.current_hunk(), None);
-        assert_eq!(model.current_hunk_label(), "Hunk -/2");
+        assert_eq!(model.current_hunk_label(), "变更块 -/2");
 
         assert_eq!(model.next_hunk(), Some(0));
         assert_eq!(model.current_hunk(), Some(0));
-        assert_eq!(model.current_hunk_label(), "Hunk 1/2");
+        assert_eq!(model.current_hunk_label(), "变更块 1/2");
         let targets = model.take_scroll_targets();
         assert_eq!(targets.len(), 1);
         assert_eq!(targets[0].list, DiffListId::Shared);
@@ -2819,11 +3155,16 @@ mod tests {
         assert_eq!(range.line_count(), 3);
         assert!(range.contains(3));
         assert_eq!(model.selected_text().as_deref(), Some("two\nthree\nfour"));
-        // 添加批注在有选区时返回选区
+        // 悬停行落在选区内时添加批注返回选区
+        let target = model
+            .annotation_target_for_row(DiffListId::Shared, 1)
+            .expect("target");
+        assert_eq!(target, (DiffSide::Left, LineRange::new(2, 4)));
+        // 悬停行不在选区内时不使用过期选区，返回该行默认侧的单行
         let target = model
             .annotation_target_for_row(DiffListId::Shared, 0)
             .expect("target");
-        assert_eq!(target, (DiffSide::Left, LineRange::new(2, 4)));
+        assert_eq!(target, (DiffSide::Right, LineRange::single(1)));
 
         // 反向扩展同样规范化
         model.set_display_mode(DiffDisplayMode::Unified);
@@ -3472,5 +3813,158 @@ mod tests {
         assert!(model.syntax_ready_for_side(DiffSide::Left));
         let requests = model.plan_syntax_requests(DiffListId::Shared, 120..124, 2, 20);
         assert!(requests.iter().all(|(side, _)| *side != DiffSide::Left));
+    }
+
+    #[test]
+    fn block_copy_helpers_cover_side_range_and_markdown_link() {
+        let mut model = model_for(
+            "one\ntwo\nthree\nfour\n",
+            "one\ntwo extended\nthree\nfour\n",
+        );
+        // Shared 行 1 是修改行：左 = 第 2 行旧文本，右 = 第 2 行新文本。
+        assert_eq!(
+            model
+                .copy_text_for_row_on_side(DiffListId::Shared, 1, DiffSide::Left)
+                .as_deref(),
+            Some("two")
+        );
+        assert_eq!(
+            model
+                .copy_text_for_row_on_side(DiffListId::Shared, 1, DiffSide::Right)
+                .as_deref(),
+            Some("two extended")
+        );
+        assert_eq!(
+            model
+                .copy_location_for_row_on_side(DiffListId::Shared, 1, DiffSide::Left)
+                .as_deref(),
+            Some("test.txt:2")
+        );
+        assert_eq!(
+            model
+                .markdown_link_for_row_on_side(DiffListId::Shared, 1, Some(DiffSide::Left))
+                .as_deref(),
+            Some("[test.txt:2](test.txt#L2)")
+        );
+        assert_eq!(model.row_selection_overlap(DiffListId::Shared, 1), None);
+        assert_eq!(
+            format_markdown_link("dir with space/a#1.cpp", LineRange::new(3, 5)),
+            "[a#1.cpp:3-5](dir%20with%20space/a%231.cpp#L3-L5)"
+        );
+
+        assert!(model.begin_selection(DiffSide::Left, 2));
+        assert!(model.extend_selection(DiffSide::Left, 4));
+        assert_eq!(
+            model.row_selection_overlap(DiffListId::Shared, 1),
+            Some((DiffSide::Left, LineRange::new(2, 4)))
+        );
+        assert_eq!(model.row_selection_overlap(DiffListId::Shared, 0), None);
+        assert_eq!(model.selection_location().as_deref(), Some("test.txt:2-4"));
+        assert_eq!(
+            model.selection_markdown_link().as_deref(),
+            Some("[test.txt:2-4](test.txt#L2-L4)")
+        );
+        assert_eq!(
+            model.annotation_target_for_row_on_side(DiffListId::Shared, 1, Some(DiffSide::Left)),
+            Some((DiffSide::Left, LineRange::new(2, 4)))
+        );
+        assert_eq!(
+            model.annotation_target_for_row_on_side(DiffListId::Shared, 0, Some(DiffSide::Right)),
+            Some((DiffSide::Right, LineRange::single(1)))
+        );
+    }
+
+    #[test]
+    fn hunk_sync_range_selection_and_select_all() {
+        let mut model = two_hunk_model();
+        assert_eq!(model.current_hunk(), None);
+        let row = (0..model.row_count(DiffListId::Shared))
+            .find(|&row| model.row_hunk_index(DiffListId::Shared, row) == Some(1))
+            .expect("row in second hunk");
+        assert_eq!(
+            model.sync_current_hunk_for_row(DiffListId::Shared, row),
+            Some(1)
+        );
+        assert_eq!(model.current_hunk(), Some(1));
+        assert_eq!(
+            model.current_hunk_label(),
+            format!("变更块 2/{}", model.hunk_count())
+        );
+        let location = model.hunk_location_label(1).expect("hunk location");
+        assert!(location.starts_with("test.txt:"));
+
+        assert!(model.select_hunk_range(1));
+        let selection = model.selection().expect("selection");
+        assert_eq!(selection.side, DiffSide::Right);
+        assert_eq!(
+            model.selection_location().as_deref(),
+            Some(location.as_str())
+        );
+
+        assert!(model.select_all_on_side(DiffSide::Left));
+        assert_eq!(
+            model.selection().expect("all").range(),
+            LineRange::new(1, 24)
+        );
+        assert!(model.select_range(DiffSide::Right, LineRange::new(3, 5)));
+        assert_eq!(
+            model.selection().expect("range").range(),
+            LineRange::new(3, 5)
+        );
+        assert!(!model.select_range(DiffSide::Right, LineRange::new(0, 5)));
+    }
+
+    #[test]
+    fn unified_extend_target_keeps_selection_side_and_skips_missing_rows() {
+        // 旧：a b c d；新：a c d e → Unified 中同时有删除行（仅旧侧）与新增行（仅新侧）。
+        let mut model = model_for("a\nb\nc\nd\n", "a\nc\nd\ne\n");
+        model.set_display_mode(DiffDisplayMode::Unified);
+        let count = model.row_count(DiffListId::Unified);
+        let deleted_row = (0..count)
+            .find(|&row| model.row_kind_for(DiffListId::Unified, row) == Some(DiffRowKind::Deleted))
+            .expect("deleted row");
+        let added_row = (0..count)
+            .find(|&row| model.row_kind_for(DiffListId::Unified, row) == Some(DiffRowKind::Added))
+            .expect("added row");
+        assert!(model.begin_selection(DiffSide::Right, 1));
+        // 选区在新侧时，拖过纯删除行会被跳过（不重置选区）。
+        assert_eq!(
+            model.extend_target_for_row(DiffListId::Unified, deleted_row, None),
+            None
+        );
+        // 新增行在选区侧（新侧）有行号，可继续扩展。
+        let added_target = model
+            .extend_target_for_row(DiffListId::Unified, added_row, None)
+            .expect("added row on new side");
+        assert_eq!(added_target.0, DiffSide::Right);
+    }
+
+    #[test]
+    fn unified_selection_copy_skips_hidden_gap_lines() {
+        let mut model = two_hunk_model();
+        model.set_display_mode(DiffDisplayMode::Unified);
+        assert!(model.select_range(DiffSide::Right, LineRange::new(3, 18)));
+        let text = model.selected_text().expect("selected text");
+        assert!(text.contains("line 3 changed"));
+        assert!(text.contains("line 18 changed"));
+        // 两个变更块之间未显示的未变更行不会被复制。
+        assert!(!text.contains("line 10"));
+        assert!(!text.contains("line 12"));
+    }
+
+    #[test]
+    fn hunk_navigation_reports_wrap_around() {
+        let mut model = two_hunk_model();
+        assert_eq!(model.next_hunk_with_wrap(), Some((0, false)));
+        assert_eq!(model.next_hunk_with_wrap(), Some((1, false)));
+        // 末尾继续下一个：回到第一个，并标记 wrapped。
+        assert_eq!(model.next_hunk_with_wrap(), Some((0, true)));
+        // 开头继续上一个：回到最后一个，并标记 wrapped。
+        assert_eq!(model.previous_hunk_with_wrap(), Some((1, true)));
+        assert_eq!(model.previous_hunk_with_wrap(), Some((0, false)));
+        assert_eq!(model.previous_hunk_with_wrap(), Some((1, true)));
+        // 未导航时直接上一个：落到最后一个但不视为「回绕」。
+        let mut fresh = two_hunk_model();
+        assert_eq!(fresh.previous_hunk_with_wrap(), Some((1, false)));
     }
 }

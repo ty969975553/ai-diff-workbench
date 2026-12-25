@@ -118,6 +118,8 @@ pub(crate) enum PaletteCommand {
     OpenSettings,
     /// 切换到仓库「文件」标签页（文件树）。
     OpenFilesTab,
+    /// 打开当前分支提交日志（历史标签页的日志列表）。
+    OpenCommitLog,
     /// 快速打开文件（Ctrl+P；仓库模式切到文件标签页并聚焦筛选框）。
     QuickOpenFiles,
     /// 以阅读视图打开当前仓库文件（Diff 对应的文件）。
@@ -271,6 +273,13 @@ fn repo_entries() -> Vec<PaletteEntry> {
             "Ctrl+Q",
             "quit exit 退出",
             PaletteCommand::Quit,
+        ),
+        entry(
+            "仓库 / 历史",
+            "查看当前分支提交日志",
+            "",
+            "commit log history branch review 提交 日志 历史 当前分支 本地 审核 审阅",
+            PaletteCommand::OpenCommitLog,
         ),
     ]
 }
@@ -429,30 +438,30 @@ fn diff_entries() -> Vec<PaletteEntry> {
         ),
         entry(
             "Diff 视图",
-            "下一个 Hunk",
+            "下一个变更块",
             "Alt+Down / F7",
-            "next hunk 下一个 hunk",
+            "next hunk 下一个 hunk 下一个变更块 变更块",
             PaletteCommand::NextHunk,
         ),
         entry(
             "Diff 视图",
-            "上一个 Hunk",
+            "上一个变更块",
             "Alt+Up / Shift+F7",
-            "previous hunk 上一个 hunk",
+            "previous hunk 上一个 hunk 上一个变更块 变更块",
             PaletteCommand::PreviousHunk,
         ),
         entry(
             "Diff 视图",
-            "撤销 Hunk 决策",
+            "撤销变更块决策",
             "Ctrl+Z",
-            "undo hunk decision 撤销 hunk 决策",
+            "undo hunk decision 撤销 hunk 决策 撤销变更块决策 变更块",
             PaletteCommand::UndoHunkDecision,
         ),
         entry(
             "Diff 视图",
-            "重做 Hunk 决策",
+            "重做变更块决策",
             "Ctrl+Y",
-            "redo hunk decision 重做 hunk 决策",
+            "redo hunk decision 重做 hunk 决策 重做变更块决策 变更块",
             PaletteCommand::RedoHunkDecision,
         ),
     ]
@@ -724,6 +733,10 @@ pub(crate) const HELP_SECTIONS: &[HelpSection] = &[
                 "快速打开文件（仓库模式：切到文件标签页并聚焦筛选框）",
             ),
             ("Ctrl+,", "打开设置（主题 / 强调色 / 代码字体 / 字号）"),
+            (
+                "反馈（标题栏按钮）",
+                "默认截取当前窗口 + 描述问题（缺陷 / 体验 / 建议），打开预填标题与正文的 GitHub 新建 Issue 页面并把截图复制到剪贴板（无需内置 Token）",
+            ),
             ("F1", "打开帮助（键位与工作流程）"),
             ("Ctrl+Q", "退出应用"),
             ("Ctrl+O", "选择两个文件进行比较"),
@@ -777,15 +790,73 @@ pub(crate) const HELP_SECTIONS: &[HelpSection] = &[
     HelpSection {
         title: "Diff 视图（上下文 DiffView，Ctrl+2 或点击代码行聚焦）",
         rows: &[
-            ("Alt+Down / F7", "下一个 Hunk"),
-            ("Alt+Up / Shift+F7", "上一个 Hunk"),
+            (
+                "Alt+Down / F7",
+                "下一个变更块（已是最后一个时循环回到第一个，并弹出 Toast 提示）",
+            ),
+            (
+                "Alt+Up / Shift+F7",
+                "上一个变更块（已是第一个时循环回到最后一个，并弹出 Toast 提示）",
+            ),
             ("Ctrl+Alt+U", "切换双栏 / 独立 / Unified 视图"),
             ("Ctrl+Alt+S", "切换同步滚动 / 独立滚动"),
             ("Ctrl+Alt+W", "切换空白字符显示（空格 · / 制表符 →）"),
             ("Ctrl+Alt+I", "循环行内高亮 Word → Char → Off"),
             ("Ctrl+Alt+E", "切换忽略空白差异"),
-            ("Ctrl+Z / Ctrl+Y", "撤销 / 重做 Hunk 决策"),
-            ("Ctrl+C", "复制选区文本"),
+            ("Ctrl+Z / Ctrl+Y", "撤销 / 重做变更块决策（仅内存标记）"),
+            (
+                "点击 / 拖动 / Shift+点击",
+                "选择单行或连续多行代码块；Shift+↑ / Shift+↓ 也可扩展选区",
+            ),
+            ("Ctrl+A / Esc", "选中当前侧全部行 / 清除选区"),
+            ("Ctrl+C", "复制选区（多行以换行连接）"),
+            ("Ctrl+Shift+C", "复制选区或当前行的位置标记 path:line"),
+            (
+                "行右键",
+                "复制代码 / 复制位置 / 复制 Markdown 链接 / 在 VS Code 中打开 / 接受或拒绝变更块",
+            ),
+        ],
+    },
+    HelpSection {
+        title: "Diff 术语",
+        rows: &[
+            (
+                "变更块（Hunk）",
+                "Diff 中一段连续的修改，即 git diff 中 @@ -a,b +c,d @@ 开头的一个区块；本工作台用「变更块」作为导航与接受 / 拒绝的单位",
+            ),
+            (
+                "接受 / 拒绝变更块",
+                "只标记该变更块是否纳入「应用到工作区」，不会立即修改文件；撤销 / 重做只影响标记",
+            ),
+            (
+                "位置标记 path:line",
+                "VS Code 终端与编辑器可点击跳转的文件位置格式；多行时为 path:start-end；Markdown 可点击链接为 [文件名:行](path#L行)",
+            ),
+        ],
+    },
+    HelpSection {
+        title: "仓库提交日志与本地审核",
+        rows: &[
+            (
+                "历史标签页 / 命令面板",
+                "「提交日志 · 当前分支」列出当前分支提交；也可用命令面板「查看当前分支提交日志」进入",
+            ),
+            (
+                "当前分支 / 全部",
+                "当前分支 = 从 HEAD 沿第一父提交链（git log --first-parent），合并提交作为单个节点；全部 = HEAD 可达的全部提交（含合并进来的分支）",
+            ),
+            (
+                "点击提交",
+                "打开提交详情（提交说明、作者、父提交、变更文件列表），自动打开第一个文件开始本地审阅",
+            ),
+            (
+                "审阅条 上一文件 / 下一文件",
+                "在提交的变更文件间切换；已打开文件会打 ✓，数量在「已打开 i/N」中统计",
+            ),
+            (
+                "标记已审阅",
+                "本地审核记录（已审阅 + 已打开文件）保存在 <data-dir>/commit_reviews.json，只读 Git 仓库、不写仓库",
+            ),
         ],
     },
     HelpSection {
@@ -809,7 +880,7 @@ pub(crate) const WORKFLOW_STEPS: &[&str] = &[
     "外部 Agent 只修改占位版本的物化目录，并在结果 JSON 中报告变更、评估与测试记录；在工作台「导入 Agent 结果」得到新版本轮次、实现状态更新、测试记录与警告摘要。",
     "切到新轮次重新 Diff Review：批注释别为精确 / 移动 / 模糊 / 失效，继续在 Review 面板决策与回复。",
     "在 Review 面板将审批推进到「人工审查中」并由人工批准指定版本（绝不自动批准）。",
-    "打开「应用到工作区」：选择整个版本 / 左侧勾选文件 / 已接受的 Hunk，生成 Apply 预览查看逐文件预检结论与写入摘要；只有已批准该版本且预检全部通过才可执行。",
+    "打开「应用到工作区」：选择整个版本 / 左侧勾选文件 / 已接受的变更块，生成 Apply 预览查看逐文件预检结论与写入摘要；只有已批准该版本且预检全部通过才可执行。",
     "执行后可在「Apply 历史」查看事务记录并撤销（校验哈希，冲突时拒绝撤销）；工作台绝不自动 Commit / Push / Reset / Checkout。",
 ];
 
@@ -851,10 +922,10 @@ mod tests {
             ("切换空白字符显示", "Ctrl+Alt+W"),
             ("循环行内高亮模式 Word / Char / Off", "Ctrl+Alt+I"),
             ("切换忽略空白差异", "Ctrl+Alt+E"),
-            ("下一个 Hunk", "Alt+Down / F7"),
-            ("上一个 Hunk", "Alt+Up / Shift+F7"),
-            ("撤销 Hunk 决策", "Ctrl+Z"),
-            ("重做 Hunk 决策", "Ctrl+Y"),
+            ("下一个变更块", "Alt+Down / F7"),
+            ("上一个变更块", "Alt+Up / Shift+F7"),
+            ("撤销变更块决策", "Ctrl+Z"),
+            ("重做变更块决策", "Ctrl+Y"),
             ("增大 Diff 字号", "Ctrl+="),
             ("减小 Diff 字号", "Ctrl+-"),
             ("重置 Diff 字号", "Ctrl+0"),

@@ -9,7 +9,7 @@ use gpui::{AppContext as _, Context, PathPromptOptions, Window};
 use rw_service::{
     AnchorSide, AnnotationId, ChangedKind, DecisionKind, ReviewService, SessionId, Side, VersionId,
 };
-use rw_ui_diff::{DiffSide, LineRange as DiffLineRange};
+use rw_ui_diff::{DiffSide, LineRange as DiffLineRange, format_location};
 use rw_ui_review::{
     AnnotationKind, ApprovalAction as PanelApprovalAction, LineRange as ReviewLineRange,
     NewAnnotationContext, ReviewPanelEvent,
@@ -1154,32 +1154,36 @@ impl Workbench {
         };
         let diff_side = anchor_side_to_diff_side(side, left, right);
         let line = line_range.start_line;
+        let end_line = line_range.end_line.max(line);
+        let range = DiffLineRange::new(line, end_line);
+        let location = format_location(&file, range);
         let same_ready = self.current.as_ref().is_some_and(|current| {
             current.path == file && matches!(current.origin, DiffOrigin::Session)
         }) && self.diff_view.read(cx).model().is_ready();
         if same_ready {
             let moved = self
                 .diff_view
-                .update(cx, |view, cx| view.scroll_to_line(diff_side, line, cx));
+                .update(cx, |view, cx| view.reveal_range(diff_side, range, cx));
             tracing::info!(
                 target: "workbench",
-                "evidence navigation: file={} side={} line={} moved={}",
+                "evidence navigation: file={} side={} line={} end_line={} moved={}",
                 file,
                 diff_side.label(),
                 line,
+                end_line,
                 moved
             );
             if moved {
                 self.set_status(
                     format!(
-                        "已定位到证据：{file}:{line}（{}侧）",
+                        "已定位到证据：{location}（{}侧）",
                         diff_side_label(diff_side)
                     ),
                     false,
                     cx,
                 );
             } else {
-                self.set_status(format!("无法定位到 {file}:{line}"), true, cx);
+                self.set_status(format!("无法定位到 {location}"), true, cx);
             }
             return;
         }
@@ -1192,14 +1196,16 @@ impl Workbench {
                 path: file.clone(),
                 side: diff_side,
                 line,
+                end_line,
             });
         }
         tracing::info!(
             target: "workbench",
-            "evidence navigation pending: file={} side={} line={} kind={:?}",
+            "evidence navigation pending: file={} side={} line={} end_line={} kind={:?}",
             file,
             diff_side.label(),
             line,
+            end_line,
             kind
         );
         self.set_status(format!("正在打开 {file} 并定位到第 {line} 行…"), false, cx);
@@ -1235,22 +1241,29 @@ impl Workbench {
             return;
         };
         let moved = self.diff_view.update(cx, |view, cx| {
-            view.scroll_to_line(navigation.side, navigation.line, cx)
+            view.reveal_range(
+                navigation.side,
+                DiffLineRange::new(navigation.line, navigation.end_line.max(navigation.line)),
+                cx,
+            )
         });
+        let location = format_location(
+            &navigation.path,
+            DiffLineRange::new(navigation.line, navigation.end_line.max(navigation.line)),
+        );
         tracing::info!(
             target: "workbench",
-            "pending navigation finished: file={} side={} line={} moved={}",
+            "pending navigation finished: file={} side={} line={} end_line={} moved={}",
             path,
             navigation.side.label(),
             navigation.line,
+            navigation.end_line,
             moved
         );
         if moved {
             self.set_status(
                 format!(
-                    "已定位到证据：{}:{}（{}侧）",
-                    navigation.path,
-                    navigation.line,
+                    "已定位到证据：{location}（{}侧）",
                     diff_side_label(navigation.side)
                 ),
                 false,
